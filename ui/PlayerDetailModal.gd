@@ -17,6 +17,7 @@ var _title_lbl: Label = Label.new()
 var _portrait: SdPortrait = SdPortrait.new(92.0)
 var _info_vbox: VBoxContainer = VBoxContainer.new()
 var _gauge_vbox: VBoxContainer = VBoxContainer.new()
+var _live_bar: Label = Label.new()
 
 
 func _init() -> void:
@@ -71,16 +72,25 @@ func _init() -> void:
 	_gauge_vbox.add_theme_constant_override("separation", 4)
 	body.add_child(_gauge_vbox)
 
+	_live_bar.visible = false
+	_live_bar.add_theme_font_override("font", _font_bold)
+	_live_bar.add_theme_font_size_override("font_size", 9)
+	_live_bar.add_theme_color_override("font_color", Color("#FFFFFF"))
+	_live_bar.add_theme_stylebox_override("normal", ThemePreset.make_ribbon_style(Color("#132038"), Color("#06B6D4")))
+	root.add_child(_live_bar)
+
 
 func close() -> void:
 	visible = false
 	closed.emit()
 
 
-func open_player(p: Dictionary, is_away: bool = false, effective_stats: Dictionary = {}, hide_unscouted: bool = false) -> void:
+func open_player(p: Dictionary, is_away: bool = false, effective_stats: Dictionary = {}, hide_unscouted: bool = false, live_stat_text: String = "") -> void:
 	_portrait.configure_player(p, is_away, "idle")
 	var pos_str: String = str(p.get("pos", "OH"))
-	_title_lbl.text = "[%s] #%d %s" % [pos_str, int(p.get("num", 0)), str(p.get("name", "선수"))]
+	var nick: String = str(p.get("nickname", ""))
+	var nick_str: String = "  「%s」" % nick if nick != "" else ""
+	_title_lbl.text = "[%s] #%d %s%s" % [pos_str, int(p.get("num", 0)), str(p.get("name", "선수")), nick_str]
 
 	for c in _info_vbox.get_children():
 		c.queue_free()
@@ -89,7 +99,20 @@ func open_player(p: Dictionary, is_away: bool = false, effective_stats: Dictiona
 	var pot_col: Color = Color("#64748B") if hide_unscouted else (POT_COLORS.get(pot, Color("#64748B")) as Color)
 	_add_info("나이: %d세" % int(p.get("age", 22)), Color("#1E293B"))
 	_add_info("잠재력: %s" % pot_txt, pot_col)
+	if not hide_unscouted and p.has("initial_ovr"):
+		var st_cur: Dictionary = p.get("stats", {}) as Dictionary
+		var cur_ovr: int = _calc_quick_ovr(st_cur, pos_str)
+		var init_ovr: int = int(p.get("initial_ovr", cur_ovr))
+		var diff: int = cur_ovr - init_ovr
+		if diff > 0:
+			_add_info("성장: OVR %d (▲ +%d)" % [cur_ovr, diff], Color("#16A34A"))
+		else:
+			_add_info("현재 OVR: %d" % cur_ovr, Color("#0284C7"))
 	_add_info("주급: %d만 원" % int(p.get("wage", 0)), Color("#475569"))
+
+	_live_bar.visible = (live_stat_text != "" and not hide_unscouted)
+	if _live_bar.visible:
+		_live_bar.text = "오늘 경기 기록: %s" % live_stat_text
 	if not hide_unscouted:
 		var dm: Node = get_node_or_null("/root/DataManager")
 		var names: Array[String] = []
@@ -121,6 +144,18 @@ func open_player(p: Dictionary, is_away: bool = false, effective_stats: Dictiona
 		var sta_col: Color = Color("#22C55E") if stam >= 60.0 else (Color("#F59E0B") if stam >= 40.0 else Color("#EF4444"))
 		_add_gauge("체력", stam, -1.0, sta_col, false)
 	visible = true
+
+
+func _calc_quick_ovr(st: Dictionary, pos_str: String) -> int:
+	if st.is_empty():
+		return 65
+	if pos_str == "L":
+		return roundi((float(st.get("rcv", 65)) + float(st.get("dig", 65)) + float(st.get("spd", 65))) / 3.0)
+	if pos_str == "S":
+		return roundi((float(st.get("set", 65)) + float(st.get("vis", 65)) + float(st.get("dig", 65))) / 3.0)
+	if pos_str == "MB":
+		return roundi((float(st.get("blk", 65)) + float(st.get("jmp", 65)) + float(st.get("pwr", 65))) / 3.0)
+	return roundi((float(st.get("pwr", 65)) + float(st.get("tec", 65)) + float(st.get("rcv", 65)) + float(st.get("srv", 65))) / 4.0)
 
 
 func _avg(st: Dictionary, keys: Array) -> float:

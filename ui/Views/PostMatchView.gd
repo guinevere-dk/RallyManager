@@ -40,11 +40,11 @@ func _ensure_active_career() -> void:
 func _build_ui() -> void:
 	var stage: Control = ThemePreset.attach_responsive_stage(self, Color("#EAF4FF"))
 
-	# 상단 결과 배너 (y: 8..68)
+	# 상단 브로드캐스트 결과 배너 (y: 8..68)
 	var top_panel: PanelContainer = PanelContainer.new()
 	top_panel.position = Vector2(8, 8)
 	top_panel.size = Vector2(624, 60)
-	top_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7F5"), Color("#0284C7")))
+	top_panel.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#06B6D4")))
 	stage.add_child(top_panel)
 
 	var tv: VBoxContainer = VBoxContainer.new()
@@ -54,13 +54,13 @@ func _build_ui() -> void:
 	_result_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_result_banner_lbl.add_theme_font_override("font", _font_bold)
 	_result_banner_lbl.add_theme_font_size_override("font_size", 14)
-	_result_banner_lbl.add_theme_color_override("font_color", Color("#1E293B"))
+	_result_banner_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
 	tv.add_child(_result_banner_lbl)
 
 	_set_scores_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_set_scores_lbl.add_theme_font_override("font", _font_reg)
+	_set_scores_lbl.add_theme_font_override("font", _font_bold)
 	_set_scores_lbl.add_theme_font_size_override("font_size", 9)
-	_set_scores_lbl.add_theme_color_override("font_color", Color("#64748B"))
+	_set_scores_lbl.add_theme_color_override("font_color", Color("#38BDF8"))
 	tv.add_child(_set_scores_lbl)
 
 	# 본문 2컬럼 (y: 74..306)

@@ -38,10 +38,12 @@ func _get_dm() -> Object:
 
 
 ## FA 이적시장 후보 생성
-func generate_fa_pool(season: int, count: int = 8) -> Array[Dictionary]:
+func generate_fa_pool(season: int, count: int = 8, league_division: String = "women", exclude_names: Dictionary = {}) -> Array[Dictionary]:
 	var pool: Array[Dictionary] = []
 	var positions: Array[String] = ["OH", "OP", "MB", "S", "L"]
 	var pots: Array[String] = ["A", "B", "B", "C", "A", "B", "C", "S"]
+	var used_names: Dictionary = exclude_names.duplicate()
+	var div: String = LeagueRosterDB.normalize_division(league_division)
 	for i in range(count):
 		var pos: String = positions[i % positions.size()]
 		var pot: String = pots[i % pots.size()]
@@ -69,8 +71,9 @@ func generate_fa_pool(season: int, count: int = 8) -> Array[Dictionary]:
 			fee = randi_range(260, 400)
 			wage = maxi(16, base - 50)
 		var pid: String = "fa_s%d_%d" % [season, i + 1]
-		var pname: String = FA_NAMES[(season * 7 + i) % FA_NAMES.size()]
-		var player: Dictionary = _build_prospect_or_fa(pid, 30 + i, pname, pos, age, pot, wage, base)
+		var arch: Dictionary = LeagueRosterDB.pick_archetype(div, pos, season * 17 + i * 3, used_names)
+		var pname: String = str(arch.get("name", "선수"))
+		var player: Dictionary = _build_prospect_or_fa(pid, 30 + i, pname, pos, age, pot, wage, base, arch, div)
 		player["signing_fee"] = fee
 		player["req_owner_trust"] = req_trust
 		pool.append(player)
@@ -343,10 +346,12 @@ func fire_coach(state: Dictionary, role: String) -> Dictionary:
 
 
 ## 비시즌 신인 트라이아웃 풀 생성 (기본 피지컬만 공개, 잠재력·특성은 비공개)
-func generate_draft_class(season: int, count: int = 16, bonus_tickets: int = 0) -> Dictionary:
+func generate_draft_class(season: int, count: int = 16, bonus_tickets: int = 0, league_division: String = "women") -> Dictionary:
 	var prospects: Array[Dictionary] = []
 	var positions: Array[String] = ["OH", "OP", "MB", "S", "L"]
 	var pots: Array[String] = ["S", "A", "A", "B", "B", "B", "C", "C"]
+	var used_names: Dictionary = {}
+	var div: String = LeagueRosterDB.normalize_division(league_division)
 	for i in range(count):
 		var pos: String = positions[i % positions.size()]
 		var pot: String = pots[i % pots.size()]
@@ -358,8 +363,9 @@ func generate_draft_class(season: int, count: int = 16, bonus_tickets: int = 0) 
 		elif pot == "B":
 			base_ovr = randi_range(72, 74)
 		var pid: String = "rookie_s%d_%02d" % [season, i + 1]
-		var pname: String = ROOKIE_NAMES[(season * 11 + i) % ROOKIE_NAMES.size()]
-		var p: Dictionary = _build_prospect_or_fa(pid, 40 + i, pname, pos, randi_range(18, 19), pot, 15, base_ovr)
+		var arch: Dictionary = LeagueRosterDB.pick_archetype(div, pos, season * 23 + i * 5, used_names)
+		var pname: String = str(arch.get("name", "신인%d" % (i + 1)))
+		var p: Dictionary = _build_prospect_or_fa(pid, 40 + i, pname, pos, randi_range(18, 19), pot, 15, base_ovr, arch, div)
 		var st: Dictionary = p["stats"] as Dictionary
 		var pub_avg: float = float(int(st["jmp"]) + int(st["spd"]) + int(st["sta"])) / 3.0
 		p["public_stats"] = {
@@ -558,7 +564,7 @@ func _pick_best_for_player(available: Array[Dictionary]) -> Dictionary:
 	return best
 
 
-func _build_prospect_or_fa(pid: String, num: int, pname: String, pos: String, age: int, pot: String, wage: int, ovr: int) -> Dictionary:
+func _build_prospect_or_fa(pid: String, num: int, pname: String, pos: String, age: int, pot: String, wage: int, ovr: int, archetype: Dictionary = {}, division: String = "women") -> Dictionary:
 	var st: Dictionary = {}
 	for sk in SeasonSimulator.STAT_KEYS:
 		st[sk] = clampi(ovr + randi_range(-6, 6), 40, 92)
@@ -575,16 +581,31 @@ func _build_prospect_or_fa(pid: String, num: int, pname: String, pos: String, ag
 		st["blk"] = 30
 		st["srv"] = 40
 
+	if not archetype.is_empty():
+		st = LeagueRosterDB.apply_archetype_to_stats(st, archetype)
+
 	var p_traits: Array[String] = []
-	if pot == "S" and randf() < 0.5:
+	if not archetype.is_empty():
+		for at_v in (archetype.get("traits", []) as Array):
+			var ats: String = str(at_v)
+			if ats != "" and not p_traits.has(ats):
+				p_traits.append(ats)
+	if pot == "S" and randf() < 0.4 and not p_traits.has("glass_mental"):
 		p_traits.append("glass_mental")
-	elif randf() < 0.25:
+	elif p_traits.is_empty() and randf() < 0.25:
 		p_traits.append("onepoint_server")
+
+	var hair_idx: int = int(archetype.get("hair", 0))
+	if hair_idx <= 0:
+		hair_idx = LeagueRosterDB.get_default_hair(division, num)
 
 	return {
 		"id": pid,
 		"num": num,
 		"name": pname,
+		"nickname": str(archetype.get("nickname", "")),
+		"division": LeagueRosterDB.normalize_division(division),
+		"initial_ovr": ovr,
 		"pos": pos,
 		"age": age,
 		"potential": pot,
@@ -595,7 +616,7 @@ func _build_prospect_or_fa(pid: String, num: int, pname: String, pos: String, ag
 		"clutch_plays_accum": 0,
 		"traits": p_traits,
 		"stats": st,
-		"appearance": {"body": "avg", "hair": (num % 6) + 1, "skin": (num % 4) + 1}
+		"appearance": {"body": "avg", "hair": hair_idx, "skin": (num % 4) + 1}
 	}
 
 

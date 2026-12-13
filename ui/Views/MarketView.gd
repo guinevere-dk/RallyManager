@@ -51,11 +51,11 @@ func _ensure_active_career() -> void:
 func _build_ui() -> void:
 	var stage: Control = ThemePreset.attach_responsive_stage(self, Color("#EAF4FF"))
 
-	# 1. 상단 헤더 (y: 0..42)
+	# 1. 상단 브로드캐스트 헤더 (y: 0..42)
 	var top_panel: PanelContainer = PanelContainer.new()
 	top_panel.position = Vector2(0, 0)
 	top_panel.size = Vector2(640, 42)
-	top_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset))
+	top_panel.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#06B6D4")))
 	stage.add_child(top_panel)
 
 	var top_hbox: HBoxContainer = HBoxContainer.new()
@@ -65,7 +65,7 @@ func _build_ui() -> void:
 	_top_info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_top_info_lbl.add_theme_font_override("font", _font_bold)
 	_top_info_lbl.add_theme_font_size_override("font_size", 9)
-	_top_info_lbl.add_theme_color_override("font_color", Color("#0284C7"))
+	_top_info_lbl.add_theme_color_override("font_color", Color("#F8FAFC"))
 	top_hbox.add_child(_top_info_lbl)
 
 	var tab_specs: Array[Dictionary] = [

@@ -5,12 +5,16 @@ extends Control
 var preset: Dictionary = ThemePreset.get_preset("hybrid_final")
 var _font_reg: Font = ThemePreset.create_korean_font(false)
 var _font_bold: Font = ThemePreset.create_korean_font(true)
+var _font_broadcast: Font = ThemePreset.create_broadcast_font()
 
 var _main_menu_box: VBoxContainer = VBoxContainer.new()
 var _btn_continue: Button = Button.new()
 var _btn_new_career: Button = Button.new()
 
 var _scenario_panel: PanelContainer = PanelContainer.new()
+var _selected_division: String = "women"
+var _btn_div_women: Button = Button.new()
+var _btn_div_men: Button = Button.new()
 var _selected_scenario_id: String = ""
 var _scenario_cards: Dictionary = {}
 var _scenario_pick_btns: Dictionary = {}
@@ -35,26 +39,32 @@ func _build_ui() -> void:
 	_hero_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(_hero_canvas)
 
-	# 상단 타이틀 헤더
+	# 상단 브로드캐스트 타이틀 헤더
+	var hdr_bar: PanelContainer = PanelContainer.new()
+	hdr_bar.position = Vector2(0, 0)
+	hdr_bar.size = Vector2(640, 64)
+	hdr_bar.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#06B6D4")))
+	stage.add_child(hdr_bar)
+
+	var hdr_v: VBoxContainer = VBoxContainer.new()
+	hdr_v.add_theme_constant_override("separation", 2)
+	hdr_bar.add_child(hdr_v)
+
 	var title_lbl: Label = Label.new()
-	title_lbl.text = "PIXEL VOLLEYBALL MANAGER"
-	title_lbl.position = Vector2(0, 22)
-	title_lbl.size = Vector2(640, 32)
+	title_lbl.text = "RALLY MANAGER : PIXEL VOLLEYBALL"
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_lbl.add_theme_font_override("font", _font_bold)
-	title_lbl.add_theme_font_size_override("font_size", 22)
-	title_lbl.add_theme_color_override("font_color", Color("#1E293B"))
-	stage.add_child(title_lbl)
+	title_lbl.add_theme_font_override("font", _font_broadcast)
+	title_lbl.add_theme_font_size_override("font_size", 19)
+	title_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+	hdr_v.add_child(title_lbl)
 
 	var sub_lbl: Label = Label.new()
-	sub_lbl.text = "8개 구단 프로 배구 매니지먼트 시뮬레이션 · 1.5등신 SD × FM 택티컬 에디션"
-	sub_lbl.position = Vector2(0, 52)
-	sub_lbl.size = Vector2(640, 18)
+	sub_lbl.text = "V-리그 프로 중계 에디션 · 8개 구단 남녀 배구 매니지먼트 시뮬레이션"
 	sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub_lbl.add_theme_font_override("font", _font_reg)
-	sub_lbl.add_theme_font_size_override("font_size", 10)
-	sub_lbl.add_theme_color_override("font_color", Color("#0284C7"))
-	stage.add_child(sub_lbl)
+	sub_lbl.add_theme_font_override("font", _font_bold)
+	sub_lbl.add_theme_font_size_override("font_size", 9)
+	sub_lbl.add_theme_color_override("font_color", Color("#38BDF8"))
+	hdr_v.add_child(sub_lbl)
 
 	# 메인 메뉴 버튼 박스
 	_main_menu_box.position = Vector2(180, 224)
@@ -83,11 +93,11 @@ func _build_ui() -> void:
 
 
 func _build_scenario_panel(stage: Control) -> void:
-	_scenario_panel.position = Vector2(28, 76)
-	_scenario_panel.size = Vector2(584, 266)
+	_scenario_panel.position = Vector2(28, 72)
+	_scenario_panel.size = Vector2(584, 274)
 	_scenario_panel.visible = false
 	_scenario_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(
-		preset, Color("#FFFDF7"), Color("#0284C7")
+		preset, Color("#FFFDF7"), Color("#132038")
 	))
 	stage.add_child(_scenario_panel)
 
@@ -96,16 +106,30 @@ func _build_scenario_panel(stage: Control) -> void:
 	_scenario_panel.add_child(vbox)
 
 	var top_r: HBoxContainer = HBoxContainer.new()
-	top_r.add_theme_constant_override("separation", 8)
+	top_r.add_theme_constant_override("separation", 6)
 	vbox.add_child(top_r)
 
 	var h_lbl: Label = Label.new()
-	h_lbl.text = "구단 창단 시나리오 선택"
+	h_lbl.text = "구단 창단"
 	h_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h_lbl.add_theme_font_override("font", _font_bold)
-	h_lbl.add_theme_font_size_override("font_size", 12)
-	h_lbl.add_theme_color_override("font_color", Color("#0284C7"))
+	h_lbl.add_theme_font_size_override("font_size", 11)
+	h_lbl.add_theme_color_override("font_color", Color("#132038"))
 	top_r.add_child(h_lbl)
+
+	_btn_div_women.text = "♀ 여자부"
+	InputHandler.ensure_touch_target(_btn_div_women, 68.0, 24.0)
+	_btn_div_women.add_theme_font_override("font", _font_bold)
+	_btn_div_women.add_theme_font_size_override("font_size", 8)
+	_btn_div_women.pressed.connect(func() -> void: _select_division("women"))
+	top_r.add_child(_btn_div_women)
+
+	_btn_div_men.text = "♂ 남자부"
+	InputHandler.ensure_touch_target(_btn_div_men, 68.0, 24.0)
+	_btn_div_men.add_theme_font_override("font", _font_bold)
+	_btn_div_men.add_theme_font_size_override("font_size", 8)
+	_btn_div_men.pressed.connect(func() -> void: _select_division("men"))
+	top_r.add_child(_btn_div_men)
 
 	var name_lbl: Label = Label.new()
 	name_lbl.text = "구단명:"
@@ -115,7 +139,7 @@ func _build_scenario_panel(stage: Control) -> void:
 	top_r.add_child(name_lbl)
 
 	_club_name_edit.text = "블루 스톰 VC"
-	_club_name_edit.custom_minimum_size = Vector2(140, 24)
+	_club_name_edit.custom_minimum_size = Vector2(114, 24)
 	_club_name_edit.add_theme_font_override("font", _font_bold)
 	_club_name_edit.add_theme_font_size_override("font_size", 9)
 	_club_name_edit.add_theme_color_override("font_color", Color("#1E293B"))
@@ -228,6 +252,20 @@ func _build_scenario_panel(stage: Control) -> void:
 	_refresh_scenario_cards()
 
 
+func _select_division(div: String) -> void:
+	var sm: Object = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.call("play_click")
+	_selected_division = LeagueRosterDB.normalize_division(div)
+	_refresh_division_buttons()
+
+
+func _refresh_division_buttons() -> void:
+	var is_w: bool = (_selected_division == "women")
+	ThemePreset.apply_button_theme(_btn_div_women, preset, is_w, is_w)
+	ThemePreset.apply_button_theme(_btn_div_men, preset, not is_w, false)
+
+
 func _select_scenario(sid: String) -> void:
 	var sm: Object = get_node_or_null("/root/SoundManager")
 	if sm != null:
@@ -237,6 +275,7 @@ func _select_scenario(sid: String) -> void:
 
 
 func _refresh_scenario_cards() -> void:
+	_refresh_division_buttons()
 	for k_var in _scenario_cards.keys():
 		var k: String = str(k_var)
 		var sel: bool = (k == _selected_scenario_id)
@@ -245,8 +284,9 @@ func _refresh_scenario_cards() -> void:
 		pb.text = "✓ 선택됨" if sel else "선택"
 		ThemePreset.apply_button_theme(pb, preset, sel, true)
 	var has_sel: bool = (_selected_scenario_id != "")
+	var div_lbl: String = LeagueRosterDB.get_division_label(_selected_division)
 	_confirm_start_btn.disabled = not has_sel
-	_confirm_start_btn.text = "선택 완료 / 구단 창단 시작" if has_sel else "시나리오를 먼저 선택하세요"
+	_confirm_start_btn.text = "%s · 구단 창단 시작" % div_lbl if has_sel else "시나리오를 먼저 선택하세요"
 	ThemePreset.apply_button_theme(_confirm_start_btn, preset, has_sel, true)
 
 
@@ -299,7 +339,7 @@ func _start_new_career(scenario_id: String) -> void:
 	var cname: String = _club_name_edit.text.strip_edges()
 	if cname == "":
 		cname = "블루 스톰 VC"
-	gs.call("new_career", scenario_id, 1, cname)
+	gs.call("new_career", scenario_id, 1, cname, _selected_division)
 	get_tree().change_scene_to_file("res://ui/Views/HubView.tscn")
 
 

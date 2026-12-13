@@ -47,6 +47,8 @@ var players_db: Dictionary = {}
 var set_history: Array[Dictionary] = []
 var shake_events_this_set: int = 0
 var total_shake_events: int = 0
+var player_match_stats: Dictionary = {}
+var _set_start_stats: Dictionary = {}
 var _data_manager: Object = null
 
 
@@ -107,6 +109,11 @@ func setup_match(
 	set_history.clear()
 	shake_events_this_set = 0
 	total_shake_events = 0
+	player_match_stats.clear()
+	for pid_var in players_db.keys():
+		var pid: String = str(pid_var)
+		player_match_stats[pid] = _new_stat_row()
+	_set_start_stats = player_match_stats.duplicate(true)
 
 
 ## 작전타임 발동 (세트당 2회, 흔들림 초기화 및 4대 긴급 지시 버프 적용)
@@ -259,6 +266,7 @@ func simulate_single_rally() -> Dictionary:
 	var err_prob: float = maxf(0.02, 0.11 - foc * 0.0007 + err_bonus + stam_err)
 
 	if randf() < err_prob:
+		_stat_inc(server_id, "srv_err")
 		_emit_callout(atk_team, "offense", server_id, "서브 범실!", "bad")
 		return _finish_rally(def_team, "%s 서브 범실" % str(server.get("name", server_id)), action_counts, shaken_this_rally)
 
@@ -275,6 +283,7 @@ func simulate_single_rally() -> Dictionary:
 				receiver_id = cand_id
 
 	_record_action(action_counts, receiver_id)
+	_stat_inc(receiver_id, "rcv_att")
 	var r_val: float = (
 		get_effective_stat(receiver_id, "rcv") * 0.75
 		+ get_effective_stat(receiver_id, "spd") * 0.15
@@ -282,6 +291,9 @@ func simulate_single_rally() -> Dictionary:
 	) - eff_srv + _rand_norm(6.0)
 
 	if r_val <= -26.0:
+		_stat_inc(receiver_id, "rcv_err")
+		_stat_inc(server_id, "srv_ace")
+		_stat_inc(server_id, "pts")
 		_emit_callout(def_team, "defense", receiver_id, "리시브 튕김!!", "bad")
 		_add_shake(def_team, receiver_id, 40, shaken_this_rally)
 		return _finish_rally(atk_team, "%s 서브 에이스!!" % str(server.get("name", server_id)), action_counts, shaken_this_rally)
@@ -293,8 +305,10 @@ func simulate_single_rally() -> Dictionary:
 		_add_shake(def_team, receiver_id, 14, shaken_this_rally)
 	elif r_val <= 12.0:
 		pass_grade = "B"
+		_stat_inc(receiver_id, "rcv_good")
 		_emit_callout(def_team, "defense", receiver_id, "리시브 연결", "routine")
 	else:
+		_stat_inc(receiver_id, "rcv_good")
 		_emit_callout(def_team, "defense", receiver_id, "완벽 A패스!", "good")
 
 	# 공수 전환 루프
@@ -346,6 +360,7 @@ func simulate_single_rally() -> Dictionary:
 
 		# --- [4단계: 스파이크 vs 블로킹 (Attack & Block)] ---
 		_record_action(action_counts, spiker_id)
+		_stat_inc(spiker_id, "atk_att")
 		var trait_atk_bonus: float = 0.0
 		if _player_has_trait(spiker_id, "block_killer"):
 			trait_atk_bonus = float(_get_trait_data("block_killer").get("attack_bonus", 8.0))
@@ -365,6 +380,7 @@ func simulate_single_rally() -> Dictionary:
 		)
 
 		if randf() < atk_err_prob:
+			_stat_inc(spiker_id, "atk_err")
 			_emit_callout(cur_off_team, "offense", spiker_id, "공격 라인 아웃!", "bad")
 			_add_shake(cur_off_team, spiker_id, 30, shaken_this_rally)
 			return _finish_rally(cur_def_team, "%s 공격 범실" % str(spiker.get("name", spiker_id)), action_counts, shaken_this_rally)
@@ -391,6 +407,8 @@ func simulate_single_rally() -> Dictionary:
 		if delta_net <= -20.0:
 			var lead_blocker_id: String = def_court_now[2]
 			var lead_blocker_name: String = str((players_db.get(lead_blocker_id, {}) as Dictionary).get("name", lead_blocker_id))
+			_stat_inc(lead_blocker_id, "blk")
+			_stat_inc(lead_blocker_id, "pts")
 			_emit_callout(cur_def_team, "offense", lead_blocker_id, "셧아웃 블로킹!!", "super")
 			_add_shake(cur_off_team, spiker_id, 35, shaken_this_rally)
 			return _finish_rally(cur_def_team, "%s 셧아웃 블로킹!!" % lead_blocker_name, action_counts, shaken_this_rally)
@@ -410,6 +428,7 @@ func simulate_single_rally() -> Dictionary:
 		) - incoming_pwr + delay_bonus + _rand_norm(6.0)
 
 		if d_val >= 0.0:
+			_stat_inc(digger_id, "dig_ok")
 			var dig_txt: String = "발 디그!! 슈퍼 세이브!" if d_val <= 3.5 else "디그 성공! 반격!"
 			var dig_sty: String = "super" if d_val <= 3.5 else "good"
 			_emit_callout(cur_def_team, "defense", digger_id, dig_txt, dig_sty)
@@ -418,6 +437,8 @@ func simulate_single_rally() -> Dictionary:
 			cur_off_team = cur_def_team
 			cur_def_team = tmp
 		else:
+			_stat_inc(spiker_id, "atk_kill")
+			_stat_inc(spiker_id, "pts")
 			var move_label: String = "A속공" if spiker_pos == "MB" else ("스트레이트" if is_straight else "스파이크")
 			return _finish_rally(cur_off_team, "%s %s 득점!" % [str(spiker.get("name", spiker_id)), move_label], action_counts, shaken_this_rally)
 
@@ -491,13 +512,16 @@ func _check_set_and_match_end() -> void:
 		else:
 			away_sets += 1
 
+		var set_summary: Dictionary = _build_set_summary_snapshot(set_num, set_winner, home_score, away_score)
 		set_history.append({
 			"set_num": set_num,
 			"home_score": home_score,
 			"away_score": away_score,
 			"winner": set_winner,
-			"shake_events": shake_events_this_set
+			"shake_events": shake_events_this_set,
+			"summary": set_summary
 		})
+		_set_start_stats = player_match_stats.duplicate(true)
 		emit_signal("set_finished", set_num, set_winner, home_sets, away_sets)
 
 		if home_sets == 3 or away_sets == 3:
@@ -609,3 +633,118 @@ func _get_playbook_data(pb_id: String) -> Dictionary:
 func _is_player_on_team(pid: String, team: String) -> bool:
 	var rot: RotationManager = home_rot if team == "home" else away_rot
 	return rot.starter_ids.has(pid) or rot.libero_id == pid or rot.bench_ids.has(pid)
+
+
+func _new_stat_row() -> Dictionary:
+	return {
+		"pts": 0, "atk_att": 0, "atk_kill": 0, "atk_err": 0,
+		"rcv_att": 0, "rcv_good": 0, "rcv_err": 0,
+		"blk": 0, "srv_ace": 0, "srv_err": 0, "dig_ok": 0
+	}
+
+
+func _stat_inc(pid: String, key: String, delta: int = 1) -> void:
+	if not player_match_stats.has(pid):
+		player_match_stats[pid] = _new_stat_row()
+	var row: Dictionary = player_match_stats[pid] as Dictionary
+	row[key] = int(row.get(key, 0)) + delta
+
+
+func get_player_match_stat_summary(pid: String) -> Dictionary:
+	var row: Dictionary = player_match_stats.get(pid, {}) as Dictionary
+	var pts: int = int(row.get("pts", 0))
+	var atk_att: int = int(row.get("atk_att", 0))
+	var atk_kill: int = int(row.get("atk_kill", 0))
+	var rcv_att: int = int(row.get("rcv_att", 0))
+	var rcv_good: int = int(row.get("rcv_good", 0))
+	var blk: int = int(row.get("blk", 0))
+	var srv_ace: int = int(row.get("srv_ace", 0))
+	var errs: int = int(row.get("atk_err", 0)) + int(row.get("srv_err", 0)) + int(row.get("rcv_err", 0))
+	var atk_pct: float = (float(atk_kill) / float(atk_att) * 100.0) if atk_att > 0 else -1.0
+	var rcv_pct: float = (float(rcv_good) / float(rcv_att) * 100.0) if rcv_att > 0 else -1.0
+	return {
+		"pts": pts,
+		"atk_att": atk_att,
+		"atk_kill": atk_kill,
+		"atk_pct": atk_pct,
+		"rcv_att": rcv_att,
+		"rcv_good": rcv_good,
+		"rcv_pct": rcv_pct,
+		"blk": blk,
+		"srv_ace": srv_ace,
+		"err": errs,
+		"dig_ok": int(row.get("dig_ok", 0))
+	}
+
+
+func format_player_live_stat_line(pid: String) -> String:
+	var s: Dictionary = get_player_match_stat_summary(pid)
+	var atk_str: String = ("공 %d%%" % roundi(float(s["atk_pct"]))) if float(s["atk_pct"]) >= 0.0 else "공 -"
+	var rcv_str: String = ("리 %d%%" % roundi(float(s["rcv_pct"]))) if float(s["rcv_pct"]) >= 0.0 else "리 -"
+	var parts: Array[String] = ["%d득" % int(s["pts"]), atk_str, rcv_str]
+	if int(s["blk"]) > 0:
+		parts.append("블 %d" % int(s["blk"]))
+	return " | ".join(parts)
+
+
+func _build_set_summary_snapshot(s_num: int, winner: String, h_sc: int, a_sc: int) -> Dictionary:
+	var h_aa: int = 0
+	var h_ak: int = 0
+	var h_ra: int = 0
+	var h_rg: int = 0
+	var h_blk: int = 0
+	var a_aa: int = 0
+	var a_ak: int = 0
+	var a_ra: int = 0
+	var a_rg: int = 0
+	var a_blk: int = 0
+	var mvp_name: String = "-"
+	var mvp_pts: int = -1
+
+	for pid_var in player_match_stats.keys():
+		var pid: String = str(pid_var)
+		var cur: Dictionary = player_match_stats[pid] as Dictionary
+		var prev: Dictionary = _set_start_stats.get(pid, {}) as Dictionary
+		var d_pts: int = maxi(0, int(cur.get("pts", 0)) - int(prev.get("pts", 0)))
+		var d_aa: int = maxi(0, int(cur.get("atk_att", 0)) - int(prev.get("atk_att", 0)))
+		var d_ak: int = maxi(0, int(cur.get("atk_kill", 0)) - int(prev.get("atk_kill", 0)))
+		var d_ra: int = maxi(0, int(cur.get("rcv_att", 0)) - int(prev.get("rcv_att", 0)))
+		var d_rg: int = maxi(0, int(cur.get("rcv_good", 0)) - int(prev.get("rcv_good", 0)))
+		var d_blk: int = maxi(0, int(cur.get("blk", 0)) - int(prev.get("blk", 0)))
+		if _is_player_on_team(pid, "home"):
+			h_aa += d_aa
+			h_ak += d_ak
+			h_ra += d_ra
+			h_rg += d_rg
+			h_blk += d_blk
+			if d_pts > mvp_pts:
+				mvp_pts = d_pts
+				mvp_name = str((players_db.get(pid, {}) as Dictionary).get("name", pid))
+		else:
+			a_aa += d_aa
+			a_ak += d_ak
+			a_ra += d_ra
+			a_rg += d_rg
+			a_blk += d_blk
+
+	return {
+		"set_num": s_num,
+		"winner": winner,
+		"home_score": h_sc,
+		"away_score": a_sc,
+		"home_atk_pct": roundi(float(h_ak) / float(maxi(1, h_aa)) * 100.0) if h_aa > 0 else 0,
+		"away_atk_pct": roundi(float(a_ak) / float(maxi(1, a_aa)) * 100.0) if a_aa > 0 else 0,
+		"home_rcv_pct": roundi(float(h_rg) / float(maxi(1, h_ra)) * 100.0) if h_ra > 0 else 0,
+		"away_rcv_pct": roundi(float(a_rg) / float(maxi(1, a_ra)) * 100.0) if a_ra > 0 else 0,
+		"home_blk": h_blk,
+		"away_blk": a_blk,
+		"mvp_name": mvp_name,
+		"mvp_pts": maxi(0, mvp_pts)
+	}
+
+
+func get_last_set_summary() -> Dictionary:
+	if set_history.is_empty():
+		return {}
+	var last_row: Dictionary = set_history[set_history.size() - 1] as Dictionary
+	return (last_row.get("summary", {}) as Dictionary).duplicate(true)

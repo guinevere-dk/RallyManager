@@ -45,7 +45,9 @@ func _get_dm() -> Object:
 
 
 ## 창단 시나리오에 따라 8개 구단 전체가 포함된 초기 SaveState 생성
-func create_new_save_state(scenario_id: String = "rebuild_dynasty", club_name: String = "블루 스톰 VC") -> Dictionary:
+func create_new_save_state(scenario_id: String = "rebuild_dynasty", club_name: String = "블루 스톰 VC", league_division: String = "women") -> Dictionary:
+	var div: String = LeagueRosterDB.normalize_division(league_division)
+	var div_label: String = LeagueRosterDB.get_division_label(div)
 	var scenario: Dictionary = _get_scenario(scenario_id)
 	var initial_funds: int = int(scenario.get("initial_funds", 3500))
 	var base_ovr: int = int(scenario.get("base_ovr", 69))
@@ -53,7 +55,8 @@ func create_new_save_state(scenario_id: String = "rebuild_dynasty", club_name: S
 	var s_rookies: int = int(scenario.get("s_potential_rookies", 2))
 	var unlocked_pbs: Array = scenario.get("unlocked_playbooks", ["pb_open_basic", "pb_quick_a"]) as Array
 
-	var player_roster: Dictionary = _build_club_roster("home", base_ovr, avg_age, s_rookies)
+	var used_names: Dictionary = {}
+	var player_roster: Dictionary = _build_club_roster("home", base_ovr, avg_age, s_rookies, div, used_names)
 	var clubs_list: Array[Dictionary] = _get_clubs_list()
 	var club_ids: Array[String] = []
 	var standings: Array[Dictionary] = []
@@ -74,7 +77,7 @@ func create_new_save_state(scenario_id: String = "rebuild_dynasty", club_name: S
 		})
 		if cid != "home":
 			var ai_ovr: int = int(c_dict.get("base_ovr", 74))
-			var ai_roster: Dictionary = _build_club_roster(cid, ai_ovr, 25, 0)
+			var ai_roster: Dictionary = _build_club_roster(cid, ai_ovr, 25, 0, div, used_names)
 			ai_clubs[cid] = {
 				"name": cname,
 				"ai_tier": str(c_dict.get("ai_tier", "mid")),
@@ -93,6 +96,7 @@ func create_new_save_state(scenario_id: String = "rebuild_dynasty", club_name: S
 			"slot_id": 1,
 			"schema_version": "1.5.1",
 			"scenario_id": scenario_id,
+			"league_division": div,
 			"season": 1,
 			"week": 1,
 			"ux_step": 4,
@@ -130,7 +134,7 @@ func create_new_save_state(scenario_id: String = "rebuild_dynasty", club_name: S
 		"narrative_and_analytics": {
 			"nemesis_player_ids": [],
 			"recent_news_feed": [
-				"[창단] '%s' 시나리오로 %s 구단의 새 시즌이 시작되었습니다!" % [str(scenario.get("name", scenario_id)), club_name]
+				"[창단] %s '%s' 시나리오로 %s 구단의 새 시즌이 시작되었습니다!" % [div_label, str(scenario.get("name", scenario_id)), club_name]
 			],
 			"opponent_heatmap_logs": {}
 		}
@@ -644,7 +648,8 @@ func call_up_youth_trainee(state: Dictionary, preferred_pos: String = "OH") -> D
 	var pname: String = "유스연습생 %d호" % seq
 	var pos: String = preferred_pos if preferred_pos in ["S", "OH", "OP", "MB", "L"] else "OH"
 
-	var pdata: Dictionary = _make_player_dict(pid, 90 + seq, pname, pos, 18, "C", YOUTH_TRAINEE_WAGE, 60, [])
+	var div: String = str(meta.get("league_division", "women"))
+	var pdata: Dictionary = _make_player_dict(pid, 90 + seq, pname, pos, 18, "C", YOUTH_TRAINEE_WAGE, 60, [], {}, div)
 	players[pid] = pdata
 	bench.append(pid)
 	roster["bench_ids"] = bench
@@ -841,7 +846,7 @@ func _sort_standings(league: Dictionary) -> void:
 	league["standings"] = standings
 
 
-func _build_club_roster(prefix: String, base_ovr: int, avg_age: int, s_rookies: int) -> Dictionary:
+func _build_club_roster(prefix: String, base_ovr: int, avg_age: int, s_rookies: int, division: String = "women", used_names: Dictionary = {}) -> Dictionary:
 	var specs: Array[Dictionary] = [
 		{"key": "1", "num": 1, "pos": "S", "name": "세터", "traits": []},
 		{"key": "4", "num": 4, "pos": "OP", "name": "아포짓", "traits": ["clutch_heart"]},
@@ -860,6 +865,7 @@ func _build_club_roster(prefix: String, base_ovr: int, avg_age: int, s_rookies: 
 	var libero_id: String = ""
 	var bench_ids: Array[String] = []
 	var rookies_left: int = s_rookies
+	var club_seed: int = absi(prefix.hash())
 
 	for i in range(specs.size()):
 		var sp: Dictionary = specs[i]
@@ -876,9 +882,9 @@ func _build_club_roster(prefix: String, base_ovr: int, avg_age: int, s_rookies: 
 			pot = "A"
 
 		var wage: int = maxi(15, ovr - 45)
-		var club_seed: int = absi(prefix.hash()) % KOREAN_PLAYER_NAMES.size()
-		var pname: String = KOREAN_PLAYER_NAMES[(club_seed + i) % KOREAN_PLAYER_NAMES.size()]
-		players[pid] = _make_player_dict(pid, int(sp["num"]), pname, pos, age, pot, wage, ovr, sp["traits"] as Array)
+		var arch: Dictionary = LeagueRosterDB.pick_archetype(division, pos, club_seed + i, used_names)
+		var pname: String = str(arch.get("name", sp["name"]))
+		players[pid] = _make_player_dict(pid, int(sp["num"]), pname, pos, age, pot, wage, ovr, sp["traits"] as Array, arch, division)
 		if i < 6:
 			starter_ids.append(pid)
 		elif pos == "L":
@@ -890,25 +896,29 @@ func _build_club_roster(prefix: String, base_ovr: int, avg_age: int, s_rookies: 
 	var reserve_ids: Array[String] = []
 	if prefix == "home":
 		var res_specs: Array[Dictionary] = [
-			{"pos": "S", "name": "고태현", "pot": "B", "ovr": 62, "age": 19},
-			{"pos": "OH", "name": "성시우", "pot": "A", "ovr": 63, "age": 18},
-			{"pos": "OP", "name": "임도혁", "pot": "B", "ovr": 61, "age": 19},
-			{"pos": "MB", "name": "주현민", "pot": "C", "ovr": 60, "age": 20},
-			{"pos": "L", "name": "연지훈", "pot": "B", "ovr": 61, "age": 19}
+			{"pos": "S", "pot": "B", "ovr": 62, "age": 19},
+			{"pos": "OH", "pot": "A", "ovr": 63, "age": 18},
+			{"pos": "OP", "pot": "B", "ovr": 61, "age": 19},
+			{"pos": "MB", "pot": "C", "ovr": 60, "age": 20},
+			{"pos": "L", "pot": "B", "ovr": 61, "age": 19}
 		]
 		for r_i in range(res_specs.size()):
 			var rs: Dictionary = res_specs[r_i]
+			var rpos: String = str(rs["pos"])
+			var r_arch: Dictionary = LeagueRosterDB.pick_archetype(division, rpos, club_seed + 50 + r_i, used_names)
 			var rpid: String = "home_res_%d" % (r_i + 1)
 			var rp: Dictionary = _make_player_dict(
 				rpid,
 				51 + r_i,
-				str(rs["name"]),
-				str(rs["pos"]),
+				str(r_arch.get("name", "연습생%d" % (r_i + 1))),
+				rpos,
 				int(rs["age"]),
 				str(rs["pot"]),
 				14,
 				int(rs["ovr"]),
-				[]
+				[],
+				r_arch,
+				division
 			)
 			reserves[rpid] = rp
 			reserve_ids.append(rpid)
@@ -923,7 +933,7 @@ func _build_club_roster(prefix: String, base_ovr: int, avg_age: int, s_rookies: 
 	}
 
 
-func _make_player_dict(pid: String, num: int, pname: String, pos: String, age: int, pot: String, wage: int, ovr: int, p_traits: Array) -> Dictionary:
+func _make_player_dict(pid: String, num: int, pname: String, pos: String, age: int, pot: String, wage: int, ovr: int, p_traits: Array, archetype: Dictionary = {}, division: String = "women") -> Dictionary:
 	var st: Dictionary = {}
 	for sk in STAT_KEYS:
 		st[sk] = clampi(ovr + randi_range(-4, 4), 40, 95)
@@ -952,10 +962,31 @@ func _make_player_dict(pid: String, num: int, pname: String, pos: String, age: i
 		st["blk"] = 30
 		st["srv"] = 40
 
+	if not archetype.is_empty():
+		st = LeagueRosterDB.apply_archetype_to_stats(st, archetype)
+
+	var merged_traits: Array[String] = []
+	for t_v in p_traits:
+		var ts: String = str(t_v)
+		if ts != "" and not merged_traits.has(ts):
+			merged_traits.append(ts)
+	if not archetype.is_empty():
+		for at_v in (archetype.get("traits", []) as Array):
+			var ats: String = str(at_v)
+			if ats != "" and not merged_traits.has(ats):
+				merged_traits.append(ats)
+
+	var hair_idx: int = int(archetype.get("hair", 0))
+	if hair_idx <= 0:
+		hair_idx = LeagueRosterDB.get_default_hair(division, num)
+
 	return {
 		"id": pid,
 		"num": num,
 		"name": pname,
+		"nickname": str(archetype.get("nickname", "")),
+		"division": LeagueRosterDB.normalize_division(division),
+		"initial_ovr": ovr,
 		"pos": pos,
 		"age": age,
 		"potential": pot,
@@ -964,9 +995,9 @@ func _make_player_dict(pid: String, num: int, pname: String, pos: String, age: i
 		"shake_gauge": 0,
 		"unavailable_matches": 0,
 		"clutch_plays_accum": 0,
-		"traits": p_traits.duplicate(),
+		"traits": merged_traits,
 		"stats": st,
-		"appearance": {"body": "avg", "hair": (num % 6) + 1, "skin": (num % 4) + 1}
+		"appearance": {"body": "avg", "hair": hair_idx, "skin": (num % 4) + 1}
 	}
 
 

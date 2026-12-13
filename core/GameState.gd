@@ -22,9 +22,9 @@ var fa_pool_cache: Array[Dictionary] = []
 var market_initial_tab: String = ""
 
 
-func new_career(scenario_id: String = "rebuild_dynasty", slot_id: int = 1, club_name: String = "블루 스톰 VC") -> Dictionary:
+func new_career(scenario_id: String = "rebuild_dynasty", slot_id: int = 1, club_name: String = "블루 스톰 VC", league_division: String = "women") -> Dictionary:
 	active_slot_id = clampi(slot_id, 1, 99)
-	current_state = simulator.create_new_save_state(scenario_id, club_name)
+	current_state = simulator.create_new_save_state(scenario_id, club_name, league_division)
 	last_match_result = {}
 	active_draft_state = {}
 	fa_pool_cache.clear()
@@ -110,6 +110,11 @@ func notify_event(event_data: Dictionary) -> void:
 		emit_signal("weekly_event_triggered", event_data)
 
 
+func get_league_division() -> String:
+	var meta: Dictionary = current_state.get("save_meta", {}) as Dictionary
+	return LeagueRosterDB.normalize_division(str(meta.get("league_division", "women")))
+
+
 func get_ux_step() -> int:
 	var meta: Dictionary = current_state.get("save_meta", {}) as Dictionary
 	return int(meta.get("ux_step", 0))
@@ -187,14 +192,21 @@ func get_opponent_club_dict(opp_id: String) -> Dictionary:
 
 func get_or_create_fa_pool() -> Array[Dictionary]:
 	if fa_pool_cache.is_empty():
-		fa_pool_cache = ai_director.generate_fa_pool(maxi(1, get_season()), 8)
+		var used: Dictionary = {}
+		var roster: Dictionary = current_state.get("roster_management", {}) as Dictionary
+		for p_dict in [roster.get("players", {}) as Dictionary, roster.get("reserves", {}) as Dictionary]:
+			for pid_var in p_dict.keys():
+				var pn: String = str((p_dict[pid_var] as Dictionary).get("name", ""))
+				if pn != "":
+					used[pn] = true
+		fa_pool_cache = ai_director.generate_fa_pool(maxi(1, get_season()), 8, get_league_division(), used)
 	return fa_pool_cache
 
 
 func get_or_create_draft_state() -> Dictionary:
 	var season: int = maxi(1, get_season())
 	if active_draft_state.is_empty() or int(active_draft_state.get("season", 0)) != season:
-		active_draft_state = ai_director.generate_draft_class(season, 16)
+		active_draft_state = ai_director.generate_draft_class(season, 16, 0, get_league_division())
 	return active_draft_state
 
 

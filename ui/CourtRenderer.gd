@@ -103,6 +103,15 @@ var _shake_timer: float = 0.0
 var _shake_duration: float = 0.15
 var _shake_intensity: float = 3.2
 
+var _hitstop_timer: float = 0.0
+var _particles: Array[Dictionary] = []
+var _cutin_timer: float = 0.0
+var _cutin_duration: float = 0.95
+var _cutin_title: String = ""
+var _cutin_sub: String = ""
+var _cutin_color: Color = Color("#06B6D4")
+var _broadcast_font: Font = ThemePreset.create_broadcast_font()
+
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -129,6 +138,57 @@ func trigger_court_shake(duration: float = 0.15, intensity: float = 3.2) -> void
 	_shake_timer = _shake_duration
 	_shake_intensity = intensity
 	queue_redraw()
+
+
+func trigger_hitstop(duration: float = 0.07) -> void:
+	if _showcase_frozen:
+		return
+	_hitstop_timer = maxf(_hitstop_timer, duration)
+
+
+func trigger_cutin(title: String, subtitle: String = "", accent: Color = Color("#06B6D4"), duration: float = 0.95) -> void:
+	if _showcase_frozen:
+		return
+	_cutin_title = title
+	_cutin_sub = subtitle
+	_cutin_color = accent
+	_cutin_duration = maxf(0.25, duration)
+	_cutin_timer = _cutin_duration
+	queue_redraw()
+
+
+func spawn_burst(origin: Vector2, col: Color, count: int = 12) -> void:
+	if _showcase_frozen:
+		return
+	for i in range(count):
+		var ang: float = (TAU / float(maxi(1, count))) * float(i) + randf_range(-0.25, 0.25)
+		var spd: float = randf_range(38.0, 96.0)
+		var life: float = randf_range(0.24, 0.44)
+		_particles.append({
+			"pos": origin,
+			"vel": Vector2(cos(ang) * spd, sin(ang) * spd * 0.72 - 18.0),
+			"life": life,
+			"max_life": life,
+			"size": 3.0 if (i % 3 == 0) else 2.0,
+			"color": col if (i % 2 == 0) else Color("#FFFFFF")
+		})
+
+
+func spawn_dust(origin: Vector2, count: int = 5) -> void:
+	if _showcase_frozen:
+		return
+	for i in range(count):
+		var vx: float = randf_range(-24.0, 24.0)
+		var vy: float = randf_range(-16.0, -4.0)
+		var life: float = randf_range(0.22, 0.36)
+		_particles.append({
+			"pos": origin + Vector2(randf_range(-6.0, 6.0), 0.0),
+			"vel": Vector2(vx, vy),
+			"life": life,
+			"max_life": life,
+			"size": 2.0,
+			"color": Color("#FFF7EDCC")
+		})
 
 
 func bind_engine(p_engine: MatchEngine) -> void:
@@ -163,7 +223,30 @@ func _process(delta: float) -> void:
 	if _showcase_frozen:
 		return
 
+	if _shake_timer > 0.0:
+		_shake_timer = maxf(0.0, _shake_timer - delta)
+
+	if _cutin_timer > 0.0:
+		_cutin_timer = maxf(0.0, _cutin_timer - delta)
+
+	if _hitstop_timer > 0.0:
+		_hitstop_timer = maxf(0.0, _hitstop_timer - delta)
+		queue_redraw()
+		return
+
 	_anim_time += delta
+
+	var next_particles: Array[Dictionary] = []
+	for pt_var in _particles:
+		var pt: Dictionary = pt_var as Dictionary
+		var lf: float = float(pt.get("life", 0.0)) - delta
+		if lf > 0.0:
+			var vel: Vector2 = (pt["vel"] as Vector2) + Vector2(0.0, 120.0 * delta)
+			pt["vel"] = vel
+			pt["pos"] = (pt["pos"] as Vector2) + vel * delta
+			pt["life"] = lf
+			next_particles.append(pt)
+	_particles = next_particles
 
 	for pid_var in _player_jumps.keys():
 		var pid: String = str(pid_var)
@@ -194,9 +277,6 @@ func _process(delta: float) -> void:
 
 	if _impact_timer > 0.0:
 		_impact_timer = maxf(0.0, _impact_timer - delta)
-
-	if _shake_timer > 0.0:
-		_shake_timer = maxf(0.0, _shake_timer - delta)
 
 	for ch_var in _callouts.keys():
 		var ch_key: String = str(ch_var)
@@ -358,9 +438,11 @@ func _on_callout_emitted(team: String, channel: String, pid: String, text: Strin
 		elif text.find("블로킹") != -1:
 			_player_jumps[pid] = 12.0
 			_player_poses[pid] = "block"
+			spawn_dust(p_pos, 5)
 		else:
 			_player_jumps[pid] = 14.0
 			_player_poses[pid] = "spike"
+			spawn_dust(p_pos, 6)
 			_ball_start = p_pos
 			_ball_target = _court_point(0.68 if team == "home" else -0.68, 0.35 + randf() * 0.45)
 			_ball_t = 0.0
@@ -368,8 +450,16 @@ func _on_callout_emitted(team: String, channel: String, pid: String, text: Strin
 			_ball_active = true
 			_bounce_active = false
 
+	if style == "super" and playback_speed < 2.9:
+		spawn_burst(p_pos + Vector2(0.0, -14.0), Color("#FACC15") if team == "home" else Color("#FB7185"), 12)
+		if text.find("셧아웃") != -1:
+			trigger_hitstop(0.07)
+			trigger_cutin("SHUT OUT BLOCK!!", "철벽 블로킹 득점!", Color("#EF4444") if team == "away" else Color("#06B6D4"))
+		elif text.find("슈퍼 세이브") != -1:
+			trigger_cutin("SUPER SAVE!!", "결정적 발 디그 연결!", Color("#10B981"))
 
-func _on_rally_scored(winner_team: String, _h: int, _a: int, reason: String) -> void:
+
+func _on_rally_scored(winner_team: String, h: int, a: int, reason: String) -> void:
 	if _showcase_frozen:
 		return
 	var lose_side: float = 0.65 if winner_team == "home" else -0.65
@@ -391,6 +481,18 @@ func _on_rally_scored(winner_team: String, _h: int, _a: int, reason: String) -> 
 
 	if reason.find("스파이크") != -1 or reason.find("블로킹") != -1 or reason.find("서브 에이스") != -1:
 		trigger_court_shake(0.15, 3.2)
+		spawn_burst(target_pt, Color("#38BDF8") if winner_team == "home" else Color("#FB7185"), 10)
+	if playback_speed < 2.9:
+		if reason.find("서브 에이스") != -1:
+			trigger_hitstop(0.07)
+			trigger_cutin("SERVICE ACE!!", reason, Color("#06B6D4") if winner_team == "home" else Color("#F97316"))
+		elif reason.find("스파이크") != -1 and not is_out and (h + a) % 5 == 0:
+			trigger_hitstop(0.06)
+			trigger_cutin("MONSTER SPIKE!!", reason, Color("#F97316") if winner_team == "home" else Color("#E11D48"), 0.85)
+		elif engine != null:
+			var tgt_pts: int = engine.final_set_points if engine.set_num == 5 else engine.regular_set_points
+			if (h >= tgt_pts - 1 or a >= tgt_pts - 1) and abs(h - a) >= 1 and _cutin_timer <= 0.0:
+				trigger_cutin("SET POINT!", "%d : %d 승부처!" % [h, a], Color("#F59E0B"), 0.90)
 
 
 func _draw() -> void:
@@ -409,8 +511,61 @@ func _draw() -> void:
 	_draw_impact_ring(char_style)
 	_draw_players_and_net(char_style)
 	_draw_ball_and_trajectory(char_style)
+	_draw_particles()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_dual_channel_callouts(char_style)
+	_draw_cutin_banner()
+
+
+func _draw_particles() -> void:
+	for pt_var in _particles:
+		var pt: Dictionary = pt_var as Dictionary
+		var p_pos: Vector2 = pt["pos"] as Vector2
+		var p_sz: float = float(pt.get("size", 2.0))
+		var alpha: float = clampf(float(pt.get("life", 0.1)) / maxf(0.01, float(pt.get("max_life", 0.2))), 0.0, 1.0)
+		var col: Color = pt["color"] as Color
+		draw_rect(Rect2(p_pos.x - p_sz * 0.5, p_pos.y - p_sz * 0.5, p_sz, p_sz), Color(col.r, col.g, col.b, alpha))
+
+
+func _draw_cutin_banner() -> void:
+	if _cutin_timer <= 0.0 or _cutin_title == "":
+		return
+	var prog: float = 1.0 - (_cutin_timer / maxf(0.01, _cutin_duration))
+	var slide_x: float = 0.0
+	var alpha: float = 1.0
+	if prog < 0.16:
+		slide_x = -260.0 * (1.0 - prog / 0.16)
+		alpha = prog / 0.16
+	elif prog > 0.80:
+		slide_x = 260.0 * ((prog - 0.80) / 0.20)
+		alpha = 1.0 - ((prog - 0.80) / 0.20)
+
+	var y_top: float = 54.0
+	var y_bot: float = 82.0
+	var slant: float = 14.0
+	var x0: float = 136.0 + slide_x
+	var x1: float = 504.0 + slide_x
+	var bg_poly: PackedVector2Array = PackedVector2Array([
+		Vector2(x0 + slant, y_top),
+		Vector2(x1 + slant, y_top),
+		Vector2(x1 - slant, y_bot),
+		Vector2(x0 - slant, y_bot)
+	])
+	var ac: Color = _cutin_color
+	var strip_poly: PackedVector2Array = PackedVector2Array([
+		Vector2(x0 + slant, y_top),
+		Vector2(x0 + slant + 12.0, y_top),
+		Vector2(x0 - slant + 12.0, y_bot),
+		Vector2(x0 - slant, y_bot)
+	])
+	draw_colored_polygon(bg_poly, Color(0.075, 0.125, 0.22, 0.94 * alpha))
+	draw_colored_polygon(strip_poly, Color(ac.r, ac.g, ac.b, alpha))
+	draw_line(bg_poly[0], bg_poly[1], Color(ac.r, ac.g, ac.b, alpha), 2.0)
+	draw_line(bg_poly[2], bg_poly[3], Color(ac.r, ac.g, ac.b, alpha), 2.0)
+
+	draw_string(_broadcast_font, Vector2(x0 + 26.0, y_top + 14.0), _cutin_title, HORIZONTAL_ALIGNMENT_LEFT, 330, 12, Color(ac.r, ac.g, ac.b, alpha))
+	if _cutin_sub != "":
+		draw_string(font_bold, Vector2(x0 + 26.0, y_top + 25.0), _cutin_sub, HORIZONTAL_ALIGNMENT_LEFT, 330, 9, Color(0.97, 0.98, 0.99, alpha))
 
 
 func _draw_arena_backdrop(char_style: String) -> void:
