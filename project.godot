@@ -27,6 +27,10 @@ SoundManager="*res://ui/SoundManager.gd"
 LocaleManager="*res://core/LocaleManager.gd"
 PurchaseManager="*res://core/PurchaseManager.gd"
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/GodotGooglePlayBilling/plugin.cfg")
+
 [display]
 
 window/size/viewport_width=640

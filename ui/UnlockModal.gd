@@ -107,11 +107,28 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	_connect_purchase_signals()
 	_refresh_texts()
+
+
+func _connect_purchase_signals() -> void:
+	var pm: Object = get_node_or_null("/root/PurchaseManager")
+	if pm == null:
+		return
+	var cb_unlock: Callable = Callable(self, "_on_pm_unlock_changed")
+	if not pm.is_connected("unlock_changed", cb_unlock):
+		pm.connect("unlock_changed", cb_unlock)
+	var cb_status: Callable = Callable(self, "_on_pm_billing_status")
+	if not pm.is_connected("billing_status_changed", cb_status):
+		pm.connect("billing_status_changed", cb_status)
+	var cb_price: Callable = Callable(self, "_on_pm_price_loaded")
+	if not pm.is_connected("price_loaded", cb_price):
+		pm.connect("price_loaded", cb_price)
 
 
 func open() -> void:
 	_status_lbl.visible = false
+	_set_buttons_disabled(false)
 	_refresh_texts()
 	visible = true
 
@@ -119,6 +136,11 @@ func open() -> void:
 func close() -> void:
 	visible = false
 	closed.emit()
+
+
+func _set_buttons_disabled(dis: bool) -> void:
+	_buy_btn.disabled = dis
+	_restore_btn.disabled = dis
 
 
 func _tr(k: String, fb: String) -> String:
@@ -134,22 +156,50 @@ func _refresh_texts() -> void:
 	_title_lbl.text = _tr("unlock_title", "RALLY MANAGER · 정식판 잠금 해제")
 	_head_lbl.text = _tr("unlock_headline", "시즌 1 무료 체험을 완료했습니다!")
 	_sub_lbl.text = _tr("unlock_sub", "정식판을 잠금 해제하면 시즌 2 이후 무제한 커리어와 드래프트·명예의 전당을 계속 즐길 수 있습니다.")
-	_buy_btn.text = _tr("unlock_buy", "정식판 잠금 해제 ($7.99 / ₩9,900)")
+	var price_str: String = "$7.99 / ₩9,900"
+	if is_inside_tree():
+		var pm: Object = get_node_or_null("/root/PurchaseManager")
+		if pm != null:
+			price_str = str(pm.call("get_formatted_price"))
+	var buy_prefix: String = _tr("unlock_buy", "정식판 잠금 해제 ($7.99 / ₩9,900)")
+	if price_str != "$7.99 / ₩9,900":
+		var paren_idx: int = buy_prefix.find("(")
+		if paren_idx >= 0:
+			buy_prefix = buy_prefix.substr(0, paren_idx).strip_edges() + " (%s)" % price_str
+		else:
+			buy_prefix = "%s (%s)" % [buy_prefix, price_str]
+	_buy_btn.text = buy_prefix
 	_restore_btn.text = _tr("unlock_restore", "구매 복원")
 	_close_btn.text = _tr("close_btn", "닫기 [X]")
 
 
 func _on_buy_pressed() -> void:
-	var snd: Object = get_node_or_null("/root/SoundManager")
-	if snd != null:
-		snd.call("play_cheer")
 	var pm: Object = get_node_or_null("/root/PurchaseManager")
-	if pm != null:
-		var res: Dictionary = pm.call("purchase_full_version") as Dictionary
-		_status_lbl.text = str(res.get("message", "잠금 해제 완료!"))
+	if pm == null:
+		visible = false
+		unlocked.emit()
+		return
+	var res: Dictionary = pm.call("purchase_full_version") as Dictionary
+	var msg: String = str(res.get("message", ""))
+	if bool(res.get("pending", false)):
+		_set_buttons_disabled(true)
+		_status_lbl.text = msg
+		_status_lbl.add_theme_color_override("font_color", Color("#1D4ED8"))
 		_status_lbl.visible = true
-	visible = false
-	unlocked.emit()
+		return
+	if bool(res.get("unlocked", false)):
+		var snd: Object = get_node_or_null("/root/SoundManager")
+		if snd != null:
+			snd.call("play_cheer")
+		_status_lbl.text = msg if msg != "" else "잠금 해제 완료!"
+		_status_lbl.add_theme_color_override("font_color", Color("#16A34A"))
+		_status_lbl.visible = true
+		visible = false
+		unlocked.emit()
+		return
+	_status_lbl.text = msg
+	_status_lbl.add_theme_color_override("font_color", Color("#DC2626"))
+	_status_lbl.visible = true
 
 
 func _on_restore_pressed() -> void:
@@ -157,11 +207,53 @@ func _on_restore_pressed() -> void:
 	if snd != null:
 		snd.call("play_click")
 	var pm: Object = get_node_or_null("/root/PurchaseManager")
-	if pm != null:
-		var res: Dictionary = pm.call("restore_purchases") as Dictionary
-		_status_lbl.text = str(res.get("message", ""))
-		_status_lbl.add_theme_color_override("font_color", Color("#16A34A") if bool(res.get("unlocked", false)) else Color("#DC2626"))
+	if pm == null:
+		return
+	var res: Dictionary = pm.call("restore_purchases") as Dictionary
+	var msg: String = str(res.get("message", ""))
+	if bool(res.get("pending", false)):
+		_set_buttons_disabled(true)
+		_status_lbl.text = msg
+		_status_lbl.add_theme_color_override("font_color", Color("#1D4ED8"))
 		_status_lbl.visible = true
-		if bool(res.get("unlocked", false)):
+		return
+	_status_lbl.text = msg
+	_status_lbl.add_theme_color_override("font_color", Color("#16A34A") if bool(res.get("unlocked", false)) else Color("#DC2626"))
+	_status_lbl.visible = true
+	if bool(res.get("unlocked", false)):
+		visible = false
+		unlocked.emit()
+
+
+func _on_pm_unlock_changed(is_unlocked: bool) -> void:
+	_set_buttons_disabled(false)
+	if is_unlocked and visible:
+		var snd: Object = get_node_or_null("/root/SoundManager")
+		if snd != null:
+			snd.call("play_cheer")
+		visible = false
+		unlocked.emit()
+
+
+func _on_pm_billing_status(status_code: String, message: String) -> void:
+	_set_buttons_disabled(false)
+	if message != "":
+		_status_lbl.text = message
+		if status_code == "unlocked" or status_code == "restored":
+			_status_lbl.add_theme_color_override("font_color", Color("#16A34A"))
+		elif status_code == "pending":
+			_status_lbl.add_theme_color_override("font_color", Color("#1D4ED8"))
+		else:
+			_status_lbl.add_theme_color_override("font_color", Color("#DC2626"))
+		_status_lbl.visible = true
+	if status_code == "unlocked" or status_code == "restored":
+		if visible:
+			var snd: Object = get_node_or_null("/root/SoundManager")
+			if snd != null:
+				snd.call("play_cheer")
 			visible = false
 			unlocked.emit()
+
+
+func _on_pm_price_loaded(_formatted_price: String) -> void:
+	_refresh_texts()
