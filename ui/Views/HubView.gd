@@ -9,11 +9,13 @@ var _font_bold: Font = ThemePreset.create_korean_font(true)
 
 var _top_info_label: Label = Label.new()
 var _step_badge_label: Label = Label.new()
+var _btn_news: Button = Button.new()
 var _btn_locker: Button = Button.new()
 var _btn_market: Button = Button.new()
 var _dot_market: ColorRect = ColorRect.new()
 var _dot_cta: ColorRect = ColorRect.new()
 var _squad_row: HBoxContainer = HBoxContainer.new()
+var _newspaper_modal: NewspaperModal = NewspaperModal.new()
 var _detail_modal: PlayerDetailModal = PlayerDetailModal.new()
 
 var _calendar_row: HBoxContainer = HBoxContainer.new()
@@ -37,6 +39,7 @@ func _ready() -> void:
 	_build_ui()
 	_refresh_view()
 	_check_weekly_event_trigger()
+	_check_weekly_newspaper()
 
 
 func _ensure_active_career() -> void:
@@ -79,14 +82,21 @@ func _build_ui() -> void:
 	_top_info_label.add_theme_color_override("font_color", Color("#F8FAFC"))
 	info_col.add_child(_top_info_label)
 
+	_btn_news.text = "신문"
 	_btn_locker.text = "라커룸"
 	_btn_market.text = "이적시장"
-	for b in [_btn_locker, _btn_market]:
-		InputHandler.ensure_touch_target(b, 84.0, 24.0)
-		b.add_theme_font_override("font", _font_bold)
+	for pair in [
+		{"b": _btn_news, "w": 56.0},
+		{"b": _btn_locker, "w": 66.0},
+		{"b": _btn_market, "w": 72.0}
+	]:
+		var b: Button = pair["b"] as Button
+		InputHandler.ensure_touch_target(b, float(pair["w"]), 24.0)
 		b.add_theme_font_size_override("font_size", 9)
 		_style_button(b, false)
 		top_hbox.add_child(b)
+
+	_btn_news.pressed.connect(func() -> void: _open_newspaper_manually())
 
 	_btn_locker.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://ui/Views/LockerRoomView.tscn"))
 	_btn_market.pressed.connect(func() -> void:
@@ -229,6 +239,12 @@ func _build_ui() -> void:
 
 	# 4. 주간 팀 이벤트 / 드래프트 모달
 	_build_event_modal(stage)
+	_newspaper_modal.choice_applied.connect(func(msg: String) -> void:
+		_toast_label.text = msg
+		_toast_label.visible = true
+		_refresh_view()
+	)
+	stage.add_child(_newspaper_modal)
 	stage.add_child(_detail_modal)
 
 
@@ -340,6 +356,33 @@ func _refresh_view() -> void:
 	var trained: bool = bool(club.get("training_done_this_week", false))
 	_dot_cta.visible = (phase == "offseason" or (step < 8 and not trained))
 	_dot_market.visible = (phase == "offseason" or (int(club.get("funds", 0)) >= 900 and avail_cnt < 9))
+
+
+func _check_weekly_newspaper() -> void:
+	var gs: Object = get_node_or_null("/root/GameState")
+	if gs == null:
+		return
+	var state: Dictionary = gs.get("current_state") as Dictionary
+	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
+	if str(meta.get("phase", "regular")) != "regular":
+		return
+	var issue_key: String = "s%d_w%d" % [int(meta.get("season", 1)), int(meta.get("week", 1))]
+	var narr: Dictionary = state.get("narrative_and_analytics", {}) as Dictionary
+	if str(narr.get("last_newspaper_key", "")) == issue_key:
+		return
+	var issue: Dictionary = NewsService.generate_weekly_issue(state)
+	gs.call("save_current")
+	if not _event_modal.visible:
+		_newspaper_modal.open_issue(issue, state)
+
+
+func _open_newspaper_manually() -> void:
+	var gs: Object = get_node_or_null("/root/GameState")
+	if gs == null:
+		return
+	var state: Dictionary = gs.get("current_state") as Dictionary
+	var issue: Dictionary = NewsService.generate_weekly_issue(state)
+	_newspaper_modal.open_issue(issue, state)
 
 
 func _attach_dot_badge(btn: Button, dot: ColorRect) -> void:

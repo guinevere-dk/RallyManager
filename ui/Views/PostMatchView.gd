@@ -146,7 +146,7 @@ func _build_ui() -> void:
 	right_panel.add_child(rv)
 
 	var n_title: Label = Label.new()
-	n_title.text = "1줄 스포츠 뉴스 & 타 구장 결과 (Step 3)"
+	n_title.text = "스포츠 신문 리포트 & 타 구장 결과 (Step 3)"
 	n_title.add_theme_font_override("font", _font_bold)
 	n_title.add_theme_font_size_override("font_size", 10)
 	n_title.add_theme_color_override("font_color", Color("#B45309"))
@@ -352,12 +352,10 @@ func _process_settlement_and_render() -> void:
 			int(club.get("owner_trust", 75))
 		]
 
-	# 뉴스 & AI 3경기 결과
-	var feed: Array = (state.get("narrative_and_analytics", {}) as Dictionary).get("recent_news_feed", []) as Array
-	var news_lines: Array[String] = []
-	for i in range(mini(2, feed.size())):
-		news_lines.append(str(feed[i]))
-	_news_lbl.text = "\n".join(news_lines)
+	# 장면 2: 경기 후 3줄 스포츠 기사 생성 & 렌더링
+	var post_article: Dictionary = NewsService.generate_postmatch_article(state, last_res)
+	_news_lbl.text = "%s\n%s" % [str(post_article.get("headline", "")), str(post_article.get("lead_body", ""))]
+	ThemePreset.apply_font_token(_news_lbl, "body", 8)
 
 	var ai_clubs: Dictionary = (state.get("league_state", {}) as Dictionary).get("ai_clubs", {}) as Dictionary
 	var ai_lines: Array[String] = ["[타 구장 경기 결과]"]
@@ -370,8 +368,8 @@ func _process_settlement_and_render() -> void:
 		ai_lines.append("• %s %d : %d %s" % [hn, int(ar["home_sets"]), int(ar["away_sets"]), an])
 	_ai_matches_lbl.text = "\n".join(ai_lines)
 
-	if int((state.get("save_meta", {}) as Dictionary).get("week", 1)) >= 7:
-		_next_btn.text = "정규시즌 종료 — 비시즌 드래프트로 이동"
+	if not bool(last_res.get("is_playoff", false)) and int((state.get("save_meta", {}) as Dictionary).get("week", 1)) >= 7:
+		_next_btn.text = "정규시즌 종료 — 포스트시즌 & 결산으로 ▶"
 
 
 func _show_post_event_modal(evt: Dictionary) -> void:

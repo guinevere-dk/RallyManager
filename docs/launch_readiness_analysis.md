@@ -65,7 +65,7 @@
 - **M0 (완료):** 본 분석서 통합 완료
 - **M1 (완료 · P0 게임 루프 마침표):** 설명형 히트맵 + 세트 전술 팁 + 박스스코어/MVP + 4팀 플레이오프 & `SeasonEndView`(우승·베스트7·구단주 목표·기록실 데이터)
 - **M1.5 (완료 · 가독성 & 폰트 토큰):** 번들 `PretendardJP`(OFL 라이선스 포함) 기반 9개 시맨틱 폰트 토큰(`display_pixel` / `title_pixel` / `cta_pixel` / `heading` / `section` / `player_name` / `body` / `stat(tnum=1)` / `caption`) 전 뷰 적용 — 픽셀 폰트는 로고·짧은 제목·핵심 CTA 1개로 한정
-- **M2 (P1 신문 서비스):** 6장면 `NewsService` + `NewspaperModal` + 아카이브
+- **M2 (완료 · P1 신문 서비스):** 6장면 `NewsService` + `NewspaperModal` + 시즌 아카이브 (주간 신문·경기 3줄 기사·이적 속보·선수 인터뷰·리그 동향·시즌 특집호)
 - **M3 (P0 UX/안정성):** 3슬롯 세이브 + 설정 모달 + 뒤로가기 + 온보딩/가이드 + 기록실 UI
 - **M4 (P1 글로벌/사운드/수익화):** 16비트 BGM·관중 SFX + 한/영 동시 현지화 + 1시즌 후 언락 게이트
 - **M5 (P0 출시 패키징):** `RallyManager` 브랜딩 · 아이콘 · 스플래시 · AAB/Windows 빌드 & 스토어 에셋

@@ -393,8 +393,9 @@ func _render_season_end_mode(state: Dictionary, _sim: SeasonSimulator, season_nu
 		bl.add_theme_color_override("font_color", Color("#0F172A"))
 		bh.add_child(bl)
 
+	var special: Dictionary = NewsService.generate_season_special_issue(state)
 	var hof: Array = (state.get("narrative_and_analytics", {}) as Dictionary).get("hall_of_fame", []) as Array
-	_aw_review_lbl.text = "📰 [시즌 특집호] %s 우승과 함께 시즌%d 막을 내렸습니다. 통산 명예의 전당 기록: %d시즌" % [champ_name, season_num, hof.size()]
+	_aw_review_lbl.text = "📰 %s (명예의 전당 %d시즌)" % [str(special.get("headline", "%s 시즌%d 우승" % [champ_name, season_num])), hof.size()]
 
 
 func _fill_standings_vbox(state: Dictionary, target_vbox: VBoxContainer) -> void:

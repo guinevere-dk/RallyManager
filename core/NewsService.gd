@@ -1,0 +1,519 @@
+class_name NewsService
+extends RefCounted
+
+## 6장면 스포츠 신문·뉴스 자동 생성 및 아카이브 관리 순수 로직 클래스 (UI 참조 금지)
+## 모든 기사는 실제 게임 상태(순위·연승/연패·박스스코어·성장·이적·결산)에서만 파생됩니다.
+
+const ARCHIVE_LIMIT: int = 40
+
+const TPL_WEEKLY_TOP: Array[String] = [
+	"{club}, 선두권 질주… '{opp}'전서 1위 굳히기 도전",
+	"\"빈틈없는 전력\" {club} ({wins}승 {losses}패), {week}주차 빅매치 출격",
+	"리그 정상 노리는 {club}, '{opp}' 넘고 독주 체제 열까",
+	"팬심 달구는 {club} 상승세… {week}R 상대 '{opp}' 경계 경보",
+	"우승 후보 {club}, 승점 {pts}점 확보 속 {week}주차 승부수"
+]
+
+const TPL_WEEKLY_MID: Array[String] = [
+	"치열한 4강 PO 싸움… {club}, '{opp}'전 반드시 잡는다",
+	"중위권 대혼전! {rank}위 {club}, {week}주차 반등 분수령",
+	"\"{opp} 잡고 상위권 도약\" {club}, 전술 재정비 돌입",
+	"봄배구 티켓 향해… {club}({wins}승 {losses}패), 1승이 절실한 {week}주차",
+	"기세 탄 {club}, '{opp}' 원정/홈 일전서 승점 3점 정조준"
+]
+
+const TPL_WEEKLY_LOW: Array[String] = [
+	"반전 노리는 {club}, {week}주차 '{opp}'전서 분위기 쇄신 선전포고",
+	"\"포기는 없다\" {rank}위 {club}, 신예·벤치 총동원 반격 예고",
+	"연패 탈출 걸린 한판… {club}, '{opp}' 상대로 첫 승·반등 노린다",
+	"위기 속 빛난 투혼… {club}, 전열 가다듬고 {week}R 승부",
+	"언더독의 반란 꿈꾼다! {club}, '{opp}' 약점 공략 특명"
+]
+
+const TPL_MATCH_WIN: Array[String] = [
+	"{club}, {opp}에 {score} 완승… 주간 승점 챙기며 미소",
+	"공수 밸런스 폭발! {club}, {opp} 제압({score})하고 1승 추가",
+	"{mvp} 맹활약! {club}, 치열한 승부 끝 {opp} 꺾고 승전고",
+	"\"준비된 전술 통했다\" {club}, {opp} 상대로 값진 {score} 승리",
+	"코트 지배한 {club}, {opp} 추격 따돌리며 {score} 승부 마침표"
+]
+
+const TPL_MATCH_COMEBACK: Array[String] = [
+	"[5세트 혈투] {club}, {opp}과 풀세트 끝 극적 승리({score})!",
+	"손에 땀을 쥔 명승부! {club}, {score} 대역전 드라마 완성",
+	"끝날 때까지 끝나지 않았다… {club}, {mvp} 앞세워 {opp} 격침({score})",
+	"배구 묘미 폭발한 {week}R! {club}, 5세트 집중력으로 {opp} 제압",
+	"\"정신력으로 버텼다\" {club}, 혈전 끝 {opp} 넘어 승점 확보"
+]
+
+const TPL_MATCH_LOSS: Array[String] = [
+	"아쉬운 패배… {club}, {opp}에 {score} 석패하며 다음 기회 기약",
+	"고비 못 넘긴 {club}, {opp} 벽에 막혀 {score} 패",
+	"{opp}의 화력에 밀린 {club}({score}), 리시브·범실 보완 숙제",
+	"끝까지 맞섰으나… {club}, {opp}전 {score} 패배 속 개선점 확인",
+	"\"{next_msg}\" {club}, {opp}전 패배 딛고 재정비 선언"
+]
+
+const TPL_TRANSFER_SIGN: Array[String] = [
+	"[FA 속보] {club}, 즉시전력 [{pos}] {name}(OVR {ovr}) 전격 영입!",
+	"{club}, 전력 보강 승부수… {name} 영입에 계약금 {amount}만 원 투자",
+	"\"우승 퍼즐 맞췄다\" {club}, FA 시장서 {name}({pos}) 품에 안아",
+	"스토브리그 달군 {club}, 베테랑/신예 {name} 합류로 스쿼드 강화",
+	"구단 전폭 지원! {club}, {name} 영입 완료하며 새 전력 구상"
+]
+
+const TPL_TRANSFER_DRAFT: Array[String] = [
+	"[드래프트 속보] {club}, 신인 [{pos}] {name}(잠재력 {pot}) 2군 지명!",
+	"미래 에이스 확보! {club}, 트라이아웃서 {name} 호명",
+	"\"육성 시스템 가동\" {club}, 차세대 재목 {name} 선택",
+	"팬들이 반긴 픽… {club}, 신인 드래프트서 {name}({pos}) 낙점",
+	"1년 뒤가 기대된다! {club}, 유망주 {name} 품으며 2군 강화"
+]
+
+const TPL_TRANSFER_SELL: Array[String] = [
+	"[이적 속보] {club}, {name}({pos}) 트레이드·매각 (+{amount}만 원 확보)",
+	"샐러리캡 숨통 튼 {club}, {name} 이적 성사하며 실탄 장전",
+	"\"새 도전을 응원\" {name}, {club} 떠나 타 구단으로 새 둥지",
+	"재정 건전화 택한 {club}, {name} 방출·매각 통해 +{amount}만 원 확보",
+	"스쿼드 슬림화 단행… {club}, {name} 정리 후 추가 영입 채비"
+]
+
+const TPL_INTERVIEW_BREAKOUT: Array[String] = [
+	"\"{name}\"의 도약: \"매일 100개씩 리시브·스파이크 가다듬은 결과\"",
+	"급성장 {name}(OVR {ovr}), \"팬들 응원에 보답하는 주전 되겠다\"",
+	"코치진 극찬한 {name}({pos}), \"팀 승리가 우선… 더 높은 타점 노려\"",
+	"신예/핵심 {name} 인터뷰: \"훈련장에서 흘린 땀, 코트서 증명할 것\"",
+	"\"{club}의 미래\" {name}, \"다가오는 {opp}전에서도 기세 이어가겠다\""
+]
+
+const TPL_LEAGUE_RACE: Array[String] = [
+	"[리그 판도] 1위 {leader}({l_rec}) 선두 질주… 4강 커트라인 치열",
+	"득점·블로킹 타이틀 경쟁 점화! 각 구단 에이스 자존심 대결",
+	"봄배구 향방 안갯속… 상위 {top_c}개 팀 승점 차 불과 {gap}점",
+	"{leader} 독주 막을 대항마는? 중위권 연쇄 맞대결 주목",
+	"정규리그 종반 레이스, 세트득실 하나에 순위표 요동"
+]
+
+
+static func _pick_tpl(pool: Array[String], seed_val: int) -> String:
+	if pool.is_empty():
+		return ""
+	return pool[posmod(seed_val, pool.size())]
+
+
+static func _calc_ovr(p: Dictionary) -> int:
+	var st: Dictionary = p.get("stats", {}) as Dictionary
+	var sum_v: float = 0.0
+	for sk in ["pwr", "rcv", "set", "blk", "srv", "spd"]:
+		sum_v += float(st.get(sk, 70))
+	return roundi(sum_v / 6.0)
+
+
+static func _club_display_name(state: Dictionary, cid: String) -> String:
+	if cid == "home":
+		return str((state.get("club_status", {}) as Dictionary).get("club_name", "홈 구단"))
+	var ai_clubs: Dictionary = (state.get("league_state", {}) as Dictionary).get("ai_clubs", {}) as Dictionary
+	return str((ai_clubs.get(cid, {}) as Dictionary).get("name", cid))
+
+
+static func _find_player_rank_row(state: Dictionary) -> Dictionary:
+	var standings: Array = (state.get("league_state", {}) as Dictionary).get("standings", []) as Array
+	for idx in range(standings.size()):
+		var r: Dictionary = standings[idx] as Dictionary
+		if str(r.get("club_id", "")) == "home":
+			return {"rank": idx + 1, "row": r}
+	return {"rank": 4, "row": {"wins": 0, "losses": 0, "points": 0}}
+
+
+static func _find_next_opponent_name(state: Dictionary, week: int) -> String:
+	var schedule: Array = (state.get("league_state", {}) as Dictionary).get("schedule", []) as Array
+	for m_var in schedule:
+		var m: Dictionary = m_var as Dictionary
+		if int(m.get("round", 0)) == week:
+			var hid: String = str(m.get("home_id", ""))
+			var aid: String = str(m.get("away_id", ""))
+			if hid == "home":
+				return _club_display_name(state, aid)
+			if aid == "home":
+				return _club_display_name(state, hid)
+	return "리그 라이벌"
+
+
+## 장면 1(주간 신문) + 장면 4(선수 인터뷰) + 장면 5(리그 동향) 통합 발행
+static func generate_weekly_issue(state: Dictionary) -> Dictionary:
+	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
+	var season: int = int(meta.get("season", 1))
+	var week: int = int(meta.get("week", 1))
+	var issue_key: String = "s%d_w%d" % [season, week]
+
+	var narr: Dictionary = state.get("narrative_and_analytics", {}) as Dictionary
+	var archive: Array = narr.get("newspaper_archive", []) as Array
+	for item_var in archive:
+		var item: Dictionary = item_var as Dictionary
+		if str(item.get("archive_key", "")) == issue_key:
+			narr["last_newspaper_key"] = issue_key
+			state["narrative_and_analytics"] = narr
+			return item
+
+	var club: Dictionary = state.get("club_status", {}) as Dictionary
+	var club_name: String = str(club.get("club_name", "블루 스톰 VC"))
+	var rank_info: Dictionary = _find_player_rank_row(state)
+	var rank_v: int = int(rank_info["rank"])
+	var p_row: Dictionary = rank_info["row"] as Dictionary
+	var p_wins: int = int(p_row.get("wins", 0))
+	var p_losses: int = int(p_row.get("losses", 0))
+	var p_pts: int = int(p_row.get("points", 0))
+	var opp_name: String = _find_next_opponent_name(state, week)
+
+	var lead_pool: Array[String] = TPL_WEEKLY_MID
+	if rank_v <= 2:
+		lead_pool = TPL_WEEKLY_TOP
+	elif rank_v >= 6:
+		lead_pool = TPL_WEEKLY_LOW
+	var seed_base: int = season * 31 + week * 17 + p_wins * 7
+	var headline: String = _pick_tpl(lead_pool, seed_base).format({
+		"club": club_name, "opp": opp_name, "wins": p_wins, "losses": p_losses,
+		"week": week, "rank": rank_v, "pts": p_pts
+	})
+	var lead_body: String = "시즌 %d %d주차를 맞은 %s(현재 %d위 · %d승 %d패)이 %s과 맞대결을 앞두고 전력 점검에 나섰습니다.\n전력 분석실 히트맵과 코치진 맞춤 훈련 선택이 이번 라운드 승부처가 될 전망입니다." % [
+		season, week, club_name, rank_v, p_wins, p_losses, opp_name
+	]
+
+	# 기사 1: 팀 동향
+	var roster: Dictionary = state.get("roster_management", {}) as Dictionary
+	var players: Dictionary = roster.get("players", {}) as Dictionary
+	var art_team: Dictionary = {
+		"tag": "팀 동향",
+		"title": "%s 주간 체크: 자금 %d만 원 · 신뢰도 %d" % [club_name, int(club.get("funds", 0)), int(club.get("owner_trust", 75))],
+		"body": "가용 1군 선수 %d명이 다음 상대 %s전 출격 준비를 마쳤습니다." % [players.size(), opp_name]
+	}
+
+	# 기사 2: 장면 5 — 리그 동향 & 타이틀·PO 경우의 수
+	var league: Dictionary = state.get("league_state", {}) as Dictionary
+	var standings: Array = league.get("standings", []) as Array
+	var leader_name: String = str((standings[0] as Dictionary).get("name", club_name)) if not standings.is_empty() else club_name
+	var l_w: int = int((standings[0] as Dictionary).get("wins", 0)) if not standings.is_empty() else 0
+	var l_l: int = int((standings[0] as Dictionary).get("losses", 0)) if not standings.is_empty() else 0
+	var gap_pts: int = 0
+	if standings.size() >= 4:
+		gap_pts = maxi(0, int((standings[0] as Dictionary).get("points", 0)) - int((standings[3] as Dictionary).get("points", 0)))
+	var po_note: String = ""
+	if week >= 5:
+		var fourth_pts: int = int((standings[3] as Dictionary).get("points", 0)) if standings.size() >= 4 else 0
+		var rem_games: int = maxi(0, 7 - week + 1)
+		if rank_v <= 4:
+			po_note = " 잔여 %d경기 중 승점 추가 시 4강 PO 자력 진출이 유력합니다." % rem_games
+		else:
+			po_note = " 4위(승점 %d점)와의 격차를 좁히기 위해 전승 레이스가 필요합니다." % fourth_pts
+	var race_title: String = _pick_tpl(TPL_LEAGUE_RACE, seed_base + 3).format({
+		"leader": leader_name, "l_rec": "%d승 %d패" % [l_w, l_l], "top_c": 4, "gap": gap_pts
+	})
+	var sstats: Dictionary = narr.get("season_player_stats", {}) as Dictionary
+	var top_scorer_name: String = ""
+	var top_pts: int = 0
+	for pid_var in sstats.keys():
+		var pts_v: int = int((sstats[pid_var] as Dictionary).get("pts", 0))
+		if pts_v > top_pts:
+			top_pts = pts_v
+			top_scorer_name = str((players.get(pid_var, {}) as Dictionary).get("name", ""))
+	var race_body: String = "현재 선두 %s(%d승 %d패)와 4위권 격차는 승점 %d점입니다.%s" % [leader_name, l_w, l_l, gap_pts, po_note]
+	if top_scorer_name != "":
+		race_body += " 우리 팀 최다 득점은 %s(누적 %d득점)입니다." % [top_scorer_name, top_pts]
+	var art_league: Dictionary = {
+		"tag": "리그 동향",
+		"title": race_title,
+		"body": race_body
+	}
+
+	# 기사 3: 장면 4 — 선수 스포트라이트 / 인터뷰 (주 1회 이하, 실제 로스터 기반)
+	var star_p: Dictionary = _pick_spotlight_player(players)
+	var art_interview: Dictionary = {}
+	if not star_p.is_empty():
+		var s_name: String = str(star_p.get("name", "선수"))
+		var s_pos: String = str(star_p.get("pos", "OH"))
+		var s_ovr: int = _calc_ovr(star_p)
+		var it_title: String = _pick_tpl(TPL_INTERVIEW_BREAKOUT, seed_base + 5).format({
+			"name": s_name, "pos": s_pos, "ovr": s_ovr, "club": club_name, "opp": opp_name
+		})
+		var init_ovr: int = int(star_p.get("initial_ovr", s_ovr))
+		var reason_tag: String = ("초기 OVR 대비 +%d 성장 돌파!" % (s_ovr - init_ovr)) if s_ovr > init_ovr else ("만 %d세 영건의 패기!" % int(star_p.get("age", 21)))
+		art_interview = {
+			"tag": "선수 인터뷰",
+			"title": it_title,
+			"body": "[%s] %s (%s)가 다가오는 %s전을 앞두고 각오를 밝혔습니다." % [s_pos, s_name, reason_tag, opp_name],
+			"interview": {
+				"player_id": str(star_p.get("id", "")),
+				"player_name": s_name,
+				"pos": s_pos,
+				"answered": false,
+				"answer_feedback": "",
+				"choices": [
+					{"label": "공격적인 플레이를 주문한다 (신뢰 +2)", "trust_delta": 2, "stamina_delta": 0},
+					{"label": "컨디션·멘탈 안정을 격려한다 (선수 체력 +3)", "trust_delta": 0, "stamina_delta": 3}
+				]
+			}
+		}
+
+	var mini_st: Array[Dictionary] = []
+	for i in range(mini(5, standings.size())):
+		var sr: Dictionary = standings[i] as Dictionary
+		mini_st.append({
+			"rank": i + 1,
+			"name": str(sr.get("name", "")),
+			"wins": int(sr.get("wins", 0)),
+			"losses": int(sr.get("losses", 0)),
+			"points": int(sr.get("points", 0)),
+			"is_home": str(sr.get("club_id", "")) == "home"
+		})
+
+	var issue: Dictionary = {
+		"archive_key": issue_key,
+		"kind": "weekly",
+		"season": season,
+		"week": week,
+		"date_tag": "SEASON %d · WEEK %d" % [season, week],
+		"badge": "S%d·W%d 주간호" % [season, week],
+		"headline": headline,
+		"lead_body": lead_body,
+		"articles": [art_team, art_league] + ([art_interview] if not art_interview.is_empty() else []),
+		"mini_standings": mini_st,
+		"next_match_preview": "다음 경기: %s vs %s (%d라운드)" % [club_name, opp_name, week]
+	}
+
+	_archive_push(state, issue)
+	narr = state.get("narrative_and_analytics", {}) as Dictionary
+	narr["last_newspaper_key"] = issue_key
+	state["narrative_and_analytics"] = narr
+	return issue
+
+
+static func _pick_spotlight_player(players: Dictionary) -> Dictionary:
+	var best_p: Dictionary = {}
+	var best_score: int = -999
+	for pid_var in players.keys():
+		var p: Dictionary = players[pid_var] as Dictionary
+		var ovr: int = _calc_ovr(p)
+		var init_ovr: int = int(p.get("initial_ovr", ovr))
+		var age_v: int = int(p.get("age", 25))
+		var sc: int = (ovr - init_ovr) * 10 + (22 - age_v)
+		if sc > best_score:
+			best_score = sc
+			best_p = p
+	return best_p
+
+
+## 장면 2: 경기 후 기사 자동 생성 (승패 요인 1개 + standout 1명 + 패자 선전 1줄)
+static func generate_postmatch_article(state: Dictionary, match_result: Dictionary) -> Dictionary:
+	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
+	var season: int = int(meta.get("season", 1))
+	var week: int = int(match_result.get("round", meta.get("week", 1)))
+	var is_po: bool = bool(match_result.get("is_playoff", false))
+	var po_rk: String = str(match_result.get("playoff_round_key", ""))
+	var art_key: String = ("post_s%d_po_%s" % [season, po_rk]) if is_po else ("post_s%d_w%d" % [season, week])
+
+	var narr: Dictionary = state.get("narrative_and_analytics", {}) as Dictionary
+	var existing_arch: Array = narr.get("newspaper_archive", []) as Array
+	for item_var in existing_arch:
+		var item: Dictionary = item_var as Dictionary
+		if str(item.get("archive_key", "")) == art_key:
+			return item
+
+	var club_name: String = _club_display_name(state, "home")
+	var opp_name: String = str(match_result.get("opp_name", "상대 구단"))
+	var won: bool = bool(match_result.get("player_won", false))
+	var p_sets: int = int(match_result.get("player_sets", match_result.get("home_sets", 0)))
+	var o_sets: int = int(match_result.get("opp_sets", match_result.get("away_sets", 0)))
+	var score_str: String = "%d:%d" % [p_sets, o_sets]
+	var was_five: bool = bool(match_result.get("was_five_set", false)) or (p_sets + o_sets == 5)
+
+	var mvp: Dictionary = match_result.get("mvp_player", {}) as Dictionary
+	var mvp_name: String = str(mvp.get("name", "에이스"))
+	var mvp_pts: int = int(mvp.get("pts", 0))
+	var mvp_atk: int = int(mvp.get("atk_pct", 0))
+	var mvp_blk: int = int(mvp.get("blk", 0))
+
+	var box_home: Array = match_result.get("boxscore_home", []) as Array
+	var tot_blk: int = 0
+	var tot_ace: int = 0
+	var tot_kill: int = 0
+	var tot_att: int = 0
+	var top_home_name: String = "주전 선수단"
+	var top_home_pts: int = -1
+	for r_var in box_home:
+		var r: Dictionary = r_var as Dictionary
+		tot_blk += int(r.get("blk", 0))
+		tot_ace += int(r.get("srv_ace", 0))
+		tot_kill += int(r.get("atk_kill", 0))
+		tot_att += int(r.get("atk_att", 0))
+		if int(r.get("pts", 0)) > top_home_pts:
+			top_home_pts = int(r.get("pts", 0))
+			top_home_name = str(r.get("name", top_home_name))
+
+	var team_atk_pct: int = roundi(float(tot_kill) / float(maxi(1, tot_att)) * 100.0) if tot_att > 0 else 45
+	var seed_v: int = season * 19 + week * 11 + p_sets * 3 + o_sets
+
+	var tpl_pool: Array[String] = TPL_MATCH_COMEBACK if (won and was_five) else (TPL_MATCH_WIN if won else TPL_MATCH_LOSS)
+	var hl: String = _pick_tpl(tpl_pool, seed_v).format({
+		"club": club_name, "opp": opp_name, "score": score_str, "mvp": mvp_name,
+		"week": week, "next_msg": "다음 경기 반등 다짐"
+	})
+
+	var line1: String = "팀 공격성공률 %d%% · 블로킹 %d개 · 서브에이스 %d개로 승부가 갈렸습니다." % [team_atk_pct, tot_blk, tot_ace]
+	var line2: String = "수훈 선수 %s이(가) %d득점(공격 %d%% · 블록 %d)으로 코트를 지배했습니다." % [mvp_name, mvp_pts, mvp_atk, mvp_blk]
+	var line3: String = ""
+	if won:
+		line3 = "%s 역시 1~2세트 끈질긴 디그와 반격으로 끝까지 추격하는 저력을 보였습니다." % opp_name
+	else:
+		line3 = "패배 속에서도 %s(%d득점)을 중심으로 한 %s의 투지는 다음 라운드 희망을 남겼습니다." % [top_home_name, maxi(0, top_home_pts), club_name]
+
+	var article: Dictionary = {
+		"archive_key": art_key,
+		"kind": "postmatch",
+		"season": season,
+		"week": week,
+		"badge": ("S%d·PO 리포트" % season) if is_po else ("S%d·%dR 리포트" % [season, week]),
+		"headline": hl,
+		"lead_body": "%s\n%s\n%s" % [line1, line2, line3],
+		"mvp_player": mvp.duplicate(true)
+	}
+	_archive_push(state, article)
+	return article
+
+
+## 장면 3: 이적·드래프트·방출 속보 기사 + 구단주/언론 코멘트 선택지 2개
+static func generate_transfer_breaking(state: Dictionary, action_type: String, player_data: Dictionary, amount: int = 0) -> Dictionary:
+	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
+	var season: int = int(meta.get("season", 1))
+	var week: int = int(meta.get("week", 1))
+	var club_name: String = _club_display_name(state, "home")
+	var pname: String = str(player_data.get("name", "선수"))
+	var pos_s: String = str(player_data.get("pos", "OH"))
+	var pot: String = str(player_data.get("potential", "B"))
+	var ovr: int = _calc_ovr(player_data)
+
+	var pool: Array[String] = TPL_TRANSFER_SIGN
+	if action_type == "draft":
+		pool = TPL_TRANSFER_DRAFT
+	elif action_type == "sell":
+		pool = TPL_TRANSFER_SELL
+
+	var seed_v: int = season * 23 + week * 5 + pname.length() + ovr
+	var hl: String = _pick_tpl(pool, seed_v).format({
+		"club": club_name, "name": pname, "pos": pos_s, "ovr": ovr, "pot": pot, "amount": amount
+	})
+	var body_txt: String = ""
+	if action_type == "draft":
+		body_txt = "%s 구단이 미래 전력을 내다보고 [%s] %s(잠재력 %s급)을 2군 육성 자원으로 영입했습니다." % [club_name, pos_s, pname, pot]
+	elif action_type == "sell":
+		body_txt = "%s 구단이 선수단 재편과 재정 확충(+%d만 원)을 위해 %s의 이적을 마무리했습니다." % [club_name, amount, pname]
+	else:
+		body_txt = "%s 구단이 즉시전력감 [%s] %s(OVR %d) 영입에 합의하며 로스터 깊이를 더했습니다." % [club_name, pos_s, pname, ovr]
+
+	var brk_key: String = "brk_s%d_w%d_%s_%s" % [season, week, action_type, str(player_data.get("id", pname))]
+	var breaking: Dictionary = {
+		"archive_key": brk_key,
+		"kind": "breaking",
+		"season": season,
+		"week": week,
+		"badge": "긴급 속보",
+		"headline": hl,
+		"lead_body": body_txt,
+		"player_data": player_data.duplicate(true),
+		"answered": false,
+		"answer_feedback": "",
+		"choices": [
+			{"label": "\"팀 우승을 위한 과감한 투자입니다\" (구단주 신뢰 +2)", "trust_delta": 2, "stamina_delta": 0},
+			{"label": "\"기존 선수들과 시너지가 핵심입니다\" (선수단 사기/체력 +2)", "trust_delta": 0, "stamina_delta": 2}
+		]
+	}
+	_archive_push(state, breaking)
+	return breaking
+
+
+## 장면 6: 시즌 결산 특집호 생성
+static func generate_season_special_issue(state: Dictionary) -> Dictionary:
+	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
+	var season: int = int(meta.get("season", 1))
+	var sp_key: String = "special_s%d" % season
+	var narr: Dictionary = state.get("narrative_and_analytics", {}) as Dictionary
+	var archive: Array = narr.get("newspaper_archive", []) as Array
+	for item_var in archive:
+		var item: Dictionary = item_var as Dictionary
+		if str(item.get("archive_key", "")) == sp_key:
+			return item
+
+	var league: Dictionary = state.get("league_state", {}) as Dictionary
+	var aw: Dictionary = league.get("season_awards", {}) as Dictionary
+	var champ_name: String = str(aw.get("champion_name", _club_display_name(state, "home")))
+	var mvp: Dictionary = aw.get("mvp", {}) as Dictionary
+	var mvp_name: String = str(mvp.get("name", "-"))
+	var mvp_club: String = str(mvp.get("club_name", champ_name))
+	var hof: Array = narr.get("hall_of_fame", []) as Array
+
+	var hl: String = "[시즌 %d 특집호] '%s' 통합 우승! 시즌 MVP %s 영예" % [season, champ_name, mvp_name]
+	var body_txt: String = "대장정의 막이 내렸습니다. %s이 챔피언결정전 정상에 섰고, %s(%s)이 시즌 MVP를 차지했습니다.\n구단 최종 정규 %d위(%d승 %d패) · 통산 명예의 전당 등재 %d시즌." % [
+		champ_name, mvp_name, mvp_club,
+		int(aw.get("player_rank", 1)), int(aw.get("player_wins", 0)), int(aw.get("player_losses", 0)),
+		hof.size()
+	]
+	var special: Dictionary = {
+		"archive_key": sp_key,
+		"kind": "special",
+		"season": season,
+		"week": 8,
+		"badge": "S%d 특집호" % season,
+		"headline": hl,
+		"lead_body": body_txt
+	}
+	_archive_push(state, special)
+	return special
+
+
+static func apply_news_choice(state: Dictionary, container: Dictionary, choice_idx: int) -> String:
+	var choices: Array = container.get("choices", []) as Array
+	if choices.is_empty():
+		return ""
+	var idx: int = clampi(choice_idx, 0, choices.size() - 1)
+	var ch: Dictionary = choices[idx] as Dictionary
+	var td: int = int(ch.get("trust_delta", 0))
+	var sd: int = int(ch.get("stamina_delta", 0))
+	var msgs: Array[String] = []
+	if td != 0:
+		var club: Dictionary = state.get("club_status", {}) as Dictionary
+		club["owner_trust"] = clampi(int(club.get("owner_trust", 75)) + td, 0, 100)
+		msgs.append("구단주 신뢰도 %+d" % td)
+	if sd != 0:
+		var players: Dictionary = (state.get("roster_management", {}) as Dictionary).get("players", {}) as Dictionary
+		for pid_var in players.keys():
+			var p: Dictionary = players[pid_var] as Dictionary
+			p["stamina"] = minf(100.0, float(p.get("stamina", 100.0)) + float(sd))
+		msgs.append("선수단 체력 +%d%%" % sd)
+	var fb: String = "반영 완료: %s" % (", ".join(msgs) if not msgs.is_empty() else "인터뷰 답변 완료")
+	container["answered"] = true
+	container["answer_feedback"] = fb
+	return fb
+
+
+static func _archive_push(state: Dictionary, entry: Dictionary) -> void:
+	var narr: Dictionary = state.get("narrative_and_analytics", {}) as Dictionary
+	var archive: Array = narr.get("newspaper_archive", []) as Array
+	var a_key: String = str(entry.get("archive_key", ""))
+	if a_key != "":
+		for item_var in archive:
+			if str((item_var as Dictionary).get("archive_key", "")) == a_key:
+				return
+	archive.push_front(entry)
+	if archive.size() > ARCHIVE_LIMIT:
+		archive.resize(ARCHIVE_LIMIT)
+	narr["newspaper_archive"] = archive
+	state["narrative_and_analytics"] = narr
+
+
+static func get_archive(state: Dictionary) -> Array[Dictionary]:
+	var narr: Dictionary = state.get("narrative_and_analytics", {}) as Dictionary
+	var raw: Array = narr.get("newspaper_archive", []) as Array
+	var out: Array[Dictionary] = []
+	for item_var in raw:
+		if typeof(item_var) == TYPE_DICTIONARY:
+			out.append(item_var as Dictionary)
+	return out

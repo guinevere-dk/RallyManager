@@ -27,6 +27,8 @@ var _selected_prospect_id: String = ""
 var _draft_executed: bool = false
 var _detail_modal: PlayerDetailModal = PlayerDetailModal.new()
 var _reveal_overlay: PlayerRevealOverlay = PlayerRevealOverlay.new()
+var _newspaper_modal: NewspaperModal = NewspaperModal.new()
+var _pending_breaking: Dictionary = {}
 
 
 func _ready() -> void:
@@ -193,7 +195,20 @@ func _build_ui() -> void:
 	_status_lbl.add_theme_color_override("font_color", Color("#16A34A"))
 	stage.add_child(_status_lbl)
 	stage.add_child(_detail_modal)
+	stage.add_child(_newspaper_modal)
 	stage.add_child(_reveal_overlay)
+	_reveal_overlay.reveal_finished.connect(func() -> void:
+		if not _pending_breaking.is_empty():
+			var gs_b: Object = get_node_or_null("/root/GameState")
+			var st_b: Dictionary = (gs_b.get("current_state") as Dictionary) if gs_b != null else {}
+			var brk: Dictionary = _pending_breaking
+			_pending_breaking = {}
+			_newspaper_modal.open_breaking(brk, st_b)
+	)
+	_newspaper_modal.choice_applied.connect(func(msg: String) -> void:
+		_set_status(msg, true)
+		_refresh_market()
+	)
 
 
 func _refresh_market() -> void:
@@ -291,6 +306,7 @@ func _build_fa_tab(gs: Object, state: Dictionary, ai: AiDirector, funds: int, ba
 			var res: Dictionary = ai.sign_fa_player(state, fa_copy)
 			if bool(res.get("ok", false)):
 				fa_pool.erase(fa_copy)
+				_pending_breaking = NewsService.generate_transfer_breaking(state, "fa_sign", fa_copy, fee)
 				gs.call("save_current")
 				_set_status("FA 영입 완료: %s" % str(fa_copy.get("name", "")), true)
 				_reveal_overlay.reveal_player(fa_copy, "FA SIGNING COMPLETE!")
@@ -610,8 +626,10 @@ func _build_reserve_tab(gs: Object, state: Dictionary, ai: AiDirector) -> void:
 			_play_click()
 			var res: Dictionary = ai.sell_player(state, rid, true)
 			if bool(res.get("ok", false)):
+				var brk: Dictionary = NewsService.generate_transfer_breaking(state, "sell", rp, int(res.get("price", 0)))
 				gs.call("save_current")
 				_set_status("2군 선수 매각: %s (+%d만 원)" % [str(res.get("player_name", "")), int(res.get("price", 0))], true)
+				_newspaper_modal.open_breaking(brk, state)
 			else:
 				_set_status(str(res.get("message", "매각 실패")), false)
 			_refresh_market()
@@ -705,8 +723,10 @@ func _refresh_my_roster_panel(gs: Object, state: Dictionary, ai: AiDirector) -> 
 			_play_click()
 			var res: Dictionary = ai.sell_player(state, pid, false)
 			if bool(res.get("ok", false)):
+				var brk: Dictionary = NewsService.generate_transfer_breaking(state, "sell", p, int(res.get("price", 0)))
 				gs.call("save_current")
 				_set_status("1군 선수 매각: %s (+%d만 원)" % [str(res.get("player_name", "")), int(res.get("price", 0))], true)
+				_newspaper_modal.open_breaking(brk, state)
 			else:
 				_set_status(str(res.get("message", "매각 불가")), false)
 			_refresh_market()
@@ -734,7 +754,9 @@ func _on_execute_draft_pressed() -> void:
 			if str(l_row.get("club_id", "")) == "home":
 				var picked_id: String = str(l_row.get("prospect_id", ""))
 				if reserves_dict.has(picked_id):
-					_reveal_overlay.reveal_player(reserves_dict[picked_id] as Dictionary, "ROOKIE DRAFT PICK!")
+					var drafted_p: Dictionary = reserves_dict[picked_id] as Dictionary
+					_pending_breaking = NewsService.generate_transfer_breaking(state, "draft", drafted_p, 0)
+					_reveal_overlay.reveal_player(drafted_p, "ROOKIE DRAFT PICK!")
 				break
 		_refresh_market()
 
