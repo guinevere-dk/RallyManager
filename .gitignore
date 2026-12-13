@@ -1,0 +1,18 @@
+# Godot 4 cache & local editor state
+.godot/
+*.translation
+
+# Build outputs & signing keys
+build/
+*.apk
+*.aab
+*.idsig
+*.keystore
+*.jks
+
+# OS / temporary files
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+*.log

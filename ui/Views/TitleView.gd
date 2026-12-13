@@ -1,0 +1,353 @@
+extends Control
+
+## 타이틀 화면 & 3대 구단 창단 시나리오 선택 (새 커리어 / 세이브 이어하기 복원)
+
+var preset: Dictionary = ThemePreset.get_preset("hybrid_final")
+var _font_reg: Font = ThemePreset.create_korean_font(false)
+var _font_bold: Font = ThemePreset.create_korean_font(true)
+
+var _main_menu_box: VBoxContainer = VBoxContainer.new()
+var _btn_continue: Button = Button.new()
+var _btn_new_career: Button = Button.new()
+
+var _scenario_panel: PanelContainer = PanelContainer.new()
+var _selected_scenario_id: String = ""
+var _scenario_cards: Dictionary = {}
+var _scenario_pick_btns: Dictionary = {}
+var _confirm_start_btn: Button = Button.new()
+var _club_name_edit: LineEdit = LineEdit.new()
+var _hero_canvas: Control = _TitleHeroCanvas.new()
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_build_ui()
+	_refresh_continue_button()
+
+
+func _build_ui() -> void:
+	var stage: Control = ThemePreset.attach_responsive_stage(self, Color("#EAF4FF"))
+
+	# 미니 코트 + 1.5등신 SD 마스코트 배경 연출
+	_hero_canvas.position = Vector2(0, 0)
+	_hero_canvas.size = Vector2(640, 360)
+	_hero_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(_hero_canvas)
+
+	# 상단 타이틀 헤더
+	var title_lbl: Label = Label.new()
+	title_lbl.text = "PIXEL VOLLEYBALL MANAGER"
+	title_lbl.position = Vector2(0, 22)
+	title_lbl.size = Vector2(640, 32)
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_lbl.add_theme_font_override("font", _font_bold)
+	title_lbl.add_theme_font_size_override("font_size", 22)
+	title_lbl.add_theme_color_override("font_color", Color("#1E293B"))
+	stage.add_child(title_lbl)
+
+	var sub_lbl: Label = Label.new()
+	sub_lbl.text = "8개 구단 프로 배구 매니지먼트 시뮬레이션 · 1.5등신 SD × FM 택티컬 에디션"
+	sub_lbl.position = Vector2(0, 52)
+	sub_lbl.size = Vector2(640, 18)
+	sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub_lbl.add_theme_font_override("font", _font_reg)
+	sub_lbl.add_theme_font_size_override("font_size", 10)
+	sub_lbl.add_theme_color_override("font_color", Color("#0284C7"))
+	stage.add_child(sub_lbl)
+
+	# 메인 메뉴 버튼 박스
+	_main_menu_box.position = Vector2(180, 224)
+	_main_menu_box.size = Vector2(280, 96)
+	_main_menu_box.add_theme_constant_override("separation", 8)
+	stage.add_child(_main_menu_box)
+
+	_btn_continue.text = "이어하기"
+	InputHandler.ensure_touch_target(_btn_continue, 280.0, 34.0)
+	_btn_continue.add_theme_font_override("font", _font_bold)
+	_btn_continue.add_theme_font_size_override("font_size", 11)
+	_style_button(_btn_continue, true)
+	_btn_continue.pressed.connect(_on_continue_pressed)
+	_main_menu_box.add_child(_btn_continue)
+
+	_btn_new_career.text = "새 커리어 시작 (구단 창단)"
+	InputHandler.ensure_touch_target(_btn_new_career, 280.0, 34.0)
+	_btn_new_career.add_theme_font_override("font", _font_bold)
+	_btn_new_career.add_theme_font_size_override("font_size", 11)
+	_style_button(_btn_new_career, false)
+	_btn_new_career.pressed.connect(_open_scenario_selector)
+	_main_menu_box.add_child(_btn_new_career)
+
+	# 3대 창단 시나리오 선택 패널
+	_build_scenario_panel(stage)
+
+
+func _build_scenario_panel(stage: Control) -> void:
+	_scenario_panel.position = Vector2(28, 76)
+	_scenario_panel.size = Vector2(584, 266)
+	_scenario_panel.visible = false
+	_scenario_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(
+		preset, Color("#FFFDF7"), Color("#0284C7")
+	))
+	stage.add_child(_scenario_panel)
+
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	_scenario_panel.add_child(vbox)
+
+	var top_r: HBoxContainer = HBoxContainer.new()
+	top_r.add_theme_constant_override("separation", 8)
+	vbox.add_child(top_r)
+
+	var h_lbl: Label = Label.new()
+	h_lbl.text = "구단 창단 시나리오 선택"
+	h_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h_lbl.add_theme_font_override("font", _font_bold)
+	h_lbl.add_theme_font_size_override("font_size", 12)
+	h_lbl.add_theme_color_override("font_color", Color("#0284C7"))
+	top_r.add_child(h_lbl)
+
+	var name_lbl: Label = Label.new()
+	name_lbl.text = "구단명:"
+	name_lbl.add_theme_font_override("font", _font_bold)
+	name_lbl.add_theme_font_size_override("font_size", 9)
+	name_lbl.add_theme_color_override("font_color", Color("#1E293B"))
+	top_r.add_child(name_lbl)
+
+	_club_name_edit.text = "블루 스톰 VC"
+	_club_name_edit.custom_minimum_size = Vector2(140, 24)
+	_club_name_edit.add_theme_font_override("font", _font_bold)
+	_club_name_edit.add_theme_font_size_override("font_size", 9)
+	_club_name_edit.add_theme_color_override("font_color", Color("#1E293B"))
+	var le_sb: StyleBoxFlat = ThemePreset.make_panel_style(preset, Color("#FFFFFF"), Color("#94A3B8"))
+	_club_name_edit.add_theme_stylebox_override("normal", le_sb)
+	_club_name_edit.add_theme_stylebox_override("focus", ThemePreset.make_panel_style(preset, Color("#FFFFFF"), Color("#0EA5E9")))
+	top_r.add_child(_club_name_edit)
+
+	var back_btn: Button = Button.new()
+	back_btn.text = "닫기"
+	InputHandler.ensure_touch_target(back_btn, 52.0, 24.0)
+	back_btn.add_theme_font_override("font", _font_bold)
+	back_btn.add_theme_font_size_override("font_size", 9)
+	_style_button(back_btn, false)
+	back_btn.pressed.connect(func() -> void:
+		_scenario_panel.visible = false
+		_main_menu_box.visible = true
+	)
+	top_r.add_child(back_btn)
+
+	# 3개 시나리오 카드 가로 배치
+	var cards_row: HBoxContainer = HBoxContainer.new()
+	cards_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cards_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(cards_row)
+
+	var dm: Object = get_node_or_null("/root/DataManager")
+	var scenario_ids: Array[String] = ["newborn_underdog", "balanced_midtable", "rebuild_dynasty"]
+	var diff_tags: Dictionary = {"hard": "HARD · 도전", "normal": "NORMAL · 표준", "easy": "EASY · 입문"}
+	var diff_cols: Dictionary = {"hard": Color("#DC2626"), "normal": Color("#B45309"), "easy": Color("#16A34A")}
+
+	for sid in scenario_ids:
+		var sc: Dictionary = (dm.call("get_scenario", sid) as Dictionary) if (dm != null and dm.has_method("get_scenario")) else {}
+		var card: PanelContainer = PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#CBD5E1")))
+		cards_row.add_child(card)
+
+		var cv: VBoxContainer = VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 5)
+		card.add_child(cv)
+
+		var diff_str: String = str(sc.get("difficulty", "normal"))
+		var d_lbl: Label = Label.new()
+		d_lbl.text = str(diff_tags.get(diff_str, "NORMAL"))
+		d_lbl.add_theme_font_override("font", _font_bold)
+		d_lbl.add_theme_font_size_override("font_size", 8)
+		d_lbl.add_theme_color_override("font_color", diff_cols.get(diff_str, Color("#B45309")) as Color)
+		cv.add_child(d_lbl)
+
+		var n_lbl: Label = Label.new()
+		n_lbl.text = str(sc.get("name", sid))
+		n_lbl.add_theme_font_override("font", _font_bold)
+		n_lbl.add_theme_font_size_override("font_size", 12)
+		n_lbl.add_theme_color_override("font_color", Color("#1E293B"))
+		cv.add_child(n_lbl)
+
+		var stat_lbl: Label = Label.new()
+		stat_lbl.text = "초기자금: %d만 원\n평균 OVR: %d | 평균 %d세\nS급 유망주: %d명" % [
+			int(sc.get("initial_funds", 3500)),
+			int(sc.get("base_ovr", 70)),
+			int(sc.get("avg_age", 24)),
+			int(sc.get("s_potential_rookies", 0))
+		]
+		stat_lbl.add_theme_font_override("font", _font_bold)
+		stat_lbl.add_theme_font_size_override("font_size", 9)
+		stat_lbl.add_theme_color_override("font_color", Color("#0284C7"))
+		cv.add_child(stat_lbl)
+
+		var desc_lbl: Label = Label.new()
+		desc_lbl.text = str(sc.get("description", ""))
+		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		desc_lbl.add_theme_font_override("font", _font_reg)
+		desc_lbl.add_theme_font_size_override("font_size", 8)
+		desc_lbl.add_theme_color_override("font_color", Color("#475569"))
+		cv.add_child(desc_lbl)
+
+		var pick_btn: Button = Button.new()
+		pick_btn.text = "선택"
+		InputHandler.ensure_touch_target(pick_btn, 140.0, 28.0)
+		pick_btn.add_theme_font_override("font", _font_bold)
+		pick_btn.add_theme_font_size_override("font_size", 9)
+		_style_button(pick_btn, false)
+		var chosen_sid: String = sid
+		pick_btn.pressed.connect(func() -> void: _select_scenario(chosen_sid))
+		cv.add_child(pick_btn)
+		_scenario_cards[sid] = card
+		_scenario_pick_btns[sid] = pick_btn
+		card.gui_input.connect(func(ev: InputEvent) -> void:
+			var tapped: bool = false
+			if ev is InputEventMouseButton:
+				tapped = (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT
+			elif ev is InputEventScreenTouch:
+				tapped = (ev as InputEventScreenTouch).pressed
+			if tapped:
+				_select_scenario(chosen_sid)
+		)
+
+	_confirm_start_btn.custom_minimum_size = Vector2(300, 30)
+	_confirm_start_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_confirm_start_btn.add_theme_font_override("font", _font_bold)
+	_confirm_start_btn.add_theme_font_size_override("font_size", 11)
+	_confirm_start_btn.pressed.connect(func() -> void:
+		if _selected_scenario_id != "":
+			_start_new_career(_selected_scenario_id)
+	)
+	vbox.add_child(_confirm_start_btn)
+	_refresh_scenario_cards()
+
+
+func _select_scenario(sid: String) -> void:
+	var sm: Object = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.call("play_click")
+	_selected_scenario_id = sid
+	_refresh_scenario_cards()
+
+
+func _refresh_scenario_cards() -> void:
+	for k_var in _scenario_cards.keys():
+		var k: String = str(k_var)
+		var sel: bool = (k == _selected_scenario_id)
+		(_scenario_cards[k] as PanelContainer).add_theme_stylebox_override("panel", ThemePreset.make_card_style(sel))
+		var pb: Button = _scenario_pick_btns[k] as Button
+		pb.text = "✓ 선택됨" if sel else "선택"
+		ThemePreset.apply_button_theme(pb, preset, sel, true)
+	var has_sel: bool = (_selected_scenario_id != "")
+	_confirm_start_btn.disabled = not has_sel
+	_confirm_start_btn.text = "선택 완료 / 구단 창단 시작" if has_sel else "시나리오를 먼저 선택하세요"
+	ThemePreset.apply_button_theme(_confirm_start_btn, preset, has_sel, true)
+
+
+func _refresh_continue_button() -> void:
+	var sm: Object = get_node_or_null("/root/SaveManager")
+	if sm != null and bool(sm.call("has_save", 1)):
+		var preview: Dictionary = sm.call("load_game", 1) as Dictionary
+		if not preview.is_empty():
+			var meta: Dictionary = preview.get("save_meta", {}) as Dictionary
+			var club: Dictionary = preview.get("club_status", {}) as Dictionary
+			_btn_continue.disabled = false
+			_btn_continue.text = "이어하기 (%s · S%d %dR · Step %d)" % [
+				str(club.get("club_name", "블루 스톰 VC")),
+				int(meta.get("season", 1)),
+				int(meta.get("week", 1)),
+				int(meta.get("ux_step", 4))
+			]
+			_style_button(_btn_continue, true)
+			return
+	_btn_continue.disabled = true
+	_btn_continue.text = "이어하기 (저장된 커리어 없음)"
+	_style_button(_btn_continue, false)
+
+
+func _open_scenario_selector() -> void:
+	var sm: Object = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.call("play_click")
+	_main_menu_box.visible = false
+	_selected_scenario_id = ""
+	_refresh_scenario_cards()
+	_scenario_panel.visible = true
+
+
+func _on_continue_pressed() -> void:
+	var sm: Object = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.call("play_click")
+	var gs: Object = get_node_or_null("/root/GameState")
+	if gs == null:
+		return
+	if bool(gs.call("load_career", 1)):
+		get_tree().change_scene_to_file("res://ui/Views/HubView.tscn")
+
+
+func _start_new_career(scenario_id: String) -> void:
+	var gs: Object = get_node_or_null("/root/GameState")
+	if gs == null:
+		return
+	var cname: String = _club_name_edit.text.strip_edges()
+	if cname == "":
+		cname = "블루 스톰 VC"
+	gs.call("new_career", scenario_id, 1, cname)
+	get_tree().change_scene_to_file("res://ui/Views/HubView.tscn")
+
+
+func _style_button(btn: Button, is_active: bool) -> void:
+	btn.add_theme_stylebox_override("normal", ThemePreset.make_button_style(preset, is_active, false))
+	btn.add_theme_stylebox_override("hover", ThemePreset.make_button_style(preset, is_active, true))
+	btn.add_theme_stylebox_override("pressed", ThemePreset.make_button_style(preset, true, false))
+	var col: Color = (preset["btn_active_text"] as Color) if is_active else (preset["hud_text"] as Color)
+	btn.add_theme_color_override("font_color", col)
+	btn.add_theme_color_override("font_hover_color", col)
+	btn.add_theme_stylebox_override("disabled", ThemePreset.make_disabled_button_style(preset))
+	btn.add_theme_color_override("font_disabled_color", preset["hud_text_muted"] as Color)
+
+
+class _TitleHeroCanvas extends Control:
+	func _process(_delta: float) -> void:
+		queue_redraw()
+
+	func _draw() -> void:
+		# 따뜻한 우드 미니 코트 배경 배너 (y: 88..206)
+		var court_rect: Rect2 = Rect2(110, 88, 420, 118)
+		draw_rect(Rect2(102, 82, 436, 130), Color("#E87A5D"))
+		draw_rect(court_rect, Color("#E2A45E"))
+		for i in range(4):
+			if i % 2 == 1:
+				draw_rect(Rect2(110, 88 + float(i) * 29.5, 420, 29.5), Color("#DA9952"))
+		draw_rect(Rect2(250, 88, 140, 118), Color("#D28E47"))
+		draw_rect(court_rect, Color("#FFFDF8"), false, 2.0)
+		draw_line(Vector2(250, 88), Vector2(250, 206), Color("#FFFDF8"), 1.5)
+		draw_line(Vector2(390, 88), Vector2(390, 206), Color("#FFFDF8"), 1.5)
+		draw_line(Vector2(320, 82), Vector2(320, 212), Color("#FFFFFF"), 3.0)
+
+		var anim_t: float = float(Time.get_ticks_msec()) * 0.001
+		# 던그리드·세피리아 스타일 1.5등신 SD 마스코트 대치 (헤어·액세서리·포즈 연출)
+		CourtRenderer.draw_sd_character_sprite(
+			self, Vector2(226, 188),
+			Color("#2563EB"), Color("#1E3A8A"), Color("#FFFFFF"), Color("#131E33"),
+			Color("#F6C9A5"), Color("#1E2430"), 1.0, "spike", 2.0,
+			0, 1, anim_t
+		)
+		CourtRenderer.draw_sd_character_sprite(
+			self, Vector2(414, 188),
+			Color("#E11D48"), Color("#9F1239"), Color("#FDE047"), Color("#3B1020"),
+			Color("#EAB38A"), Color("#5C3622"), -1.0, "block", 2.0,
+			3, 2, anim_t + 0.8
+		)
+		# 중앙 네트 위 배구공
+		draw_circle(Vector2(320, 116), 9.0, Color("#0F172A"))
+		draw_circle(Vector2(320, 116), 7.5, Color("#FFFFFF"))
+		draw_rect(Rect2(315, 113, 5, 6), Color("#2563EB"))
+		draw_rect(Rect2(320, 114, 5, 5), Color("#FACC15"))

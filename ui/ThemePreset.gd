@@ -1,0 +1,490 @@
+class_name ThemePreset
+extends RefCounted
+
+## 픽셀 아트 & UI 스타일 프리셋 정의 및 Godot Theme/StyleBox 헬퍼
+## hybrid_final: 밝은 아케이드 크림·스카이 테마 (전 뷰 공용)
+
+const FONT_GALMURI_REG_PATH: String = "res://assets/fonts/Galmuri11.ttf"
+const FONT_GALMURI_BOLD_PATH: String = "res://assets/fonts/Galmuri11-Bold.ttf"
+const FONT_NEODGM_PATH: String = "res://assets/fonts/neodgm.ttf"
+
+static var _cached_font_reg: Font = null
+static var _cached_font_bold: Font = null
+static var _cached_font_broadcast: Font = null
+
+const THEME_ORDER: Array[String] = [
+	"retro_chibi",
+	"arcade_16bit",
+	"modern_tactical"
+]
+
+
+static func get_preset(theme_id: String) -> Dictionary:
+	if theme_id == "hybrid_final":
+		return {
+			"id": "hybrid_final",
+			"code": "HYBRID",
+			"short_label": "팀파이트 × V-리그 중계",
+			"display_name": "현재 테마: B 프로 브로드캐스트",
+			"char_style": "sd_chibi",
+			"bg_outer": Color("#E6EEF8"),
+			"bg_band": Color("#132038"),
+			"apron_color": Color("#245C8F"),
+			"court_back": Color("#E2A45E"),
+			"court_front": Color("#D28E47"),
+			"court_plank_alt": Color("#DA9952"),
+			"court_line": Color("#FFFDF7"),
+			"court_watermark": Color("#FFFDF728"),
+			"net_post": Color("#334155"),
+			"net_mesh": Color("#FFFFFFCC"),
+			"net_tape": Color("#FFFDF7"),
+			"home_primary": Color("#2563EB"),
+			"home_highlight": Color("#60A5FA"),
+			"home_shadow": Color("#1E3A8A"),
+			"home_trim": Color("#FFFFFF"),
+			"home_outline": Color("#1E1624"),
+			"away_primary": Color("#E11D48"),
+			"away_highlight": Color("#FB7185"),
+			"away_shadow": Color("#9F1239"),
+			"away_trim": Color("#FDE047"),
+			"away_outline": Color("#1E1624"),
+			"home_libero": Color("#10B981"),
+			"home_libero_outline": Color("#1E1624"),
+			"away_libero": Color("#F59E0B"),
+			"away_libero_outline": Color("#1E1624"),
+			"hud_bg": Color("#FAFBFD"),
+			"hud_border": Color("#1E293B"),
+			"hud_border_width": 2,
+			"hud_corner_radius": 2,
+			"hud_text": Color("#0F172A"),
+			"hud_text_muted": Color("#475569"),
+			"hud_accent": Color("#0284C7"),
+			"hud_coral": Color("#EA580C"),
+			"header_bg": Color("#132038"),
+			"header_accent": Color("#06B6D4"),
+			"btn_bg": Color("#F1F5F9"),
+			"btn_hover": Color("#E0F2FE"),
+			"btn_border": Color("#1E293B"),
+			"btn_active_bg": Color("#1D4ED8"),
+			"btn_active_border": Color("#0F172A"),
+			"btn_active_text": Color("#FFFFFF"),
+			"btn_shadow_color": Color("#94A3B8"),
+			"btn_shadow_size": 1,
+			"badge_bg": Color("#132038"),
+			"badge_border": Color("#06B6D4"),
+			"badge_text": Color("#F8FAFC"),
+			"bubble_bg": Color("#132038F0"),
+			"bubble_border": Color("#06B6D4"),
+			"bubble_text": Color("#F8FAFC"),
+			"bubble_radius": 2,
+			"bubble_border_width": 2,
+			"coach_bg": Color("#132038F5"),
+			"coach_border": Color("#06B6D4")
+		}
+
+	if theme_id == "arcade_16bit":
+		return {
+			"id": "arcade_16bit",
+			"code": "B",
+			"short_label": "B 아케이드",
+			"display_name": "현재 테마: B 16비트 아케이드",
+			"char_style": "arcade_16bit",
+			"bg_outer": Color("#121A2B"),
+			"bg_band": Color("#1E293B"),
+			"apron_color": Color("#8A2D28"),
+			"court_back": Color("#CE8D4D"),
+			"court_front": Color("#B87435"),
+			"court_plank_alt": Color("#C28041"),
+			"court_line": Color("#FFFFFF"),
+			"court_watermark": Color("#FFFFFF00"),
+			"net_post": Color("#CBD5E1"),
+			"net_mesh": Color("#E2E8F0AA"),
+			"net_tape": Color("#F8FAFC"),
+			"home_primary": Color("#1D4ED8"),
+			"home_highlight": Color("#60A5FA"),
+			"home_shadow": Color("#1E3A8A"),
+			"home_trim": Color("#FFFFFF"),
+			"home_outline": Color("#15192B"),
+			"away_primary": Color("#DC2626"),
+			"away_highlight": Color("#F87171"),
+			"away_shadow": Color("#7F1D1D"),
+			"away_trim": Color("#FACC15"),
+			"away_outline": Color("#15192B"),
+			"home_libero": Color("#059669"),
+			"home_libero_outline": Color("#15192B"),
+			"away_libero": Color("#EA580C"),
+			"away_libero_outline": Color("#15192B"),
+			"hud_bg": Color("#0F172AF2"),
+			"hud_border": Color("#94A3B8"),
+			"hud_border_width": 2,
+			"hud_corner_radius": 1,
+			"hud_text": Color("#F8FAFC"),
+			"hud_text_muted": Color("#CBD5E1"),
+			"hud_accent": Color("#F59E0B"),
+			"btn_bg": Color("#1E293B"),
+			"btn_hover": Color("#334155"),
+			"btn_border": Color("#64748B"),
+			"btn_active_bg": Color("#B45309"),
+			"btn_active_border": Color("#FDE047"),
+			"btn_active_text": Color("#FFFFFF"),
+			"btn_shadow_color": Color("#020617"),
+			"btn_shadow_size": 2,
+			"badge_bg": Color("#B45309"),
+			"badge_border": Color("#FDE047"),
+			"badge_text": Color("#FFFFFF"),
+			"bubble_bg": Color("#0F172AF0"),
+			"bubble_border": Color("#CBD5E1"),
+			"bubble_text": Color("#F8FAFC"),
+			"bubble_radius": 1,
+			"bubble_border_width": 2,
+			"coach_bg": Color("#1E293BF5"),
+			"coach_border": Color("#F59E0B")
+		}
+
+	if theme_id == "modern_tactical":
+		return {
+			"id": "modern_tactical",
+			"code": "C",
+			"short_label": "C 택티컬",
+			"display_name": "현재 테마: C 모던 FM 택티컬",
+			"char_style": "modern_tactical",
+			"bg_outer": Color("#0D1520"),
+			"bg_band": Color("#132030"),
+			"apron_color": Color("#193242"),
+			"court_back": Color("#245261"),
+			"court_front": Color("#2C6475"),
+			"court_plank_alt": Color("#285A6A"),
+			"court_line": Color("#D2EDF4"),
+			"court_watermark": Color("#D2EDF426"),
+			"net_post": Color("#64748B"),
+			"net_mesh": Color("#94A3B888"),
+			"net_tape": Color("#E2E8F0"),
+			"home_primary": Color("#0284C7"),
+			"home_highlight": Color("#38BDF8"),
+			"home_shadow": Color("#0369A1"),
+			"home_trim": Color("#E0F2FE"),
+			"home_outline": Color("#0B253C"),
+			"away_primary": Color("#E11D48"),
+			"away_highlight": Color("#FB7185"),
+			"away_shadow": Color("#9F1239"),
+			"away_trim": Color("#FFE4E6"),
+			"away_outline": Color("#461022"),
+			"home_libero": Color("#10B981"),
+			"home_libero_outline": Color("#083326"),
+			"away_libero": Color("#F59E0B"),
+			"away_libero_outline": Color("#452306"),
+			"hud_bg": Color("#0F172AE8"),
+			"hud_border": Color("#334155"),
+			"hud_border_width": 1,
+			"hud_corner_radius": 4,
+			"hud_text": Color("#E2E8F0"),
+			"hud_text_muted": Color("#94A3B8"),
+			"hud_accent": Color("#38BDF8"),
+			"btn_bg": Color("#1E293BD9"),
+			"btn_hover": Color("#334155E8"),
+			"btn_border": Color("#334155"),
+			"btn_active_bg": Color("#0369A1"),
+			"btn_active_border": Color("#38BDF8"),
+			"btn_active_text": Color("#F0F9FF"),
+			"btn_shadow_color": Color("#00000000"),
+			"btn_shadow_size": 0,
+			"badge_bg": Color("#0C4A6E"),
+			"badge_border": Color("#38BDF8"),
+			"badge_text": Color("#E0F2FE"),
+			"bubble_bg": Color("#0F172AE8"),
+			"bubble_border": Color("#38BDF8"),
+			"bubble_text": Color("#F1F5F9"),
+			"bubble_radius": 4,
+			"bubble_border_width": 1,
+			"coach_bg": Color("#0F172AF0"),
+			"coach_border": Color("#38BDF8")
+		}
+
+	# 기본값: A - retro_chibi (아기자기 레트로)
+	return {
+		"id": "retro_chibi",
+		"code": "A",
+		"short_label": "A 레트로",
+		"display_name": "현재 테마: A 아기자기 레트로",
+		"char_style": "retro_chibi",
+		"bg_outer": Color("#F3DEC0"),
+		"bg_band": Color("#E6C391"),
+		"apron_color": Color("#E9BC84"),
+		"court_back": Color("#F39A4B"),
+		"court_front": Color("#E57E32"),
+		"court_plank_alt": Color("#EB8E41"),
+		"court_line": Color("#FFFDF7"),
+		"court_watermark": Color("#FFFFFF00"),
+		"net_post": Color("#1E3A5F"),
+		"net_mesh": Color("#FFFFFFAA"),
+		"net_tape": Color("#FFFDF7"),
+		"home_primary": Color("#2563EB"),
+		"home_highlight": Color("#60A5FA"),
+		"home_shadow": Color("#1D4ED8"),
+		"home_trim": Color("#FFFFFF"),
+		"home_outline": Color("#111111"),
+		"away_primary": Color("#EF4444"),
+		"away_highlight": Color("#FCA5A5"),
+		"away_shadow": Color("#B91C1C"),
+		"away_trim": Color("#FEF08A"),
+		"away_outline": Color("#111111"),
+		"home_libero": Color("#10B981"),
+		"home_libero_outline": Color("#111111"),
+		"away_libero": Color("#F59E0B"),
+		"away_libero_outline": Color("#111111"),
+		"hud_bg": Color("#FDF6E3"),
+		"hud_border": Color("#1E3A5F"),
+		"hud_border_width": 2,
+		"hud_corner_radius": 5,
+		"hud_text": Color("#1E3A5F"),
+		"hud_text_muted": Color("#5B6E87"),
+		"hud_accent": Color("#D97706"),
+		"btn_bg": Color("#FDECC8"),
+		"btn_hover": Color("#FCDFA6"),
+		"btn_border": Color("#1E3A5F"),
+		"btn_active_bg": Color("#1E3A5F"),
+		"btn_active_border": Color("#111827"),
+		"btn_active_text": Color("#FFFBF0"),
+		"btn_shadow_color": Color("#C29D69"),
+		"btn_shadow_size": 2,
+		"badge_bg": Color("#1E3A5F"),
+		"badge_border": Color("#F59E0B"),
+		"badge_text": Color("#FFFBF0"),
+		"bubble_bg": Color("#FFFBF0"),
+		"bubble_border": Color("#1E3A5F"),
+		"bubble_text": Color("#1E3A5F"),
+		"bubble_radius": 5,
+		"bubble_border_width": 2,
+		"coach_bg": Color("#FFFBF0"),
+		"coach_border": Color("#D97706")
+	}
+
+
+static func create_korean_font(bold: bool = false) -> Font:
+	if bold:
+		if _cached_font_bold != null:
+			return _cached_font_bold
+		if ResourceLoader.exists(FONT_GALMURI_BOLD_PATH):
+			var fb: Resource = ResourceLoader.load(FONT_GALMURI_BOLD_PATH)
+			if fb is Font:
+				_cached_font_bold = fb as Font
+				return _cached_font_bold
+	else:
+		if _cached_font_reg != null:
+			return _cached_font_reg
+		if ResourceLoader.exists(FONT_GALMURI_REG_PATH):
+			var fr: Resource = ResourceLoader.load(FONT_GALMURI_REG_PATH)
+			if fr is Font:
+				_cached_font_reg = fr as Font
+				return _cached_font_reg
+
+	var sf: SystemFont = SystemFont.new()
+	sf.font_names = PackedStringArray(["NanumGothic", "Malgun Gothic", "Gulim", "Segoe UI"])
+	sf.font_weight = 700 if bold else 400
+	sf.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	sf.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	return sf
+
+
+static func create_broadcast_font() -> Font:
+	if _cached_font_broadcast != null:
+		return _cached_font_broadcast
+	if ResourceLoader.exists(FONT_NEODGM_PATH):
+		var fn: Resource = ResourceLoader.load(FONT_NEODGM_PATH)
+		if fn is Font:
+			_cached_font_broadcast = fn as Font
+			return _cached_font_broadcast
+	return create_korean_font(true)
+
+
+static func make_panel_style(preset: Dictionary, bg_override: Color = Color(0, 0, 0, 0), border_override: Color = Color(0, 0, 0, 0)) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	var bg: Color = bg_override if bg_override.a > 0.0 else (preset["hud_bg"] as Color)
+	var bd: Color = border_override if border_override.a > 0.0 else (preset["hud_border"] as Color)
+	var bw: int = int(preset.get("hud_border_width", 2))
+	var cr: int = int(preset.get("hud_corner_radius", 2))
+	sb.bg_color = bg
+	sb.border_color = bd
+	sb.set_border_width_all(bw)
+	sb.set_corner_radius_all(cr)
+	sb.shadow_color = Color(0.06, 0.09, 0.16, 0.14)
+	sb.shadow_size = 1
+	sb.shadow_offset = Vector2(0, 2)
+	sb.content_margin_left = 6.0
+	sb.content_margin_right = 6.0
+	sb.content_margin_top = 4.0
+	sb.content_margin_bottom = 4.0
+	return sb
+
+
+static func make_broadcast_header_style(accent_col: Color = Color("#06B6D4")) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = Color("#132038")
+	sb.border_color = accent_col
+	sb.border_width_left = 0
+	sb.border_width_top = 0
+	sb.border_width_right = 0
+	sb.border_width_bottom = 3
+	sb.set_corner_radius_all(0)
+	sb.content_margin_left = 8.0
+	sb.content_margin_right = 8.0
+	sb.content_margin_top = 4.0
+	sb.content_margin_bottom = 4.0
+	return sb
+
+
+static func make_ribbon_style(bg_col: Color = Color("#132038"), accent_col: Color = Color("#06B6D4")) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = bg_col
+	sb.border_color = accent_col
+	sb.border_width_left = 4
+	sb.border_width_top = 0
+	sb.border_width_right = 0
+	sb.border_width_bottom = 0
+	sb.set_corner_radius_all(1)
+	sb.content_margin_left = 7.0
+	sb.content_margin_right = 7.0
+	sb.content_margin_top = 2.0
+	sb.content_margin_bottom = 2.0
+	return sb
+
+
+static func make_button_style(preset: Dictionary, is_active: bool = false, is_hover: bool = false, is_pressed: bool = false) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	var cr: int = int(preset.get("hud_corner_radius", 2))
+	var bw: int = int(preset.get("hud_border_width", 2))
+	if is_active:
+		sb.bg_color = preset["btn_active_bg"] as Color
+		sb.border_color = preset["btn_active_border"] as Color
+	elif is_hover:
+		sb.bg_color = preset["btn_hover"] as Color
+		sb.border_color = preset["btn_border"] as Color
+	else:
+		sb.bg_color = preset["btn_bg"] as Color
+		sb.border_color = preset["btn_border"] as Color
+
+	sb.border_width_left = bw
+	sb.border_width_top = bw
+	sb.border_width_right = bw
+	sb.border_width_bottom = bw if is_pressed else (bw + 2)
+	sb.set_corner_radius_all(cr)
+	sb.content_margin_left = 6.0
+	sb.content_margin_right = 6.0
+	sb.content_margin_top = 4.0 if is_pressed else 2.0
+	sb.content_margin_bottom = 2.0 if is_pressed else 3.0
+	return sb
+
+
+static func make_disabled_button_style(preset: Dictionary) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	var cr: int = int(preset.get("hud_corner_radius", 2))
+	sb.bg_color = Color("#E2E8F0")
+	sb.border_color = Color("#94A3B8")
+	sb.set_border_width_all(2)
+	sb.border_width_bottom = 3
+	sb.set_corner_radius_all(cr)
+	sb.content_margin_left = 6.0
+	sb.content_margin_right = 6.0
+	sb.content_margin_top = 2.0
+	sb.content_margin_bottom = 3.0
+	return sb
+
+
+static func make_card_style(is_selected: bool = false, border_override: Color = Color(0, 0, 0, 0)) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = Color("#FFF7ED") if is_selected else Color("#FAFBFD")
+	var bd: Color = border_override if border_override.a > 0.0 else (Color("#EA580C") if is_selected else Color("#1E293B"))
+	sb.border_color = bd
+	sb.set_border_width_all(2)
+	sb.border_width_bottom = 3
+	sb.set_corner_radius_all(2)
+	sb.content_margin_left = 6.0
+	sb.content_margin_right = 6.0
+	sb.content_margin_top = 4.0
+	sb.content_margin_bottom = 4.0
+	return sb
+
+
+static func apply_button_theme(btn: Button, preset: Dictionary, is_active: bool, is_coral: bool = false) -> void:
+	if is_coral and is_active:
+		var sb_n: StyleBoxFlat = make_button_style(preset, true, false, false)
+		sb_n.bg_color = Color("#EA580C")
+		sb_n.border_color = Color("#7C2D12")
+		var sb_h: StyleBoxFlat = make_button_style(preset, true, true, false)
+		sb_h.bg_color = Color("#F97316")
+		sb_h.border_color = Color("#7C2D12")
+		var sb_p: StyleBoxFlat = make_button_style(preset, true, false, true)
+		sb_p.bg_color = Color("#C2410C")
+		sb_p.border_color = Color("#7C2D12")
+		btn.add_theme_stylebox_override("normal", sb_n)
+		btn.add_theme_stylebox_override("hover", sb_h)
+		btn.add_theme_stylebox_override("pressed", sb_p)
+	else:
+		btn.add_theme_stylebox_override("normal", make_button_style(preset, is_active, false, false))
+		btn.add_theme_stylebox_override("hover", make_button_style(preset, is_active, true, false))
+		btn.add_theme_stylebox_override("pressed", make_button_style(preset, true, false, true))
+	btn.add_theme_stylebox_override("disabled", make_disabled_button_style(preset))
+	var col: Color = (preset["btn_active_text"] as Color) if is_active else (preset["hud_text"] as Color)
+	btn.add_theme_color_override("font_color", col)
+	btn.add_theme_color_override("font_hover_color", col)
+	btn.add_theme_color_override("font_pressed_color", preset["btn_active_text"] as Color)
+	btn.add_theme_color_override("font_disabled_color", preset["hud_text_muted"] as Color)
+
+
+static func draw_club_emblem(canvas: CanvasItem, center: Vector2, radius: float, primary: Color, secondary: Color, letter: String, font: Font) -> void:
+	var shield_ol: PackedVector2Array = PackedVector2Array([
+		center + Vector2(-radius, -radius),
+		center + Vector2(radius, -radius),
+		center + Vector2(radius, radius * 0.2),
+		center + Vector2(0.0, radius * 1.1),
+		center + Vector2(-radius, radius * 0.2)
+	])
+	canvas.draw_colored_polygon(shield_ol, Color("#0F172A"))
+	var r_in: float = radius - 1.5
+	var shield_in: PackedVector2Array = PackedVector2Array([
+		center + Vector2(-r_in, -r_in),
+		center + Vector2(r_in, -r_in),
+		center + Vector2(r_in, r_in * 0.2),
+		center + Vector2(0.0, r_in * 1.05),
+		center + Vector2(-r_in, r_in * 0.2)
+	])
+	canvas.draw_colored_polygon(shield_in, primary)
+	canvas.draw_line(center + Vector2(-r_in + 1.0, 0.0), center + Vector2(r_in - 1.0, -r_in * 0.5), secondary, 2.0)
+	canvas.draw_string(font, center + Vector2(-radius * 0.38, radius * 0.35), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(7, roundi(radius * 1.0)), Color("#FFFFFF"))
+
+
+## 멀티 해상도(16:9 / 20:9 와이드 모바일 / 16:10 태블릿) 대응 중앙 640x360 안전 스테이지 생성 헬퍼
+static func attach_responsive_stage(root: Control, _bg_color: Color = Color("#E6EEF8")) -> Control:
+	var bg: _BroadcastStageBg = _BroadcastStageBg.new()
+	bg.base_color = Color("#E6EEF8")
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(bg)
+
+	var stage: Control = Control.new()
+	stage.anchor_left = 0.5
+	stage.anchor_top = 0.5
+	stage.anchor_right = 0.5
+	stage.anchor_bottom = 0.5
+	stage.offset_left = -320.0
+	stage.offset_top = -180.0
+	stage.offset_right = 320.0
+	stage.offset_bottom = 180.0
+	stage.custom_minimum_size = Vector2(640.0, 360.0)
+	stage.mouse_filter = Control.MOUSE_FILTER_PASS
+	root.add_child(stage)
+	return stage
+
+
+class _BroadcastStageBg extends Control:
+	var base_color: Color = Color("#E6EEF8")
+
+	func _draw() -> void:
+		draw_rect(Rect2(0, 0, size.x, size.y), base_color)
+		# 프로 중계 스튜디오 미세 픽셀 그리드
+		var step: int = 24
+		var grid_col: Color = Color("#CBD5E144")
+		for x in range(0, int(size.x) + step, step):
+			draw_line(Vector2(x, 0), Vector2(x, size.y), grid_col, 1.0)
+		for y in range(0, int(size.y) + step, step):
+			draw_line(Vector2(0, y), Vector2(size.x, y), grid_col, 1.0)

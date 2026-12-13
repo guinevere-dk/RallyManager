@@ -1,0 +1,202 @@
+class_name PlayerDetailModal
+extends PanelContainer
+
+## SD 캐릭터 터치 시 열리는 선수 상세 능력치 팝업 (확대 SD + 포지션/나이/잠재력 + 6대 게이지)
+
+signal closed()
+
+const POT_COLORS: Dictionary = {
+	"S": Color("#EA580C"), "A": Color("#0284C7"), "B": Color("#16A34A"), "C": Color("#64748B")
+}
+
+var preset: Dictionary = ThemePreset.get_preset("hybrid_final")
+var _font_reg: Font = ThemePreset.create_korean_font(false)
+var _font_bold: Font = ThemePreset.create_korean_font(true)
+
+var _title_lbl: Label = Label.new()
+var _portrait: SdPortrait = SdPortrait.new(92.0)
+var _info_vbox: VBoxContainer = VBoxContainer.new()
+var _gauge_vbox: VBoxContainer = VBoxContainer.new()
+
+
+func _init() -> void:
+	set_anchors_preset(Control.PRESET_CENTER)
+	offset_left = -215.0
+	offset_right = 215.0
+	offset_top = -125.0
+	offset_bottom = 125.0
+	custom_minimum_size = Vector2(430, 250)
+	visible = false
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	z_index = 50
+	add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#0EA5E9")))
+
+	var root: VBoxContainer = VBoxContainer.new()
+	root.add_theme_constant_override("separation", 6)
+	add_child(root)
+
+	var head: HBoxContainer = HBoxContainer.new()
+	root.add_child(head)
+	_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_lbl.add_theme_font_override("font", _font_bold)
+	_title_lbl.add_theme_font_size_override("font_size", 12)
+	_title_lbl.add_theme_color_override("font_color", Color("#1E293B"))
+	head.add_child(_title_lbl)
+	var x_btn: Button = Button.new()
+	x_btn.text = "닫기 X"
+	InputHandler.ensure_touch_target(x_btn, 56.0, 24.0)
+	x_btn.add_theme_font_override("font", _font_bold)
+	x_btn.add_theme_font_size_override("font_size", 9)
+	ThemePreset.apply_button_theme(x_btn, preset, false)
+	x_btn.pressed.connect(close)
+	head.add_child(x_btn)
+
+	var body: HBoxContainer = HBoxContainer.new()
+	body.add_theme_constant_override("separation", 10)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(body)
+
+	var left: VBoxContainer = VBoxContainer.new()
+	left.custom_minimum_size = Vector2(130, 0)
+	left.add_theme_constant_override("separation", 3)
+	body.add_child(left)
+	_portrait.clickable = false
+	_portrait.animate = true
+	_portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	left.add_child(_portrait)
+	_info_vbox.add_theme_constant_override("separation", 1)
+	left.add_child(_info_vbox)
+
+	_gauge_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_gauge_vbox.add_theme_constant_override("separation", 4)
+	body.add_child(_gauge_vbox)
+
+
+func close() -> void:
+	visible = false
+	closed.emit()
+
+
+func open_player(p: Dictionary, is_away: bool = false, effective_stats: Dictionary = {}, hide_unscouted: bool = false) -> void:
+	_portrait.configure_player(p, is_away, "idle")
+	var pos_str: String = str(p.get("pos", "OH"))
+	_title_lbl.text = "[%s] #%d %s" % [pos_str, int(p.get("num", 0)), str(p.get("name", "선수"))]
+
+	for c in _info_vbox.get_children():
+		c.queue_free()
+	var pot: String = str(p.get("potential", "C"))
+	var pot_txt: String = "? (미조사)" if hide_unscouted else pot
+	var pot_col: Color = Color("#64748B") if hide_unscouted else (POT_COLORS.get(pot, Color("#64748B")) as Color)
+	_add_info("나이: %d세" % int(p.get("age", 22)), Color("#1E293B"))
+	_add_info("잠재력: %s" % pot_txt, pot_col)
+	_add_info("주급: %d만 원" % int(p.get("wage", 0)), Color("#475569"))
+	if not hide_unscouted:
+		var dm: Node = get_node_or_null("/root/DataManager")
+		var names: Array[String] = []
+		for t_var in (p.get("traits", []) as Array):
+			var tid: String = str(t_var)
+			var tn: String = tid
+			if dm != null:
+				var td: Dictionary = dm.call("get_trait", tid) as Dictionary
+				tn = str(td.get("name", tid))
+			names.append(tn)
+		_add_info("특성: %s" % (", ".join(names) if not names.is_empty() else "없음"), Color("#B45309"))
+
+	for c in _gauge_vbox.get_children():
+		c.queue_free()
+	var st: Dictionary = p.get("stats", {}) as Dictionary
+	var pub: Dictionary = p.get("public_stats", {}) as Dictionary
+	var stam: float = float(p.get("stamina", 100.0))
+	if hide_unscouted:
+		_add_gauge("점프", float(pub.get("jmp", st.get("jmp", 60))), -1.0, Color("#6366F1"), false)
+		_add_gauge("스피드", float(pub.get("spd", st.get("spd", 60))), -1.0, Color("#0EA5E9"), false)
+		_add_gauge("체력", float(pub.get("sta", st.get("sta", 60))), -1.0, Color("#22C55E"), false)
+		_add_gauge("공격·수비·토스·서브·블로킹", 0.0, -1.0, Color("#94A3B8"), true)
+	else:
+		_add_gauge("공격", _avg(st, ["pwr", "tec"]), _eff_avg(effective_stats, ["pwr", "tec"]), Color("#F97316"), false)
+		_add_gauge("수비", _avg(st, ["rcv", "dig"]), _eff_avg(effective_stats, ["rcv", "dig"]), Color("#0EA5E9"), false)
+		_add_gauge("토스", _avg(st, ["set"]), _eff_avg(effective_stats, ["set"]), Color("#14B8A6"), false)
+		_add_gauge("서브", _avg(st, ["srv"]), _eff_avg(effective_stats, ["srv"]), Color("#F59E0B"), false)
+		_add_gauge("블로킹", _avg(st, ["blk"]), _eff_avg(effective_stats, ["blk"]), Color("#6366F1"), false)
+		var sta_col: Color = Color("#22C55E") if stam >= 60.0 else (Color("#F59E0B") if stam >= 40.0 else Color("#EF4444"))
+		_add_gauge("체력", stam, -1.0, sta_col, false)
+	visible = true
+
+
+func _avg(st: Dictionary, keys: Array) -> float:
+	var total: float = 0.0
+	for k in keys:
+		total += float(st.get(str(k), 50))
+	return total / maxf(1.0, float(keys.size()))
+
+
+func _eff_avg(eff: Dictionary, keys: Array) -> float:
+	if eff.is_empty():
+		return -1.0
+	var total: float = 0.0
+	for k in keys:
+		if not eff.has(str(k)):
+			return -1.0
+		total += float(eff[str(k)])
+	return total / maxf(1.0, float(keys.size()))
+
+
+func _add_info(txt: String, col: Color) -> void:
+	var l: Label = Label.new()
+	l.text = txt
+	l.add_theme_font_override("font", _font_bold)
+	l.add_theme_font_size_override("font_size", 9)
+	l.add_theme_color_override("font_color", col)
+	_info_vbox.add_child(l)
+
+
+func _add_gauge(label_txt: String, value: float, eff: float, col: Color, unknown: bool) -> void:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	_gauge_vbox.add_child(row)
+
+	var name_lbl: Label = Label.new()
+	name_lbl.text = label_txt
+	name_lbl.custom_minimum_size = Vector2(52, 0) if not unknown else Vector2(190, 0)
+	name_lbl.add_theme_font_override("font", _font_bold)
+	name_lbl.add_theme_font_size_override("font_size", 9)
+	name_lbl.add_theme_color_override("font_color", Color("#1E293B") if not unknown else Color("#64748B"))
+	row.add_child(name_lbl)
+
+	if unknown:
+		var q: Label = Label.new()
+		q.text = "? (스카우팅 필요)"
+		q.add_theme_font_override("font", _font_reg)
+		q.add_theme_font_size_override("font_size", 8)
+		q.add_theme_color_override("font_color", Color("#94A3B8"))
+		row.add_child(q)
+		return
+
+	var bar: ProgressBar = ProgressBar.new()
+	bar.min_value = 0.0
+	bar.max_value = 100.0
+	bar.value = clampf(value, 0.0, 100.0)
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(150, 12)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var fill: StyleBoxFlat = StyleBoxFlat.new()
+	fill.bg_color = col
+	fill.set_corner_radius_all(3)
+	var bg: StyleBoxFlat = StyleBoxFlat.new()
+	bg.bg_color = Color("#E2E8F0")
+	bg.border_color = Color("#CBD5E1")
+	bg.set_border_width_all(1)
+	bg.set_corner_radius_all(3)
+	bar.add_theme_stylebox_override("fill", fill)
+	bar.add_theme_stylebox_override("background", bg)
+	row.add_child(bar)
+
+	var val_lbl: Label = Label.new()
+	if eff >= 0.0:
+		val_lbl.text = "%d (%d)" % [roundi(eff), roundi(value)]
+	else:
+		val_lbl.text = "%d" % roundi(value)
+	val_lbl.add_theme_font_override("font", _font_bold)
+	val_lbl.add_theme_font_size_override("font_size", 9)
+	val_lbl.add_theme_color_override("font_color", Color("#1E293B"))
+	row.add_child(val_lbl)

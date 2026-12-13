@@ -1,0 +1,1048 @@
+extends Control
+
+## 3-A단계 실전 매치 화면 (C안 모던 FM 택티컬 다크 슬레이트 UI + B안 우드 코트 + 1.5등신 SD 캐릭터)
+## core/ 순수 로직은 수정하지 않고 MatchDirector·MatchEngine 시그널 및 메서드로만 상호작용합니다.
+
+var director: MatchDirector = MatchDirector.new()
+var court_renderer: CourtRenderer = CourtRenderer.new()
+var input_handler: InputHandler = InputHandler.new()
+
+var preset: Dictionary = ThemePreset.get_preset("hybrid_final")
+var _font_reg: Font = ThemePreset.create_korean_font(false)
+var _font_bold: Font = ThemePreset.create_korean_font(true)
+
+# 상단 스코어보드 & 제어 바
+var _top_panel: PanelContainer = PanelContainer.new()
+var _set_label: Label = Label.new()
+var _score_label: Label = Label.new()
+var _speed_buttons: Dictionary = {}
+var _auto_pause_btn: Button = Button.new()
+var _mute_btn: Button = Button.new()
+
+# 하단 유지형 전술 HUD
+var _bottom_panel: PanelContainer = PanelContainer.new()
+var _ticker_label: Label = Label.new()
+var _hint_label: Label = Label.new()
+var _btn_serve: Button = Button.new()
+var _btn_attack: Button = Button.new()
+var _btn_block: Button = Button.new()
+var _btn_timeout: Button = Button.new()
+var _btn_ds: Button = Button.new()
+var _btn_sub: Button = Button.new()
+
+# FM 비차단형 터치라인 수석코치 조언 배너
+var _coach_panel: PanelContainer = PanelContainer.new()
+var _coach_badge_label: Label = Label.new()
+var _coach_msg_label: Label = Label.new()
+var _coach_progress: ProgressBar = ProgressBar.new()
+var _coach_accept_btn: Button = Button.new()
+var _coach_timer: float = 0.0
+var _active_advice_action: String = ""
+var _last_weak_advice_set: int = -1
+
+# 작전타임 4대 긴급 지시 팝업
+var _timeout_popup: PanelContainer = PanelContainer.new()
+var _timeout_buttons: Array[Button] = []
+
+# 1:1 벤치 선수 교체 서랍
+var _sub_drawer: PanelContainer = PanelContainer.new()
+var _sub_header_label: Label = Label.new()
+var _sub_warning_label: Label = Label.new()
+var _sub_starters_vbox: VBoxContainer = VBoxContainer.new()
+var _sub_bench_vbox: VBoxContainer = VBoxContainer.new()
+var _selected_sub_slot: int = 0
+
+# 선수 클릭 인스펙터 패널
+var _inspector_panel: PanelContainer = PanelContainer.new()
+var _insp_title_label: Label = Label.new()
+var _insp_meta_label: Label = Label.new()
+var _insp_traits_label: Label = Label.new()
+var _insp_stats_grid: GridContainer = GridContainer.new()
+var _inspected_pid: String = ""
+var _detail_modal: PlayerDetailModal = PlayerDetailModal.new()
+
+var _is_paused: bool = false
+var _last_speed: float = 1.0
+var _auto_pause_on_advice: bool = false
+var _was_paused_before_modal: bool = false
+
+var _is_career_mode: bool = false
+var _home_club_name: String = "블루 스톰 VC"
+var _away_club_name: String = "레드 피닉스"
+var _schedule_match: Dictionary = {}
+var _opp_id: String = ""
+var _skip_match_btn: Button = Button.new()
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	add_child(court_renderer)
+	add_child(director)
+	add_child(input_handler)
+
+	_build_ui_layout()
+	_update_court_center()
+	resized.connect(_update_court_center)
+	_connect_signals()
+
+	var capture_dir: String = _get_capture_arg()
+	var gs: Object = get_node_or_null("/root/GameState")
+	if capture_dir == "" and gs != null and not (gs.get("current_state") as Dictionary).is_empty():
+		_start_career_match(gs)
+	else:
+		director.start_demo_match(1.0)
+
+	court_renderer.apply_theme(preset)
+	court_renderer.bind_engine(director.engine)
+	court_renderer.set_playback_speed(1.0)
+
+	_refresh_scoreboard()
+	_refresh_tactic_buttons()
+	_refresh_speed_buttons()
+	_refresh_mute_button()
+
+	if capture_dir != "":
+		call_deferred("_run_matchview_capture", capture_dir)
+
+
+func _update_court_center() -> void:
+	var vp: Vector2 = size if (size.x > 0.0 and size.y > 0.0) else Vector2(640.0, 360.0)
+	court_renderer.position = Vector2(floorf((vp.x - 640.0) * 0.5), floorf((vp.y - 360.0) * 0.5))
+
+
+func _process(delta: float) -> void:
+	if _coach_panel.visible and _coach_timer > 0.0:
+		_coach_timer -= delta
+		_coach_progress.value = maxf(0.0, _coach_timer)
+		if _coach_timer <= 0.0:
+			_coach_panel.visible = false
+			_active_advice_action = ""
+
+
+func _build_ui_layout() -> void:
+	# 1. 상단 스코어보드 & 배속 바 (전체 폭 상단 고정)
+	_top_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_top_panel.offset_top = 0.0
+	_top_panel.offset_bottom = 42.0
+	_top_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset))
+	add_child(_top_panel)
+
+	var top_hbox: HBoxContainer = HBoxContainer.new()
+	top_hbox.add_theme_constant_override("separation", 5)
+	_top_panel.add_child(top_hbox)
+
+	var score_vbox: VBoxContainer = VBoxContainer.new()
+	score_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	score_vbox.add_theme_constant_override("separation", 0)
+	top_hbox.add_child(score_vbox)
+
+	_set_label.add_theme_font_override("font", _font_bold)
+	_set_label.add_theme_font_size_override("font_size", 8)
+	_set_label.add_theme_color_override("font_color", preset["hud_accent"] as Color)
+	score_vbox.add_child(_set_label)
+
+	_score_label.add_theme_font_override("font", _font_bold)
+	_score_label.add_theme_font_size_override("font_size", 12)
+	_score_label.add_theme_color_override("font_color", preset["hud_text"] as Color)
+	score_vbox.add_child(_score_label)
+
+	var ctrl_hbox: HBoxContainer = HBoxContainer.new()
+	ctrl_hbox.add_theme_constant_override("separation", 3)
+	ctrl_hbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top_hbox.add_child(ctrl_hbox)
+
+	var speed_specs: Array[Dictionary] = [
+		{"key": "pause", "label": "⏸ 정지", "spd": 0.0, "w": 42.0},
+		{"key": "1x", "label": "1x", "spd": 1.0, "w": 28.0},
+		{"key": "2x", "label": "2x", "spd": 2.0, "w": 28.0},
+		{"key": "3x", "label": "3x", "spd": 3.0, "w": 28.0}
+	]
+	for sp in speed_specs:
+		var sbtn: Button = Button.new()
+		sbtn.text = str(sp["label"])
+		InputHandler.ensure_touch_target(sbtn, float(sp["w"]), 24.0)
+		sbtn.add_theme_font_override("font", _font_bold)
+		sbtn.add_theme_font_size_override("font_size", 9)
+		var spd_val: float = float(sp["spd"])
+		sbtn.pressed.connect(func() -> void:
+			_play_sfx("play_click")
+			_set_match_speed(spd_val)
+		)
+		ctrl_hbox.add_child(sbtn)
+		_speed_buttons[str(sp["key"])] = sbtn
+
+	_auto_pause_btn.text = "자동정지: OFF"
+	InputHandler.ensure_touch_target(_auto_pause_btn, 66.0, 24.0)
+	_auto_pause_btn.add_theme_font_override("font", _font_bold)
+	_auto_pause_btn.add_theme_font_size_override("font_size", 8)
+	_auto_pause_btn.pressed.connect(_toggle_auto_pause)
+	_style_button(_auto_pause_btn, false)
+	ctrl_hbox.add_child(_auto_pause_btn)
+
+	_skip_match_btn.text = "결과 스킵"
+	InputHandler.ensure_touch_target(_skip_match_btn, 50.0, 24.0)
+	_skip_match_btn.add_theme_font_override("font", _font_bold)
+	_skip_match_btn.add_theme_font_size_override("font_size", 8)
+	_skip_match_btn.pressed.connect(_on_skip_match_pressed)
+	_style_button(_skip_match_btn, false)
+	ctrl_hbox.add_child(_skip_match_btn)
+
+	_mute_btn.text = "🔊"
+	_mute_btn.tooltip_text = "효과음 음소거 토글"
+	InputHandler.ensure_touch_target(_mute_btn, 28.0, 24.0)
+	_mute_btn.add_theme_font_override("font", _font_bold)
+	_mute_btn.add_theme_font_size_override("font_size", 10)
+	_mute_btn.pressed.connect(_on_mute_toggled)
+	_style_button(_mute_btn, false)
+	ctrl_hbox.add_child(_mute_btn)
+
+	# 2. FM 비차단형 터치라인 수석코치 조언 배너 (하단 중앙 고정)
+	_coach_panel.anchor_left = 0.5
+	_coach_panel.anchor_right = 0.5
+	_coach_panel.anchor_top = 1.0
+	_coach_panel.anchor_bottom = 1.0
+	_coach_panel.offset_left = -248.0
+	_coach_panel.offset_right = 248.0
+	_coach_panel.offset_top = -101.0
+	_coach_panel.offset_bottom = -69.0
+	_coach_panel.visible = false
+	_coach_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(
+		preset, preset["coach_bg"] as Color, preset["coach_border"] as Color
+	))
+	add_child(_coach_panel)
+
+	var coach_vbox: VBoxContainer = VBoxContainer.new()
+	coach_vbox.add_theme_constant_override("separation", 2)
+	_coach_panel.add_child(coach_vbox)
+
+	var coach_hbox: HBoxContainer = HBoxContainer.new()
+	coach_hbox.add_theme_constant_override("separation", 6)
+	coach_vbox.add_child(coach_hbox)
+
+	_coach_badge_label.add_theme_font_override("font", _font_bold)
+	_coach_badge_label.add_theme_font_size_override("font_size", 9)
+	_coach_badge_label.add_theme_color_override("font_color", preset["hud_accent"] as Color)
+	coach_hbox.add_child(_coach_badge_label)
+
+	_coach_msg_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_coach_msg_label.add_theme_font_override("font", _font_reg)
+	_coach_msg_label.add_theme_font_size_override("font_size", 9)
+	_coach_msg_label.add_theme_color_override("font_color", preset["hud_text"] as Color)
+	coach_hbox.add_child(_coach_msg_label)
+
+	_coach_accept_btn.text = "[Tab] 수락"
+	InputHandler.ensure_touch_target(_coach_accept_btn, 64.0, 18.0)
+	_coach_accept_btn.add_theme_font_override("font", _font_bold)
+	_coach_accept_btn.add_theme_font_size_override("font_size", 8)
+	_coach_accept_btn.pressed.connect(_on_accept_coach_advice)
+	_style_button(_coach_accept_btn, true)
+	coach_hbox.add_child(_coach_accept_btn)
+
+	_coach_progress.custom_minimum_size = Vector2(0, 3)
+	_coach_progress.max_value = 7.5
+	_coach_progress.value = 7.5
+	_coach_progress.show_percentage = false
+	coach_vbox.add_child(_coach_progress)
+
+	# 3. 하단 전술 HUD (전체 폭 하단 고정)
+	_bottom_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_bottom_panel.offset_top = -66.0
+	_bottom_panel.offset_bottom = 0.0
+	_bottom_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset))
+	add_child(_bottom_panel)
+
+	var bot_vbox: VBoxContainer = VBoxContainer.new()
+	bot_vbox.add_theme_constant_override("separation", 4)
+	_bottom_panel.add_child(bot_vbox)
+
+	var ticker_hbox: HBoxContainer = HBoxContainer.new()
+	bot_vbox.add_child(ticker_hbox)
+
+	_ticker_label.text = "실전 매치 시작! 선수 클릭 시 실효 스탯 및 특성 확인 가능"
+	_ticker_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ticker_label.add_theme_font_override("font", _font_bold)
+	_ticker_label.add_theme_font_size_override("font_size", 10)
+	_ticker_label.add_theme_color_override("font_color", preset["hud_text"] as Color)
+	ticker_hbox.add_child(_ticker_label)
+
+	_hint_label.text = "[Space] 정지 | [1/2/3] 배속 | [Q/W/E] 전술 | 선수 클릭: 정보"
+	_hint_label.add_theme_font_override("font", _font_reg)
+	_hint_label.add_theme_font_size_override("font_size", 8)
+	_hint_label.add_theme_color_override("font_color", preset["hud_text_muted"] as Color)
+	ticker_hbox.add_child(_hint_label)
+
+	var btn_hbox: HBoxContainer = HBoxContainer.new()
+	btn_hbox.add_theme_constant_override("separation", 5)
+	bot_vbox.add_child(btn_hbox)
+
+	for b in [_btn_serve, _btn_attack, _btn_block, _btn_timeout, _btn_ds, _btn_sub]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		InputHandler.ensure_touch_target(b, 48.0, 28.0)
+		b.add_theme_font_override("font", _font_bold)
+		b.add_theme_font_size_override("font_size", 9)
+		_style_button(b, false)
+		btn_hbox.add_child(b)
+
+	_btn_serve.pressed.connect(func() -> void: _cycle_tactic("serve"))
+	_btn_attack.pressed.connect(func() -> void: _cycle_tactic("attack"))
+	_btn_block.pressed.connect(func() -> void: _cycle_tactic("block"))
+	_btn_timeout.pressed.connect(_open_timeout_popup)
+	_btn_ds.pressed.connect(_on_double_switch_pressed)
+	_btn_sub.text = "1:1 교체"
+	_btn_sub.pressed.connect(_open_sub_drawer)
+
+	# 4. 작전타임 4대 긴급 지시 팝업
+	_build_timeout_popup()
+
+	# 5. 1:1 벤치 선수 교체 서랍
+	_build_sub_drawer()
+
+	# 6. 우측 플로팅 선수 인스펙터 패널 & SD 상세 모달
+	_build_inspector_panel()
+	add_child(_detail_modal)
+	_detail_modal.closed.connect(func() -> void:
+		_inspected_pid = ""
+		court_renderer.set_selected_player("")
+	)
+
+
+func _build_timeout_popup() -> void:
+	_timeout_popup.set_anchors_preset(Control.PRESET_CENTER)
+	_timeout_popup.offset_left = -200.0
+	_timeout_popup.offset_right = 200.0
+	_timeout_popup.offset_top = -102.0
+	_timeout_popup.offset_bottom = 96.0
+	_timeout_popup.visible = false
+	_timeout_popup.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(
+		preset, Color("#FFFDF7"), Color("#0284C7")
+	))
+	add_child(_timeout_popup)
+
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	_timeout_popup.add_child(vbox)
+
+	var title: Label = Label.new()
+	title.text = "⏱ 작전타임 — 팀 흔들림 즉시 초기화 & 4대 긴급 작전 선택 (5랠리)"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_override("font", _font_bold)
+	title.add_theme_font_size_override("font_size", 10)
+	title.add_theme_color_override("font_color", preset["hud_accent"] as Color)
+	vbox.add_child(title)
+
+	var specs: Array[Dictionary] = [
+		{"id": "receive_defense", "label": "1. 리시브·수비 재정비 (5랠리간 리시브·디그 +15%)"},
+		{"id": "wing_ace", "label": "2. 윙 에이스 집중 돌파 (5랠리간 파워·테크닉 +14%)"},
+		{"id": "block_wall", "label": "3. 블로킹 벽 재구축 (5랠리간 전위 블로킹 +18%)"},
+		{"id": "mental_care", "label": "4. 체력 회복 & 멘탈 케어 (체력 +10% & 5랠리 평정심·집중력 +15%)"}
+	]
+	for sp in specs:
+		var btn: Button = Button.new()
+		btn.text = str(sp["label"])
+		InputHandler.ensure_touch_target(btn, 360.0, 26.0)
+		btn.add_theme_font_override("font", _font_bold)
+		btn.add_theme_font_size_override("font_size", 9)
+		_style_button(btn, false)
+		var instr_id: String = str(sp["id"])
+		btn.pressed.connect(func() -> void: _execute_timeout_instruction(instr_id))
+		vbox.add_child(btn)
+		_timeout_buttons.append(btn)
+
+	var close_btn: Button = Button.new()
+	close_btn.text = "취소 [Esc]"
+	InputHandler.ensure_touch_target(close_btn, 100.0, 24.0)
+	close_btn.add_theme_font_override("font", _font_bold)
+	close_btn.add_theme_font_size_override("font_size", 9)
+	_style_button(close_btn, false)
+	close_btn.pressed.connect(_close_overlays)
+	vbox.add_child(close_btn)
+
+
+func _build_sub_drawer() -> void:
+	_sub_drawer.set_anchors_preset(Control.PRESET_CENTER)
+	_sub_drawer.offset_left = -250.0
+	_sub_drawer.offset_right = 250.0
+	_sub_drawer.offset_top = -122.0
+	_sub_drawer.offset_bottom = 110.0
+	_sub_drawer.visible = false
+	_sub_drawer.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(
+		preset, Color("#FFFDF7"), Color("#0284C7")
+	))
+	add_child(_sub_drawer)
+
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 4)
+	_sub_drawer.add_child(vbox)
+
+	var head_row: HBoxContainer = HBoxContainer.new()
+	vbox.add_child(head_row)
+
+	_sub_header_label.text = "1:1 벤치 선수 교체 (0 / 6회)"
+	_sub_header_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sub_header_label.add_theme_font_override("font", _font_bold)
+	_sub_header_label.add_theme_font_size_override("font_size", 10)
+	_sub_header_label.add_theme_color_override("font_color", preset["hud_accent"] as Color)
+	head_row.add_child(_sub_header_label)
+
+	var close_btn: Button = Button.new()
+	close_btn.text = "닫기 [Esc]"
+	InputHandler.ensure_touch_target(close_btn, 64.0, 22.0)
+	close_btn.add_theme_font_override("font", _font_bold)
+	close_btn.add_theme_font_size_override("font_size", 8)
+	_style_button(close_btn, false)
+	close_btn.pressed.connect(_close_overlays)
+	head_row.add_child(close_btn)
+
+	_sub_warning_label.visible = false
+	_sub_warning_label.add_theme_font_override("font", _font_bold)
+	_sub_warning_label.add_theme_font_size_override("font_size", 9)
+	_sub_warning_label.add_theme_color_override("font_color", Color("#B45309"))
+	vbox.add_child(_sub_warning_label)
+
+	var cols: HBoxContainer = HBoxContainer.new()
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cols.add_theme_constant_override("separation", 8)
+	vbox.add_child(cols)
+
+	var left_box: VBoxContainer = VBoxContainer.new()
+	left_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(left_box)
+
+	var l_title: Label = Label.new()
+	l_title.text = "① 아웃될 코트 주전 (슬롯 선택)"
+	l_title.add_theme_font_override("font", _font_bold)
+	l_title.add_theme_font_size_override("font_size", 9)
+	l_title.add_theme_color_override("font_color", preset["hud_text_muted"] as Color)
+	left_box.add_child(l_title)
+
+	_sub_starters_vbox.add_theme_constant_override("separation", 3)
+	left_box.add_child(_sub_starters_vbox)
+
+	var right_box: VBoxContainer = VBoxContainer.new()
+	right_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(right_box)
+
+	var r_title: Label = Label.new()
+	r_title.text = "② 투입할 벤치 선수 (원포인트 서버 효과)"
+	r_title.add_theme_font_override("font", _font_bold)
+	r_title.add_theme_font_size_override("font_size", 9)
+	r_title.add_theme_color_override("font_color", preset["hud_text_muted"] as Color)
+	right_box.add_child(r_title)
+
+	_sub_bench_vbox.add_theme_constant_override("separation", 3)
+	right_box.add_child(_sub_bench_vbox)
+
+
+func _build_inspector_panel() -> void:
+	_inspector_panel.anchor_left = 1.0
+	_inspector_panel.anchor_right = 1.0
+	_inspector_panel.anchor_top = 0.0
+	_inspector_panel.anchor_bottom = 0.0
+	_inspector_panel.offset_left = -198.0
+	_inspector_panel.offset_right = -6.0
+	_inspector_panel.offset_top = 46.0
+	_inspector_panel.offset_bottom = 252.0
+	_inspector_panel.visible = false
+	_inspector_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(
+		preset, Color("#FFFDF7"), Color("#0284C7")
+	))
+	add_child(_inspector_panel)
+
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 4)
+	_inspector_panel.add_child(vbox)
+
+	var top_r: HBoxContainer = HBoxContainer.new()
+	vbox.add_child(top_r)
+
+	_insp_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_insp_title_label.add_theme_font_override("font", _font_bold)
+	_insp_title_label.add_theme_font_size_override("font_size", 10)
+	_insp_title_label.add_theme_color_override("font_color", preset["hud_accent"] as Color)
+	top_r.add_child(_insp_title_label)
+
+	var x_btn: Button = Button.new()
+	x_btn.text = "X"
+	InputHandler.ensure_touch_target(x_btn, 22.0, 18.0)
+	x_btn.add_theme_font_override("font", _font_bold)
+	x_btn.add_theme_font_size_override("font_size", 8)
+	_style_button(x_btn, false)
+	x_btn.pressed.connect(func() -> void:
+		_inspector_panel.visible = false
+		_inspected_pid = ""
+		court_renderer.set_selected_player("")
+	)
+	top_r.add_child(x_btn)
+
+	_insp_meta_label.add_theme_font_override("font", _font_bold)
+	_insp_meta_label.add_theme_font_size_override("font_size", 8)
+	_insp_meta_label.add_theme_color_override("font_color", preset["hud_text"] as Color)
+	vbox.add_child(_insp_meta_label)
+
+	_insp_traits_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_insp_traits_label.add_theme_font_override("font", _font_reg)
+	_insp_traits_label.add_theme_font_size_override("font_size", 8)
+	_insp_traits_label.add_theme_color_override("font_color", Color("#B45309"))
+	vbox.add_child(_insp_traits_label)
+
+	_insp_stats_grid.columns = 2
+	_insp_stats_grid.add_theme_constant_override("h_separation", 8)
+	_insp_stats_grid.add_theme_constant_override("v_separation", 2)
+	vbox.add_child(_insp_stats_grid)
+
+
+func _connect_signals() -> void:
+	var sm: Object = get_node_or_null("/root/SoundManager")
+	if sm != null and sm.has_signal("mute_changed"):
+		sm.connect("mute_changed", func(_m: bool) -> void: _refresh_mute_button())
+
+	director.engine.callout_emitted.connect(func(_team: String, channel: String, _pid: String, text: String, style: String) -> void:
+		var spd: float = maxf(1.0, court_renderer.playback_speed)
+		if channel == "defense":
+			_play_sfx("play_receive", spd)
+		elif text.find("블로킹") != -1:
+			_play_sfx("play_block", spd)
+		elif text.find("서브") != -1:
+			_play_sfx("play_serve", spd)
+		elif style == "super" or text.find("스파이크") != -1 or text.find("속공") != -1:
+			_play_sfx("play_spike", spd)
+		else:
+			_play_sfx("play_receive", spd)
+	)
+	director.engine.rally_scored.connect(func(winner: String, _h: int, _a: int, reason: String) -> void:
+		_ticker_label.text = reason
+		_refresh_scoreboard()
+		_refresh_tactic_buttons()
+		_check_opponent_weak_blocker_advice()
+		var spd: float = maxf(1.0, court_renderer.playback_speed)
+		if reason.find("블로킹") != -1:
+			_play_sfx("play_block", spd)
+		elif reason.find("서브") != -1:
+			_play_sfx("play_serve", spd)
+		elif reason.find("스파이크") != -1 or reason.find("속공") != -1:
+			_play_sfx("play_spike", spd)
+		_play_sfx("play_score", winner == "home")
+		if _inspector_panel.visible and _inspected_pid != "":
+			_populate_inspector(_inspected_pid, "")
+	)
+	director.engine.set_finished.connect(func(s_num: int, winner: String, _hs: int, _as: int) -> void:
+		_ticker_label.text = "제 %d세트 종료! (%s 승리)" % [s_num, _home_club_name if winner == "home" else _away_club_name]
+		_play_sfx("play_whistle")
+		_refresh_scoreboard()
+		_refresh_tactic_buttons()
+	)
+	director.engine.match_finished.connect(func(winner: String, hs: int, as_val: int) -> void:
+		_ticker_label.text = "경기 종료! %s 승리 (%d : %d)" % [
+			_home_club_name if winner == "home" else _away_club_name, hs, as_val
+		]
+		_play_sfx("play_whistle")
+		_set_match_speed(0.0)
+		if _is_career_mode:
+			_record_career_match_result_and_exit(hs, as_val, winner == "home")
+	)
+	director.coach_advice_triggered.connect(func(badge: String, msg: String, action_id: String) -> void:
+		_show_coach_advice(badge, msg, action_id)
+	)
+
+	input_handler.toggle_pause_requested.connect(_toggle_pause)
+	input_handler.speed_selected.connect(func(spd: float) -> void:
+		_play_sfx("play_click")
+		_set_match_speed(spd)
+	)
+	input_handler.tactic_cycle_requested.connect(_cycle_tactic)
+	input_handler.coach_advice_accept_requested.connect(func() -> void:
+		if _coach_panel.visible:
+			_on_accept_coach_advice()
+	)
+	input_handler.cancel_overlay_requested.connect(_close_overlays)
+	input_handler.court_clicked.connect(_on_court_clicked)
+
+
+func _on_court_clicked(screen_pos: Vector2) -> void:
+	var local_pos: Vector2 = court_renderer.to_local(screen_pos)
+	var hit: Dictionary = court_renderer.get_player_at_point(local_pos)
+	if hit.is_empty():
+		_inspector_panel.visible = false
+		_detail_modal.close()
+		_inspected_pid = ""
+		court_renderer.set_selected_player("")
+		return
+	var pid: String = str(hit["pid"])
+	var team: String = str(hit["team"])
+	_inspected_pid = pid
+	court_renderer.set_selected_player(pid)
+	var e: MatchEngine = director.engine
+	var p: Dictionary = e.players_db.get(pid, {}) as Dictionary
+	if not p.is_empty():
+		var eff: Dictionary = {}
+		for sk in ["pwr", "tec", "rcv", "dig", "set", "srv", "blk"]:
+			eff[sk] = e.get_effective_stat(pid, sk)
+		_detail_modal.open_player(p, team == "away", eff, false)
+	_inspector_panel.visible = false
+
+
+func _populate_inspector(pid: String, team_hint: String) -> void:
+	var e: MatchEngine = director.engine
+	var p: Dictionary = e.players_db.get(pid, {}) as Dictionary
+	if p.is_empty():
+		return
+
+	var team_tag: String = team_hint.to_upper() if team_hint != "" else ("HOME" if pid.begins_with("h") else "AWAY")
+	_insp_title_label.text = "[%s/%s] %s" % [team_tag, str(p.get("pos", "OH")), str(p.get("name", pid))]
+
+	var stam: float = float(p.get("stamina", 100.0))
+	var shake: int = int(p.get("shake_gauge", 0))
+	var stats: Dictionary = p.get("stats", {}) as Dictionary
+	var base_pwr: float = float(stats.get("pwr", 50))
+	var eff_pwr: float = e.get_effective_stat(pid, "pwr")
+	var eff_pct: int = roundi((eff_pwr / maxf(1.0, base_pwr)) * 100.0)
+	var shake_note: String = " [흔들림!]" if shake >= e.shake_threshold else ""
+	var floor_note: String = " (0.72 하한)" if eff_pct == 72 else ""
+	_insp_meta_label.text = "체력 %.0f%% | 흔들림 %d/100%s\n실효 배율: %d%%%s" % [stam, shake, shake_note, eff_pct, floor_note]
+
+	var trait_names: Array[String] = []
+	var dm: Object = get_node_or_null("/root/DataManager")
+	for t_var in (p.get("traits", []) as Array):
+		var tid: String = str(t_var)
+		var t_name: String = tid
+		if dm != null and dm.has_method("get_trait"):
+			var td: Dictionary = dm.call("get_trait", tid) as Dictionary
+			if not td.is_empty():
+				t_name = str(td.get("name", tid))
+		trait_names.append(t_name)
+	_insp_traits_label.text = "특성: %s" % (", ".join(trait_names) if not trait_names.is_empty() else "없음")
+
+	for child in _insp_stats_grid.get_children():
+		child.queue_free()
+
+	var stat_labels: Array[Array] = [
+		["srv", "서브"], ["pwr", "파워"],
+		["tec", "테크닉"], ["set", "토스"],
+		["rcv", "리시브"], ["blk", "블록"],
+		["dig", "디그"], ["jmp", "점프"],
+		["spd", "스피드"], ["cmp", "평정"]
+	]
+	for pair in stat_labels:
+		var sk: String = str(pair[0])
+		var lbl_name: String = str(pair[1])
+		var base_v: int = int(stats.get(sk, 50))
+		var eff_v: int = roundi(e.get_effective_stat(pid, sk))
+		var lbl: Label = Label.new()
+		lbl.text = "%s %d (%d)" % [lbl_name, eff_v, base_v]
+		lbl.add_theme_font_override("font", _font_reg)
+		lbl.add_theme_font_size_override("font_size", 8)
+		var col: Color = Color("#16A34A") if eff_v > base_v else (Color("#DC2626") if eff_v < base_v else (preset["hud_text"] as Color))
+		lbl.add_theme_color_override("font_color", col)
+		_insp_stats_grid.add_child(lbl)
+
+
+func _check_opponent_weak_blocker_advice() -> void:
+	var e: MatchEngine = director.engine
+	if e.set_num == _last_weak_advice_set or str(e.tactics.get("attack", "auto")) == "straight":
+		return
+	var a_court: Array[String] = e.away_rot.get_active_court_ids(e.players_db, e.serving_team == "away")
+	if a_court.size() < 6:
+		return
+	for f_idx in [1, 2, 3]:
+		var pid: String = a_court[f_idx]
+		if e.get_effective_stat(pid, "blk") < 55.0:
+			_last_weak_advice_set = e.set_num
+			var pname: String = str((e.players_db.get(pid, {}) as Dictionary).get("name", pid))
+			_show_coach_advice(
+				"🛡️ 블로킹 약점",
+				"상대 전위에 %s(이)가 올라왔습니다! [스트레이트]로 전환할까요?" % pname,
+				"attack_straight"
+			)
+			return
+
+
+func _show_coach_advice(badge: String, msg: String, action_id: String) -> void:
+	_coach_badge_label.text = badge
+	_coach_msg_label.text = msg
+	_active_advice_action = action_id
+	_coach_timer = 7.5
+	_coach_progress.value = 7.5
+	_coach_panel.visible = true
+	if _auto_pause_on_advice and not _is_paused:
+		_set_match_speed(0.0)
+
+
+func _on_accept_coach_advice() -> void:
+	_play_sfx("play_click")
+	if _active_advice_action == "double_switch":
+		_on_double_switch_pressed()
+	elif _active_advice_action == "timeout_or_straight" or _active_advice_action == "attack_straight":
+		director.engine.tactics["attack"] = "straight"
+		_ticker_label.text = "수석코치 조언 수락! 공격 코스를 [스트레이트]로 전환했습니다."
+		_refresh_tactic_buttons()
+	_coach_panel.visible = false
+	_active_advice_action = ""
+
+
+func _open_timeout_popup() -> void:
+	if director.engine.home_timeouts <= 0:
+		_ticker_label.text = "이번 세트 작전타임(2회)을 모두 소진했습니다."
+		return
+	_was_paused_before_modal = _is_paused
+	_set_match_speed(0.0)
+	input_handler.overlay_open = true
+	_sub_drawer.visible = false
+	_timeout_popup.visible = true
+
+
+func _execute_timeout_instruction(instr_id: String) -> void:
+	_play_sfx("play_whistle")
+	if director.engine.call_timeout("home", instr_id):
+		_ticker_label.text = "작전타임 발동! 아군 흔들림 0 초기화 & 긴급 전술 버프(5랠리) 적용"
+		_refresh_tactic_buttons()
+	_close_overlays()
+
+
+func _open_sub_drawer() -> void:
+	_was_paused_before_modal = _is_paused
+	_set_match_speed(0.0)
+	input_handler.overlay_open = true
+	_timeout_popup.visible = false
+	_refresh_sub_drawer()
+	_sub_drawer.visible = true
+
+
+func _refresh_sub_drawer() -> void:
+	var e: MatchEngine = director.engine
+	var rot: RotationManager = e.home_rot
+	_sub_header_label.text = "1:1 벤치 선수 교체 (사용 %d / %d회)" % [rot.subs_used_this_set, rot.max_subs_per_set]
+
+	var warn_txt: String = rot.get_sub_warning_text()
+	_sub_warning_label.visible = (warn_txt != "")
+	_sub_warning_label.text = warn_txt
+
+	for c in _sub_starters_vbox.get_children():
+		c.queue_free()
+	for c in _sub_bench_vbox.get_children():
+		c.queue_free()
+
+	for i in range(rot.starter_ids.size()):
+		var pid: String = rot.starter_ids[i]
+		var p: Dictionary = e.players_db.get(pid, {}) as Dictionary
+		var btn: Button = Button.new()
+		btn.text = "%d번 [%s] %s (체력 %.0f%%)" % [i + 1, str(p.get("pos", "OH")), str(p.get("name", pid)), float(p.get("stamina", 100.0))]
+		InputHandler.ensure_touch_target(btn, 210.0, 22.0)
+		btn.add_theme_font_override("font", _font_bold)
+		btn.add_theme_font_size_override("font_size", 8)
+		_style_button(btn, i == _selected_sub_slot)
+		var slot_idx: int = i
+		btn.pressed.connect(func() -> void:
+			_selected_sub_slot = slot_idx
+			_refresh_sub_drawer()
+		)
+		_sub_starters_vbox.add_child(btn)
+
+	for bid in rot.bench_ids:
+		var bp: Dictionary = e.players_db.get(bid, {}) as Dictionary
+		var pos_str: String = str(bp.get("pos", "OH"))
+		var is_lib: bool = (pos_str == "L")
+		var btn: Button = Button.new()
+		var extra: String = " (교체 미차감)" if is_lib else ""
+		btn.text = "[%s] %s (체력 %.0f%%)%s" % [pos_str, str(bp.get("name", bid)), float(bp.get("stamina", 100.0)), extra]
+		InputHandler.ensure_touch_target(btn, 210.0, 22.0)
+		btn.add_theme_font_override("font", _font_bold)
+		btn.add_theme_font_size_override("font_size", 8)
+		var blocked: bool = (not is_lib and rot.subs_used_this_set >= rot.max_subs_per_set)
+		btn.disabled = blocked
+		_style_button(btn, false)
+		var bench_pid: String = bid
+		btn.pressed.connect(func() -> void:
+			var res: Dictionary = rot.substitute_one_to_one(e.players_db, _selected_sub_slot, bench_pid)
+			_ticker_label.text = str(res.get("message", ""))
+			_refresh_tactic_buttons()
+			_refresh_sub_drawer()
+			court_renderer.queue_redraw()
+		)
+		_sub_bench_vbox.add_child(btn)
+
+
+func _close_overlays() -> void:
+	var was_any_open: bool = _timeout_popup.visible or _sub_drawer.visible
+	_timeout_popup.visible = false
+	_sub_drawer.visible = false
+	if _detail_modal.visible:
+		_detail_modal.close()
+	input_handler.overlay_open = false
+	if was_any_open and not _was_paused_before_modal:
+		_set_match_speed(_last_speed)
+
+
+func _set_match_speed(spd: float) -> void:
+	if spd <= 0.0:
+		_is_paused = true
+		director.set_speed(0.0)
+		court_renderer.set_playback_speed(0.0)
+	else:
+		_is_paused = false
+		_last_speed = spd
+		director.set_speed(spd)
+		court_renderer.set_playback_speed(spd)
+	_refresh_speed_buttons()
+
+
+func _toggle_pause() -> void:
+	if _is_paused:
+		_set_match_speed(_last_speed)
+	else:
+		_set_match_speed(0.0)
+
+
+func _toggle_auto_pause() -> void:
+	_play_sfx("play_click")
+	_auto_pause_on_advice = not _auto_pause_on_advice
+	_auto_pause_btn.text = "자동정지: %s" % ("ON" if _auto_pause_on_advice else "OFF")
+	_style_button(_auto_pause_btn, _auto_pause_on_advice)
+
+
+func _on_mute_toggled() -> void:
+	var sm: Object = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.call("toggle_mute")
+		if not bool(sm.call("is_muted")):
+			sm.call("play_click")
+	_refresh_mute_button()
+
+
+func _refresh_mute_button() -> void:
+	var sm: Object = get_node_or_null("/root/SoundManager")
+	var is_m: bool = bool(sm.call("is_muted")) if sm != null else false
+	_mute_btn.text = "🔇" if is_m else "🔊"
+	_style_button(_mute_btn, is_m)
+
+
+func _play_sfx(method_name: String, arg: Variant = null) -> void:
+	var sm: Object = get_node_or_null("/root/SoundManager")
+	if sm == null or not sm.has_method(method_name):
+		return
+	if arg != null:
+		sm.call(method_name, arg)
+	else:
+		sm.call(method_name)
+
+
+func _cycle_tactic(key: String) -> void:
+	_play_sfx("play_click")
+	var options: Dictionary = {
+		"serve": ["auto", "target", "power"],
+		"attack": ["auto", "cross", "straight"],
+		"block": ["auto", "commit", "delay"]
+	}
+	var list: Array = options.get(key, ["auto"]) as Array
+	var cur: String = str(director.engine.tactics.get(key, "auto"))
+	var idx: int = list.find(cur)
+	director.engine.tactics[key] = list[(idx + 1) % list.size()]
+	_refresh_tactic_buttons()
+	court_renderer.queue_redraw()
+
+
+func _on_double_switch_pressed() -> void:
+	_play_sfx("play_click")
+	var res: Dictionary = director.engine.home_rot.toggle_double_switch(director.engine.players_db)
+	_ticker_label.text = str(res.get("message", ""))
+	_refresh_tactic_buttons()
+	court_renderer.queue_redraw()
+
+
+func _refresh_scoreboard() -> void:
+	var e: MatchEngine = director.engine
+	var srv_h: String = "● " if e.serving_team == "home" else ""
+	var srv_a: String = " ●" if e.serving_team == "away" else ""
+	_set_label.text = "SET %d  |  %s vs %s" % [e.set_num, _home_club_name, _away_club_name]
+	_score_label.text = "%s홈 [%d] %02d : %02d [%d] 원정%s" % [
+		srv_h, e.home_sets, e.home_score, e.away_score, e.away_sets, srv_a
+	]
+
+
+func _start_career_match(gs: Object) -> void:
+	_is_career_mode = true
+	var state: Dictionary = gs.get("current_state") as Dictionary
+	var club: Dictionary = state.get("club_status", {}) as Dictionary
+	var roster: Dictionary = state.get("roster_management", {}) as Dictionary
+	var sim: SeasonSimulator = gs.get("simulator") as SeasonSimulator
+
+	_home_club_name = str(club.get("club_name", "블루 스톰 VC"))
+	_schedule_match = gs.call("get_current_week_match") as Dictionary
+	_opp_id = str(gs.call("get_current_week_opponent_id"))
+	var opp: Dictionary = gs.call("get_opponent_club_dict", _opp_id) as Dictionary
+	_away_club_name = str(opp.get("name", "상대 구단"))
+
+	while sim.get_available_roster_count(state) < 7:
+		sim.call_up_youth_trainee(state, "OH")
+
+	var p_players: Dictionary = roster.get("players", {}) as Dictionary
+	var starters: Array = (roster.get("starter_ids", []) as Array).duplicate()
+	var libero_id: String = str(roster.get("libero_id", ""))
+	var bench: Array = (roster.get("bench_ids", []) as Array).duplicate()
+	var healthy_bench: Array[String] = []
+	for b_var in bench:
+		var bid: String = str(b_var)
+		if int((p_players.get(bid, {}) as Dictionary).get("unavailable_matches", 0)) <= 0:
+			healthy_bench.append(bid)
+	for i in range(starters.size()):
+		var sid: String = str(starters[i])
+		if int((p_players.get(sid, {}) as Dictionary).get("unavailable_matches", 0)) > 0 and not healthy_bench.is_empty():
+			var rep_id: String = str(healthy_bench.pop_front())
+			starters[i] = rep_id
+			bench.erase(rep_id)
+			bench.append(sid)
+	if libero_id != "" and int((p_players.get(libero_id, {}) as Dictionary).get("unavailable_matches", 0)) > 0:
+		libero_id = ""
+
+	var combined_db: Dictionary = {}
+	for k in p_players.keys():
+		combined_db[k] = (p_players[k] as Dictionary).duplicate(true)
+	var o_players: Dictionary = opp.get("players", {}) as Dictionary
+	for k in o_players.keys():
+		combined_db[k] = (o_players[k] as Dictionary).duplicate(true)
+
+	var buff_id: String = str(club.get("active_match_buff_id", ""))
+	if buff_id != "":
+		for pid_var in p_players.keys():
+			var st: Dictionary = (combined_db[pid_var] as Dictionary).get("stats", {}) as Dictionary
+			if buff_id == "buff_offense":
+				st["pwr"] = int(st.get("pwr", 70)) + 2
+			elif buff_id == "buff_defense":
+				st["rcv"] = int(st.get("rcv", 70)) + 2
+			elif buff_id == "buff_serve_target":
+				st["srv"] = int(st.get("srv", 70)) + 2
+
+	director.engine.setup_match(
+		combined_db,
+		starters, libero_id, bench,
+		opp.get("starter_ids", []), str(opp.get("libero_id", "")), opp.get("bench_ids", []),
+		"home"
+	)
+	director.set_speed(1.0)
+
+
+func _on_skip_match_pressed() -> void:
+	if director.engine.is_match_over:
+		return
+	director.set_speed(0.0)
+	director.engine.simulate_full_match_headless()
+
+
+func _record_career_match_result_and_exit(player_sets: int, opp_sets: int, player_won: bool) -> void:
+	var gs: Object = get_node_or_null("/root/GameState")
+	if gs == null:
+		return
+	var sched_home: String = str(_schedule_match.get("home_id", "home"))
+	var sched_away: String = str(_schedule_match.get("away_id", _opp_id))
+	var h_sets_val: int = player_sets if sched_home == "home" else opp_sets
+	var a_sets_val: int = opp_sets if sched_home == "home" else player_sets
+
+	gs.set("last_match_result", {
+		"ok": true,
+		"round": int(gs.call("get_week")),
+		"home_id": sched_home,
+		"away_id": sched_away,
+		"home_sets": h_sets_val,
+		"away_sets": a_sets_val,
+		"player_sets": player_sets,
+		"opp_sets": opp_sets,
+		"opp_name": _away_club_name,
+		"winner_club_id": "home" if player_won else _opp_id,
+		"player_won": player_won,
+		"was_five_set": (player_sets + opp_sets == 5),
+		"set_history": director.engine.set_history.duplicate(true),
+		"settled": false
+	})
+	gs.call("advance_ux_step", 1)
+	get_tree().call_deferred("change_scene_to_file", "res://ui/Views/PostMatchView.tscn")
+
+
+func _refresh_tactic_buttons() -> void:
+	var t: Dictionary = director.engine.tactics
+	var labels: Dictionary = {
+		"auto": "자동", "power": "강서브", "target": "목적타",
+		"cross": "크로스", "straight": "스트레이트",
+		"commit": "선점", "delay": "지연"
+	}
+	_btn_serve.text = "[Q] 서브:%s" % str(labels.get(str(t.get("serve", "auto")), "자동"))
+	_btn_attack.text = "[W] 공격:%s" % str(labels.get(str(t.get("attack", "auto")), "자동"))
+	_btn_block.text = "[E] 블록:%s" % str(labels.get(str(t.get("block", "auto")), "자동"))
+	_btn_timeout.text = "작전타임(%d)" % director.engine.home_timeouts
+	_btn_timeout.disabled = (director.engine.home_timeouts <= 0)
+
+	var rot: RotationManager = director.engine.home_rot
+	var ds_eval: Dictionary = rot.evaluate_double_switch_state(director.engine.players_db)
+	var ds_mode: String = str(ds_eval.get("mode", "ACTIVATE"))
+	var ds_tag: String = "주전복귀" if ds_mode == "REVERSE" else "더블스위치"
+	_btn_ds.text = "%s(%d/6)" % [ds_tag, rot.subs_used_this_set]
+	_btn_ds.disabled = not bool(ds_eval.get("enabled", false))
+	_btn_ds.tooltip_text = str(ds_eval.get("tooltip", ""))
+	_style_button(_btn_ds, rot.is_double_switched)
+
+
+func _refresh_speed_buttons() -> void:
+	var active_key: String = "pause" if _is_paused else ("%dx" % int(_last_speed))
+	for k_var in _speed_buttons.keys():
+		var k: String = str(k_var)
+		_style_button(_speed_buttons[k] as Button, k == active_key)
+
+
+func _style_button(btn: Button, is_active: bool) -> void:
+	btn.add_theme_stylebox_override("normal", ThemePreset.make_button_style(preset, is_active, false))
+	btn.add_theme_stylebox_override("hover", ThemePreset.make_button_style(preset, is_active, true))
+	btn.add_theme_stylebox_override("pressed", ThemePreset.make_button_style(preset, true, false))
+	var col: Color = (preset["btn_active_text"] as Color) if is_active else (preset["hud_text"] as Color)
+	btn.add_theme_color_override("font_color", col)
+	btn.add_theme_color_override("font_hover_color", col)
+	btn.add_theme_stylebox_override("disabled", ThemePreset.make_disabled_button_style(preset))
+	btn.add_theme_color_override("font_disabled_color", preset["hud_text_muted"] as Color)
+	btn.add_theme_color_override("font_pressed_color", col)
+	btn.add_theme_color_override("font_disabled_color", preset["hud_text_muted"] as Color)
+
+
+func _get_capture_arg() -> String:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--capture-matchview="):
+			return arg.trim_prefix("--capture-matchview=")
+	return ""
+
+
+func _run_matchview_capture(capture_dir: String) -> void:
+	seed(20261128)
+	_set_match_speed(0.0)
+	for _i in range(24):
+		director.engine.simulate_single_rally()
+
+	court_renderer.setup_showcase_freeze_frame(true)
+	_refresh_scoreboard()
+	_refresh_tactic_buttons()
+	_ticker_label.text = "강태풍 스파이크! (1.5등신 SD × 우드 코트 × 밝은 크림·스카이 UI)"
+	_show_coach_advice("🛡️ 블로킹 약점", "상대 전위에 한지민(단신)이 진입했습니다! [스트레이트]로 전환할까요?", "attack_straight")
+
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img1: Image = get_viewport().get_texture().get_image()
+	var p1: String = capture_dir.path_join("matchview_live.png")
+	img1.save_png(p1)
+	print("[MatchView] Captured -> %s" % p1)
+
+	# 선수 클릭 인스펙터 열림 상태 캡처 (0.72 하한선 체감 확인)
+	var a_court: Array[String] = director.engine.away_rot.get_active_court_ids(director.engine.players_db, false)
+	if a_court.size() >= 5:
+		var insp_pid: String = a_court[4]
+		_inspected_pid = insp_pid
+		court_renderer.set_selected_player(insp_pid)
+		_populate_inspector(insp_pid, "away")
+		_inspector_panel.visible = true
+
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img2: Image = get_viewport().get_texture().get_image()
+	var p2: String = capture_dir.path_join("matchview_inspector.png")
+	img2.save_png(p2)
+	print("[MatchView] Captured -> %s" % p2)
+
+	get_tree().quit(0)

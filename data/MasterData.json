@@ -1,0 +1,448 @@
+{
+  "schema_version": "1.5.1",
+  "engine_constants": {
+    "regular_set_points": 25,
+    "final_set_points": 15,
+    "min_point_diff": 2,
+    "max_subs_per_set": 6,
+    "double_switch_roundtrip_subs": 4,
+    "shake_trigger_threshold": 70,
+    "combined_debuff_floor": 0.72,
+    "sideout_shake_relief": -15,
+    "callout_fade_seconds": {
+      "speed_1x": 2.00,
+      "speed_2x": 1.10,
+      "speed_3x": 0.65
+    },
+    "bailout_policy": {
+      "trigger_below_funds": 0,
+      "emergency_grant": 3000,
+      "owner_trust_penalty": -25,
+      "fa_ban_weeks": 1
+    }
+  },
+  "playbooks": [
+    {
+      "id": "pb_open_basic",
+      "name": "기본 오픈 공격",
+      "tier": "basic",
+      "difficulty": 16,
+      "req_stats": {},
+      "attack_bonus": 0,
+      "block_split_factor": 1.12
+    },
+    {
+      "id": "pb_quick_a",
+      "name": "중앙 A속공",
+      "tier": "basic",
+      "difficulty": 26,
+      "req_stats": { "S.set": 65 },
+      "attack_bonus": 10,
+      "block_split_factor": 0.95
+    },
+    {
+      "id": "pb_b_to_c_fake",
+      "name": "B-to-C 시간차 페이크",
+      "tier": "advanced",
+      "unlock_coach_role": "offense",
+      "difficulty": 38,
+      "req_stats": { "S.set": 75, "S.vis": 70 },
+      "attack_bonus": 16,
+      "block_split_factor": 0.85
+    },
+    {
+      "id": "pb_slide_attack",
+      "name": "외발 이동공격",
+      "tier": "signature",
+      "unlock_coach_role": "offense",
+      "difficulty": 44,
+      "req_stats": { "MB.spd": 85, "S.vis": 75 },
+      "attack_bonus": 22,
+      "block_split_factor": 0.80
+    }
+  ],
+  "traits": {
+    "clutch_heart": {
+      "name": "강심장",
+      "type": "positive",
+      "clutch_shake_immune": true,
+      "clutch_stat_mult": 1.06
+    },
+    "glass_mental": {
+      "name": "유리멘탈",
+      "type": "negative",
+      "shake_gain_mult": 1.50,
+      "evolves_to": "clutch_heart",
+      "req_clutch": 3
+    },
+    "onepoint_server": {
+      "name": "원포인트 서버",
+      "type": "positive",
+      "first_sub_serve_bonus": 18,
+      "first_sub_err_reduce": -0.05
+    },
+    "block_killer": {
+      "name": "블로킹 킬러",
+      "type": "positive",
+      "attack_bonus": 8
+    },
+    "mood_maker": {
+      "name": "분위기 메이커",
+      "type": "positive",
+      "team_shake_relief_on_point": -8
+    }
+  },
+  "clubs": [
+    {
+      "id": "home",
+      "name": "블루 스톰 VC",
+      "ai_tier": "player",
+      "base_ovr": 74,
+      "funds": 12000,
+      "primary_color": "#2563EB",
+      "secondary_color": "#93C5FD"
+    },
+    {
+      "id": "opp1",
+      "name": "레드 피닉스",
+      "ai_tier": "strong",
+      "base_ovr": 79,
+      "funds": 21000,
+      "primary_color": "#DC2626",
+      "secondary_color": "#FCA5A5"
+    },
+    {
+      "id": "opp2",
+      "name": "타이탄 월",
+      "ai_tier": "strong",
+      "base_ovr": 80,
+      "funds": 22000,
+      "primary_color": "#475569",
+      "secondary_color": "#CBD5E1"
+    },
+    {
+      "id": "opp3",
+      "name": "골든 스파이크",
+      "ai_tier": "mid",
+      "base_ovr": 75,
+      "funds": 15000,
+      "primary_color": "#D97706",
+      "secondary_color": "#FDE68A"
+    },
+    {
+      "id": "opp4",
+      "name": "에메랄드 윙스",
+      "ai_tier": "mid",
+      "base_ovr": 74,
+      "funds": 14500,
+      "primary_color": "#059669",
+      "secondary_color": "#A7F3D0"
+    },
+    {
+      "id": "opp5",
+      "name": "바이올렛 썬더",
+      "ai_tier": "mid",
+      "base_ovr": 73,
+      "funds": 14000,
+      "primary_color": "#7C3AED",
+      "secondary_color": "#DDD6FE"
+    },
+    {
+      "id": "opp6",
+      "name": "실버 웨이브",
+      "ai_tier": "weak",
+      "base_ovr": 70,
+      "funds": 11000,
+      "primary_color": "#0284C7",
+      "secondary_color": "#BAE6FD"
+    },
+    {
+      "id": "opp7",
+      "name": "아이언 이글스",
+      "ai_tier": "weak",
+      "base_ovr": 69,
+      "funds": 10500,
+      "primary_color": "#57534E",
+      "secondary_color": "#D6D3D1"
+    }
+  ],
+  "scenarios": {
+    "rebuild_dynasty": {
+      "id": "rebuild_dynasty",
+      "name": "재건의 명가",
+      "difficulty": "hard",
+      "initial_funds": 3500,
+      "base_ovr": 69,
+      "avg_age": 23,
+      "s_potential_rookies": 2,
+      "unlocked_playbooks": ["pb_open_basic", "pb_quick_a"],
+      "description": "낮은 자금과 중하위 주전 스탯, 잠재력 S급 19세 유망주 2명으로 명가를 재건합니다."
+    },
+    "balanced_midtable": {
+      "id": "balanced_midtable",
+      "name": "밸런스 중위권",
+      "difficulty": "normal",
+      "initial_funds": 12000,
+      "base_ovr": 75,
+      "avg_age": 29,
+      "s_potential_rookies": 0,
+      "unlocked_playbooks": ["pb_open_basic", "pb_quick_a"],
+      "description": "안정된 자금과 균형 잡힌 베테랑·중견 스쿼드로 우승권에 도전합니다."
+    },
+    "newborn_underdog": {
+      "id": "newborn_underdog",
+      "name": "신생 언더독",
+      "difficulty": "easy",
+      "initial_funds": 18000,
+      "base_ovr": 73,
+      "avg_age": 22,
+      "s_potential_rookies": 1,
+      "unlocked_playbooks": ["pb_open_basic", "pb_quick_a", "pb_b_to_c_fake"],
+      "description": "풍부한 초기 지원금과 해금된 전술 플레이북으로 신생팀 돌풍을 일으킵니다."
+    }
+  },
+  "events": [
+    {
+      "id": "evt_setter_mb_friction",
+      "phase": "season",
+      "ux_step": 4,
+      "title": "세터-미들 속공 호흡 불협화음",
+      "description": "최근 경기에서 속공 타이밍이 계속 엇나가며 세터와 미들 블로커가 훈련 중 언쟁을 벌입니다.",
+      "trigger_conditions": {
+        "min_available_roster": 6
+      },
+      "choices": [
+        {
+          "label": "A. 야간 개인 토스 특훈 지시",
+          "effects": { "stat_target": "S", "stat_key": "set", "stat_delta": 2, "stamina_delta": -10.0 },
+          "news_template": "[특훈 돌입] {team_name}, 세터-미들 속공 호흡 보완을 위한 야간 토스 특훈 강행"
+        },
+        {
+          "label": "B. 대화로 중재 및 휴식 부여",
+          "effects": { "stat_target": "MB", "stat_key": "cmp", "stat_delta": 2, "shake_relief": 15 },
+          "news_template": "[팀 케미] {team_name} 감독, 세터와 미들 블로커 간 대화 중재로 라커룸 분위기 안정"
+        }
+      ]
+    },
+    {
+      "id": "evt_ace_ankle_sprain",
+      "phase": "season",
+      "ux_step": 3,
+      "title": "주전 에이스 경미한 발목 염좌",
+      "description": "풀세트 혈투 직후 팀 내 핵심 공격수의 발목이 부어올랐습니다.",
+      "trigger_conditions": {
+        "min_available_roster": 8,
+        "after_five_set_match": true
+      },
+      "choices": [
+        {
+          "label": "A. 테이핑 후 진통제 투혼",
+          "effects": { "target_stat_mult": 0.90, "duration_matches": 1, "injury_risk": 0.25 },
+          "news_template": "[부상 투혼] {player_name}, 발목 테이핑 감고 다음 경기 강행군 예고!"
+        },
+        {
+          "label": "B. 1경기 완전 결장 보호",
+          "effects": { "target_unavailable_matches": 1, "post_recovery_cmp_bonus": 3 },
+          "news_template": "[선수 보호] {team_name} 감독, 에이스 {player_name}에게 1경기 휴식 부여 결정"
+        }
+      ]
+    },
+    {
+      "id": "evt_road_trip_fatigue",
+      "phase": "season",
+      "ux_step": 4,
+      "title": "연전 강행군 피로 누적",
+      "description": "원정 연전이 겹치며 주전 선수단의 피로도가 누적되고 있습니다.",
+      "trigger_conditions": {
+        "min_available_roster": 6
+      },
+      "choices": [
+        {
+          "label": "A. 주간 훈련을 회복 스트레칭으로 대체",
+          "effects": { "team_stamina_delta": 20.0 },
+          "news_template": "[컨디션 관리] {team_name}, 연전 피로 회복을 위해 팀 훈련을 스트레칭 중심으로 전환"
+        },
+        {
+          "label": "B. 백업 포함 1.5군 로테이션 점검",
+          "effects": { "bench_stat_key": "cmp", "bench_stat_delta": 3, "bench_foc_delta": 3 },
+          "news_template": "[로테이션 가동] {team_name}, 백업 선수단 집중 점검으로 선수층 강화 선언"
+        }
+      ]
+    },
+    {
+      "id": "evt_rival_trash_talk",
+      "phase": "season",
+      "ux_step": 3,
+      "title": "라이벌 구단 감독의 도발 인터뷰",
+      "description": "다음 상대 구단 감독이 언론을 통해 우리 팀의 리시브 약점을 공개 저격했습니다.",
+      "trigger_conditions": {
+        "min_available_roster": 6
+      },
+      "choices": [
+        {
+          "label": "A. 강경 맞대응 인터뷰",
+          "effects": { "funds_delta": 250, "team_stat_key": "clt", "team_stat_delta": 1 },
+          "news_template": "[장외 설전] {team_name} 감독, 라이벌 도발에 '코트 위에서 정면 승부' 맞불!"
+        },
+        {
+          "label": "B. 침착하게 실력으로 증명",
+          "effects": { "team_stat_key": "foc", "team_stat_delta": 2 },
+          "news_template": "[냉정한 대응] {team_name} 감독, 미디어 도발 일축하고 전술 완성도에만 집중"
+        }
+      ]
+    },
+    {
+      "id": "evt_veteran_video_meeting",
+      "phase": "season",
+      "ux_step": 4,
+      "title": "베테랑의 라커룸 원포인트 레슨",
+      "description": "팀 최고참 선수가 후배들을 모아 자발적으로 비디오 미팅을 진행했습니다.",
+      "trigger_conditions": {
+        "min_available_roster": 6
+      },
+      "choices": [
+        {
+          "label": "자동 발동: 팀 평정심 및 멘탈 안정",
+          "effects": { "team_stat_key": "cmp", "team_stat_delta": 2, "shake_relief": 100 },
+          "news_template": "[원팀 정신] {team_name} 베테랑 주도의 자발적 비디오 미팅으로 선수단 결속 강화"
+        }
+      ]
+    },
+    {
+      "id": "evt_postseason_media_pressure",
+      "phase": "season",
+      "ux_step": 4,
+      "title": "순위권 경쟁 미디어 압박",
+      "description": "리그 중후반 순위 싸움이 치열해지며 신인급 주전 선수가 긴장 증세를 보입니다.",
+      "trigger_conditions": {
+        "min_available_roster": 6,
+        "min_week": 4
+      },
+      "choices": [
+        {
+          "label": "A. 부담을 덜어주는 격려",
+          "effects": { "young_stat_key": "cmp", "young_stat_delta": 2 },
+          "news_template": "[멘탈 케어] {team_name} 감독, 젊은 선수들의 압박감 해소에 총력"
+        },
+        {
+          "label": "B. 에이스의 책임을 강조",
+          "effects": { "young_stat_key": "pwr", "young_stat_delta": 2, "young_clt_delta": 2 },
+          "news_template": "[에이스 각성] {team_name}, 승부처 해결사 역할을 젊은 주포에게 전격 부여"
+        }
+      ]
+    }
+  ],
+  "offseason_events": [
+    {
+      "id": "off_fa_tug_of_war",
+      "phase": "offseason",
+      "title": "주전 FA 재계약 줄다리기",
+      "description": "팀의 핵심 주전이 타 구단 오퍼를 언급하며 연봉 인상을 요구합니다.",
+      "choices": [
+        {
+          "label": "A. 구단 자금 투입해 잔류 확정",
+          "effects": { "funds_delta": -400, "team_stat_key": "cmp", "team_stat_delta": 1 },
+          "news_template": "[재계약 완료] {team_name}, 핵심 주전과 재계약 성사하며 전력 누수 차단"
+        },
+        {
+          "label": "B. 재정 균형 유지 및 스카우팅 보강",
+          "effects": { "funds_delta": 300, "scouting_tickets_bonus": 2 },
+          "news_template": "[체질 개선] {team_name}, 무리한 지출 대신 드래프트 스카우팅 역량 집중"
+        }
+      ]
+    },
+    {
+      "id": "off_tryout_rumor",
+      "phase": "offseason",
+      "title": "트라이아웃 현장 돌발 변수",
+      "description": "유력 1순위 후보 유망주의 과거 허리 시술 루머가 돌며 스카우트들이 술렁입니다.",
+      "choices": [
+        {
+          "label": "A. 정밀 메디컬 테스트 의뢰",
+          "effects": { "funds_delta": -150, "scouting_tickets_bonus": 1 },
+          "news_template": "[철저 검증] {team_name}, 유망주 메디컬 테스트로 드래프트 정보력 우위 확보"
+        },
+        {
+          "label": "B. 루머를 무시하고 자체 분석 신뢰",
+          "effects": { "owner_trust_delta": 5 },
+          "news_template": "[소신 지명] {team_name}, 구단 내부 스카우팅 리포트 신뢰 선언"
+        }
+      ]
+    },
+    {
+      "id": "off_rookie_mentoring",
+      "phase": "offseason",
+      "title": "베테랑-루키 1:1 멘토링 지정",
+      "description": "신인 선수를 전담 케어할 고참 선수를 배정합니다.",
+      "choices": [
+        {
+          "label": "A. 동일 포지션 주전 배정",
+          "effects": { "young_stat_key": "tec", "young_stat_delta": 4 },
+          "news_template": "[멘토링] {team_name} 주전-신인 1:1 기술 전수로 유망주 기량 급상승"
+        },
+        {
+          "label": "B. 강심장 베테랑 멘탈 멘토 배정",
+          "effects": { "young_stat_key": "cmp", "young_stat_delta": 4 },
+          "news_template": "[멘탈 전수] {team_name}, 베테랑의 노하우 전수로 신인 안정감 강화"
+        }
+      ]
+    },
+    {
+      "id": "off_training_camp",
+      "phase": "offseason",
+      "title": "프리시즌 전지훈련지 결정",
+      "description": "새 시즌 개막을 앞두고 전지훈련 방식을 선택합니다.",
+      "choices": [
+        {
+          "label": "A. 해외 강호 합동 캠프 (고비용)",
+          "effects": { "funds_delta": -600, "team_stat_key": "set", "team_stat_delta": 2 },
+          "news_template": "[해외 전훈] {team_name}, 해외 강호와 합동 캠프 통해 전술 완성도 제고"
+        },
+        {
+          "label": "B. 국내 산악·체력 집중 훈련 (저비용)",
+          "effects": { "funds_delta": -150, "team_stat_key": "sta", "team_stat_delta": 3 },
+          "news_template": "[지옥 훈련] {team_name}, 강도 높은 국내 체력 캠프로 기초 체력 다지기"
+        }
+      ]
+    },
+    {
+      "id": "off_media_day",
+      "phase": "offseason",
+      "title": "개막 미디어데이 출사표",
+      "description": "기자들의 올 시즌 목표 순위 질문에 답합니다.",
+      "choices": [
+        {
+          "label": "A. 우승을 목표로 전력 질주 선언",
+          "effects": { "funds_delta": 400, "owner_trust_delta": 5 },
+          "news_template": "[미디어데이] {team_name} 감독 '올 시즌 목표는 오직 정상 탈환' 당찬 출사표"
+        },
+        {
+          "label": "B. 매 경기 성장하는 다크호스 선언",
+          "effects": { "team_stat_key": "foc", "team_stat_delta": 2 },
+          "news_template": "[미디어데이] {team_name} 감독 '흔들리지 않는 팀을 만들겠다' 내실 다짐"
+        }
+      ]
+    }
+  ],
+  "news_templates": {
+    "match_win": "[{week}R 승리] {home_name}, {away_name} 상대로 세트 스코어 {score} 값진 승리!",
+    "match_loss": "[{week}R 패배] {home_name}, {away_name}에게 {score} 석패... 다음 라운드 반등 노린다",
+    "bailout": "[긴급 수혈] {team_name} 재정 적자 위기! 구단주 긴급 운영자금 +{grant}만 원 지원 (신뢰도 -25, FA 1주 제한)",
+    "youth_callup": "[2군 콜업] {team_name}, 로스터 공백 방지를 위해 2군 유스 연습생 {player_name} 긴급 승격",
+    "fa_sign": "[FA 영입] {team_name}, 자유계약 선수 {player_name}({pos}) 영입 확정",
+    "fa_release": "[방출 공시] {team_name}, 전력 개편을 위해 {player_name} 선수 방출 결정",
+    "coach_hire": "[코칭스태프 보강] {team_name}, {grade}급 {role_name} '{coach_name}' 선임",
+    "draft_pick": "[신인 드래프트] {team_name}, {pick_num}순위로 유망주 {player_name}({pos}) 지명!",
+    "season_champion": "[시즌 결산] {champion_name}, 정규리그 1위 달성! 차기 시즌 역순 신인 드래프트 개막"
+  },
+  "coach_pool": [
+    { "id": "c_head_c", "role": "head", "grade": "C", "name": "박기본", "signing_fee": 200, "wage": 25, "unlock_playbook_id": "" },
+    { "id": "c_head_b", "role": "head", "grade": "B", "name": "김전술", "signing_fee": 450, "wage": 40, "unlock_playbook_id": "" },
+    { "id": "c_head_s", "role": "head", "grade": "S", "name": "이명장", "signing_fee": 1200, "wage": 95, "unlock_playbook_id": "" },
+    { "id": "c_off_a", "role": "offense", "grade": "A", "name": "강스파이크", "signing_fee": 750, "wage": 70, "unlock_playbook_id": "pb_b_to_c_fake" },
+    { "id": "c_off_s", "role": "offense", "grade": "S", "name": "서이동", "signing_fee": 1100, "wage": 90, "unlock_playbook_id": "pb_slide_attack" },
+    { "id": "c_def_b", "role": "defense", "grade": "B", "name": "정철벽", "signing_fee": 500, "wage": 45, "unlock_playbook_id": "" },
+    { "id": "c_def_a", "role": "defense", "grade": "A", "name": "한수비", "signing_fee": 780, "wage": 68, "unlock_playbook_id": "" },
+    { "id": "c_fit_b", "role": "fitness", "grade": "B", "name": "최체력", "signing_fee": 420, "wage": 38, "unlock_playbook_id": "" }
+  ]
+}

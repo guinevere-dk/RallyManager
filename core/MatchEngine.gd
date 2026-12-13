@@ -1,0 +1,611 @@
+class_name MatchEngine
+extends RefCounted
+
+## 픽셀 발리볼 매니저 - 순수 연산 매치 엔진 (GDD v1.5 & 아키텍처 개선안 반영)
+## SceneTree(Node)에 의존하지 않는 경량 RefCounted 클래스로 설계되어,
+## AI 구단 간 고속 헤드리스(Headless) 시뮬레이션과 실전 매치 모두에서 동일하게 작동합니다.
+
+signal rally_scored(winner_team: String, home_score: int, away_score: int, reason: String)
+signal callout_emitted(team: String, channel: String, player_id: String, text: String, style: String)
+signal shake_triggered(team: String, player_id: String, shake_gauge: int)
+signal set_finished(set_num: int, winner_team: String, home_sets: int, away_sets: int)
+signal match_finished(winner_team: String, home_sets: int, away_sets: int)
+
+var regular_set_points: int = 25
+var final_set_points: int = 15
+var min_point_diff: int = 2
+var shake_threshold: int = 70
+var debuff_floor_cap: float = 0.72
+var sideout_shake_relief: int = -15
+
+var set_num: int = 1
+var home_sets: int = 0
+var away_sets: int = 0
+var home_score: int = 0
+var away_score: int = 0
+var serving_team: String = "home"
+var is_match_over: bool = false
+
+var home_timeouts: int = 2
+var away_timeouts: int = 2
+var home_streak: int = 0
+var away_streak: int = 0
+
+var home_timeout_buff: Dictionary = {"type": "", "rallies_left": 0}
+var away_timeout_buff: Dictionary = {"type": "", "rallies_left": 0}
+
+var tactics: Dictionary = {
+	"serve": "auto",   # auto | power | target
+	"attack": "auto",  # auto | cross | straight
+	"block": "auto"    # auto | commit | delay
+}
+
+var home_rot: RotationManager = RotationManager.new()
+var away_rot: RotationManager = RotationManager.new()
+var players_db: Dictionary = {}
+
+var set_history: Array[Dictionary] = []
+var shake_events_this_set: int = 0
+var total_shake_events: int = 0
+var _data_manager: Object = null
+
+
+func _init() -> void:
+	var main_loop: MainLoop = Engine.get_main_loop()
+	if main_loop is SceneTree:
+		var tree: SceneTree = main_loop as SceneTree
+		if tree.root != null:
+			var dm: Object = tree.root.get_node_or_null("DataManager")
+			if dm != null and dm.has_method("get_const"):
+				_data_manager = dm
+				regular_set_points = int(dm.call("get_const", "regular_set_points", 25))
+				final_set_points = int(dm.call("get_const", "final_set_points", 15))
+				min_point_diff = int(dm.call("get_const", "min_point_diff", 2))
+				shake_threshold = int(dm.call("get_const", "shake_trigger_threshold", 70))
+				debuff_floor_cap = float(dm.call("get_const", "combined_debuff_floor", 0.72))
+				sideout_shake_relief = int(dm.call("get_const", "sideout_shake_relief", -15))
+
+
+## 경기 초기화 (플레이어 vs 상대 로스터 바인딩)
+func setup_match(
+	p_players_db: Dictionary,
+	h_starters: Array,
+	h_libero: String,
+	h_bench: Array,
+	a_starters: Array,
+	a_libero: String,
+	a_bench: Array = [],
+	initial_serving_team: String = "home"
+) -> void:
+	players_db = p_players_db.duplicate(true)
+	for pid_var in players_db.keys():
+		var pid: String = str(pid_var)
+		var p: Dictionary = players_db[pid] as Dictionary
+		if not p.has("stamina"):
+			p["stamina"] = 100.0
+		if not p.has("shake_gauge"):
+			p["shake_gauge"] = 0
+		if not p.has("traits"):
+			p["traits"] = []
+
+	home_rot.setup(h_starters, h_libero, h_bench)
+	away_rot.setup(a_starters, a_libero, a_bench)
+
+	set_num = 1
+	home_sets = 0
+	away_sets = 0
+	home_score = 0
+	away_score = 0
+	serving_team = initial_serving_team if (initial_serving_team == "home" or initial_serving_team == "away") else "home"
+	is_match_over = false
+	home_timeouts = 2
+	away_timeouts = 2
+	home_streak = 0
+	away_streak = 0
+	home_timeout_buff = {"type": "", "rallies_left": 0}
+	away_timeout_buff = {"type": "", "rallies_left": 0}
+	set_history.clear()
+	shake_events_this_set = 0
+	total_shake_events = 0
+
+
+## 작전타임 발동 (세트당 2회, 흔들림 초기화 및 4대 긴급 지시 버프 적용)
+func call_timeout(team: String, instruction: String = "mental_care") -> bool:
+	if is_match_over:
+		return false
+	if team == "home":
+		if home_timeouts <= 0:
+			return false
+		home_timeouts -= 1
+		home_timeout_buff = {"type": instruction, "rallies_left": 5}
+		_apply_timeout_reset(home_rot, instruction == "mental_care")
+		return true
+	if team == "away":
+		if away_timeouts <= 0:
+			return false
+		away_timeouts -= 1
+		away_timeout_buff = {"type": instruction, "rallies_left": 5}
+		_apply_timeout_reset(away_rot, instruction == "mental_care")
+		return true
+	return false
+
+
+func _apply_timeout_reset(rot: RotationManager, recover_stamina: bool) -> void:
+	var team_ids: Array[String] = []
+	for pid in rot.starter_ids:
+		team_ids.append(pid)
+	if rot.libero_id != "":
+		team_ids.append(rot.libero_id)
+	for pid in rot.bench_ids:
+		team_ids.append(pid)
+
+	for pid in team_ids:
+		if not players_db.has(pid):
+			continue
+		var p: Dictionary = players_db[pid] as Dictionary
+		p["shake_gauge"] = 0
+		if recover_stamina:
+			p["stamina"] = minf(100.0, float(p.get("stamina", 100.0)) + 10.0)
+
+
+## 유효 능력치 계산 (체력 + 흔들림 복합 하한선 0.72 보장 + 승부처 보너스)
+func get_effective_stat(pid: String, stat_key: String) -> float:
+	var p: Dictionary = players_db.get(pid, {}) as Dictionary
+	if p.is_empty():
+		return 50.0
+
+	var stats: Dictionary = p.get("stats", {}) as Dictionary
+	var base: float = float(stats.get(stat_key, 50))
+	var stam: float = float(p.get("stamina", 100.0))
+	var shake: int = int(p.get("shake_gauge", 0))
+
+	var m_stam: float = 1.00
+	if stam >= 80.0:
+		m_stam = 1.03
+	elif stam >= 60.0:
+		m_stam = 1.00
+	elif stam >= 40.0:
+		m_stam = 0.90
+	else:
+		m_stam = 0.75
+
+	var target_pts: int = final_set_points if set_num == 5 else regular_set_points
+	var is_clutch: bool = (home_score >= target_pts - 1 or away_score >= target_pts - 1)
+	var has_clutch_heart: bool = _player_has_trait(pid, "clutch_heart")
+
+	var m_ment: float = 0.80 if (shake >= shake_threshold and not (is_clutch and has_clutch_heart)) else 1.00
+	var combined_mult: float = maxf(debuff_floor_cap, m_stam * m_ment)
+
+	if is_clutch:
+		var clt: float = float(stats.get("clt", 70))
+		combined_mult *= (1.0 + 0.08 * (clt / 100.0))
+		if has_clutch_heart:
+			var trait_data: Dictionary = _get_trait_data("clutch_heart")
+			combined_mult *= float(trait_data.get("clutch_stat_mult", 1.06))
+
+	var team_buff: Dictionary = home_timeout_buff if _is_player_on_team(pid, "home") else away_timeout_buff
+	if int(team_buff.get("rallies_left", 0)) > 0:
+		var b_type: String = str(team_buff.get("type", ""))
+		if b_type == "receive_defense" and (stat_key == "rcv" or stat_key == "dig"):
+			combined_mult *= 1.15
+		elif b_type == "wing_ace" and (stat_key == "pwr" or stat_key == "tec"):
+			combined_mult *= 1.14
+		elif b_type == "block_wall" and stat_key == "blk":
+			combined_mult *= 1.18
+		elif b_type == "mental_care" and (stat_key == "cmp" or stat_key == "foc"):
+			combined_mult *= 1.15
+
+	return base * combined_mult
+
+
+## AI 구단 간 리그 경기용 고속 일괄 시뮬레이션 (렌더링 없이 즉시 최종 결과 반환)
+func simulate_full_match_headless() -> Dictionary:
+	var safety: int = 0
+	while not is_match_over and safety < 1200:
+		safety += 1
+		simulate_single_rally()
+	return {
+		"winner": "home" if home_sets == 3 else "away",
+		"home_sets": home_sets,
+		"away_sets": away_sets,
+		"rallies_played": safety,
+		"set_history": set_history.duplicate(true),
+		"total_shake_events": total_shake_events
+	}
+
+
+## 1회 랠리 판정 실행 (5단계 랠리 상태 머신)
+func simulate_single_rally() -> Dictionary:
+	if is_match_over:
+		return {}
+
+	var atk_team: String = serving_team
+	var def_team: String = "away" if atk_team == "home" else "home"
+	var atk_court: Array[String] = _get_court(atk_team)
+	var def_court: Array[String] = _get_court(def_team)
+	var action_counts: Dictionary = {}
+	var shaken_this_rally: Dictionary = {}
+
+	# --- [1단계: 서브 (Serve)] ---
+	var server_id: String = atk_court[0]
+	_record_action(action_counts, server_id)
+	var server: Dictionary = players_db[server_id] as Dictionary
+	var server_stats: Dictionary = server.get("stats", {}) as Dictionary
+
+	var srv_bonus: float = 0.0
+	var err_bonus: float = 0.0
+	if atk_team == "home":
+		if str(tactics.get("serve", "auto")) == "power":
+			srv_bonus = 10.0
+			err_bonus = 0.06
+		elif str(tactics.get("serve", "auto")) == "target":
+			srv_bonus = 5.0
+			err_bonus = -0.02
+
+	if bool(server.get("onepoint_ready", false)):
+		var onepoint_bonus: float = 12.0
+		var onepoint_err: float = -0.03
+		if _player_has_trait(server_id, "onepoint_server"):
+			var op_data: Dictionary = _get_trait_data("onepoint_server")
+			onepoint_bonus = float(op_data.get("first_sub_serve_bonus", 18))
+			onepoint_err = float(op_data.get("first_sub_err_reduce", -0.05))
+		srv_bonus += onepoint_bonus
+		err_bonus += onepoint_err
+		server["onepoint_ready"] = false
+
+	var eff_srv: float = get_effective_stat(server_id, "srv") + srv_bonus
+	var foc: float = float(server_stats.get("foc", 70))
+	var stam_err: float = 0.07 if float(server.get("stamina", 100.0)) < 40.0 else 0.0
+	var err_prob: float = maxf(0.02, 0.11 - foc * 0.0007 + err_bonus + stam_err)
+
+	if randf() < err_prob:
+		_emit_callout(atk_team, "offense", server_id, "서브 범실!", "bad")
+		return _finish_rally(def_team, "%s 서브 범실" % str(server.get("name", server_id)), action_counts, shaken_this_rally)
+
+	# --- [2단계: 리시브 (Receive)] ---
+	var back_indices: Array[int] = [0, 4, 5]
+	var receiver_id: String = def_court[back_indices[randi() % back_indices.size()]]
+	if atk_team == "home" and str(tactics.get("serve", "auto")) == "target":
+		var min_rcv: float = 999.0
+		for b_idx in back_indices:
+			var cand_id: String = def_court[b_idx]
+			var rcv_val: float = get_effective_stat(cand_id, "rcv")
+			if rcv_val < min_rcv:
+				min_rcv = rcv_val
+				receiver_id = cand_id
+
+	_record_action(action_counts, receiver_id)
+	var r_val: float = (
+		get_effective_stat(receiver_id, "rcv") * 0.75
+		+ get_effective_stat(receiver_id, "spd") * 0.15
+		+ get_effective_stat(receiver_id, "cmp") * 0.10
+	) - eff_srv + _rand_norm(6.0)
+
+	if r_val <= -26.0:
+		_emit_callout(def_team, "defense", receiver_id, "리시브 튕김!!", "bad")
+		_add_shake(def_team, receiver_id, 40, shaken_this_rally)
+		return _finish_rally(atk_team, "%s 서브 에이스!!" % str(server.get("name", server_id)), action_counts, shaken_this_rally)
+
+	var pass_grade: String = "A"
+	if r_val <= -8.0:
+		pass_grade = "C"
+		_emit_callout(def_team, "defense", receiver_id, "리시브 흔들림!", "warn")
+		_add_shake(def_team, receiver_id, 14, shaken_this_rally)
+	elif r_val <= 12.0:
+		pass_grade = "B"
+		_emit_callout(def_team, "defense", receiver_id, "리시브 연결", "routine")
+	else:
+		_emit_callout(def_team, "defense", receiver_id, "완벽 A패스!", "good")
+
+	# 공수 전환 루프
+	var cur_off_team: String = def_team
+	var cur_def_team: String = atk_team
+	var loop_count: int = 0
+
+	while loop_count < 6:
+		loop_count += 1
+		var off_court: Array[String] = _get_court(cur_off_team)
+		var def_court_now: Array[String] = _get_court(cur_def_team)
+
+		# --- [3단계: 토스 및 작전 이행 (Set)] ---
+		var setter_id: String = _find_setter_on_court(off_court)
+		_record_action(action_counts, setter_id)
+
+		var front_attackers: Array[String] = []
+		for f_idx in [1, 2, 3]:
+			var f_pid: String = off_court[f_idx]
+			var f_pos: String = str((players_db.get(f_pid, {}) as Dictionary).get("pos", "OH"))
+			if f_pid != setter_id and f_pos != "L":
+				front_attackers.append(f_pid)
+		if front_attackers.is_empty():
+			front_attackers.append(off_court[1])
+
+		var spiker_id: String = front_attackers[randi() % front_attackers.size()]
+		var spiker: Dictionary = players_db[spiker_id] as Dictionary
+		var spiker_pos: String = str(spiker.get("pos", "OH"))
+
+		var pb_id: String = "pb_quick_a" if spiker_pos == "MB" else "pb_open_basic"
+		var pb: Dictionary = _get_playbook_data(pb_id)
+		var default_diff: float = 26.0 if spiker_pos == "MB" else 16.0
+		var d_play: float = float(pb.get("difficulty", default_diff))
+		var pb_atk_bonus: float = float(pb.get("attack_bonus", 10.0 if spiker_pos == "MB" else 0.0))
+		var pb_blk_factor: float = float(pb.get("block_split_factor", 0.95 if spiker_pos == "MB" else 1.12))
+
+		var pass_pen: float = 0.0 if pass_grade == "A" else (-12.0 if pass_grade == "B" else -32.0)
+		var x_set: float = (
+			get_effective_stat(setter_id, "set") * 0.60
+			+ get_effective_stat(setter_id, "vis") * 0.40
+		) + pass_pen - d_play + _rand_norm(5.5)
+
+		var tactic_ok: bool = x_set >= 0.0
+		if not tactic_ok:
+			_emit_callout(cur_off_team, "offense", setter_id, "작전 불발 → 2단 연결!", "warn")
+		else:
+			var call_txt: String = "A속공 토스!" if spiker_pos == "MB" else "오픈 토스!"
+			_emit_callout(cur_off_team, "offense", setter_id, call_txt, "good")
+
+		# --- [4단계: 스파이크 vs 블로킹 (Attack & Block)] ---
+		_record_action(action_counts, spiker_id)
+		var trait_atk_bonus: float = 0.0
+		if _player_has_trait(spiker_id, "block_killer"):
+			trait_atk_bonus = float(_get_trait_data("block_killer").get("attack_bonus", 8.0))
+
+		var atk_val: float = (
+			get_effective_stat(spiker_id, "pwr") * 0.50
+			+ get_effective_stat(spiker_id, "tec") * 0.25
+			+ get_effective_stat(spiker_id, "jmp") * 0.15
+			+ get_effective_stat(spiker_id, "vis") * 0.10
+		) + ((8.0 + pb_atk_bonus) if tactic_ok else -10.0) + trait_atk_bonus + _rand_norm(6.0)
+
+		var is_straight: bool = (cur_off_team == "home" and str(tactics.get("attack", "auto")) == "straight" and spiker_pos != "MB")
+		var err_angle: float = 0.035 if is_straight else 0.0
+		var atk_err_prob: float = maxf(
+			0.02,
+			0.07 - (get_effective_stat(spiker_id, "tec") + get_effective_stat(spiker_id, "foc")) / 450.0 + err_angle
+		)
+
+		if randf() < atk_err_prob:
+			_emit_callout(cur_off_team, "offense", spiker_id, "공격 라인 아웃!", "bad")
+			_add_shake(cur_off_team, spiker_id, 30, shaken_this_rally)
+			return _finish_rally(cur_def_team, "%s 공격 범실" % str(spiker.get("name", spiker_id)), action_counts, shaken_this_rally)
+
+		var blk_sum: float = 0.0
+		var weak_blk_found: bool = false
+		for f_idx in [1, 2, 3]:
+			var b_pid: String = def_court_now[f_idx]
+			_record_action(action_counts, b_pid)
+			var b_stat: float = get_effective_stat(b_pid, "blk")
+			if b_stat < 55.0:
+				weak_blk_found = true
+			blk_sum += b_stat * 0.65 + get_effective_stat(b_pid, "jmp") * 0.35
+
+		if is_straight and weak_blk_found:
+			atk_val += 16.0
+
+		var blk_mult: float = pb_blk_factor if tactic_ok else 1.12
+		if cur_def_team == "home" and str(tactics.get("block", "auto")) == "commit" and spiker_pos == "MB":
+			blk_mult *= 1.15
+		var blk_val: float = (blk_sum / 3.0) * blk_mult + _rand_norm(6.0)
+		var delta_net: float = atk_val - blk_val
+
+		if delta_net <= -20.0:
+			var lead_blocker_id: String = def_court_now[2]
+			var lead_blocker_name: String = str((players_db.get(lead_blocker_id, {}) as Dictionary).get("name", lead_blocker_id))
+			_emit_callout(cur_def_team, "offense", lead_blocker_id, "셧아웃 블로킹!!", "super")
+			_add_shake(cur_off_team, spiker_id, 35, shaken_this_rally)
+			return _finish_rally(cur_def_team, "%s 셧아웃 블로킹!!" % lead_blocker_name, action_counts, shaken_this_rally)
+
+		var touch_mult: float = 0.55 if delta_net <= 0.0 else (1.20 if delta_net > 20.0 else 1.00)
+
+		# --- [5단계: 디그 및 반격 전환 (Dig)] ---
+		var digger_id: String = def_court_now[back_indices[randi() % back_indices.size()]]
+		_record_action(action_counts, digger_id)
+
+		var incoming_pwr: float = maxf(10.0, atk_val * touch_mult)
+		var delay_bonus: float = 12.0 if (cur_def_team == "home" and str(tactics.get("block", "auto")) == "delay") else 0.0
+		var d_val: float = (
+			get_effective_stat(digger_id, "dig") * 0.65
+			+ get_effective_stat(digger_id, "spd") * 0.20
+			+ get_effective_stat(digger_id, "vis") * 0.15
+		) - incoming_pwr + delay_bonus + _rand_norm(6.0)
+
+		if d_val >= 0.0:
+			var dig_txt: String = "발 디그!! 슈퍼 세이브!" if d_val <= 3.5 else "디그 성공! 반격!"
+			var dig_sty: String = "super" if d_val <= 3.5 else "good"
+			_emit_callout(cur_def_team, "defense", digger_id, dig_txt, dig_sty)
+			pass_grade = "A" if d_val > 14.0 else "B"
+			var tmp: String = cur_off_team
+			cur_off_team = cur_def_team
+			cur_def_team = tmp
+		else:
+			var move_label: String = "A속공" if spiker_pos == "MB" else ("스트레이트" if is_straight else "스파이크")
+			return _finish_rally(cur_off_team, "%s %s 득점!" % [str(spiker.get("name", spiker_id)), move_label], action_counts, shaken_this_rally)
+
+	return _finish_rally(cur_off_team, "장기 랠리 끝 득점!", action_counts, shaken_this_rally)
+
+
+func _finish_rally(winner_team: String, reason: String, action_counts: Dictionary, shaken_this_rally: Dictionary) -> Dictionary:
+	for pid_var in players_db.keys():
+		var pid: String = str(pid_var)
+		var p: Dictionary = players_db[pid] as Dictionary
+		var p_stats: Dictionary = p.get("stats", {}) as Dictionary
+		var n_act: int = mini(3, int(action_counts.get(pid, 0)))
+		if n_act > 0:
+			var sta: float = float(p_stats.get("sta", 75))
+			var cost: float = (1.1 + 0.55 * float(n_act)) * (1.30 - sta / 150.0)
+			p["stamina"] = maxf(20.0, float(p.get("stamina", 100.0)) - cost)
+
+		if not shaken_this_rally.has(pid):
+			var cmp: float = float(p_stats.get("cmp", 70))
+			_recover_shake(pid, int(5.0 + cmp / 10.0))
+
+	var win_court: Array[String] = _get_court(winner_team)
+	var has_mood_maker: bool = false
+	for pid in win_court:
+		if _player_has_trait(pid, "mood_maker"):
+			has_mood_maker = true
+			break
+	var extra_relief: int = int(_get_trait_data("mood_maker").get("team_shake_relief_on_point", -8)) if has_mood_maker else 0
+	for pid in win_court:
+		_recover_shake(pid, abs(sideout_shake_relief + extra_relief))
+
+	if int(home_timeout_buff.get("rallies_left", 0)) > 0:
+		home_timeout_buff["rallies_left"] = int(home_timeout_buff["rallies_left"]) - 1
+	if int(away_timeout_buff.get("rallies_left", 0)) > 0:
+		away_timeout_buff["rallies_left"] = int(away_timeout_buff["rallies_left"]) - 1
+
+	var is_sideout: bool = (serving_team != winner_team)
+	if winner_team == "home":
+		home_score += 1
+		home_streak += 1
+		away_streak = 0
+	else:
+		away_score += 1
+		away_streak += 1
+		home_streak = 0
+
+	if is_sideout:
+		serving_team = winner_team
+		if winner_team == "home":
+			home_rot.rotate_clockwise()
+		else:
+			away_rot.rotate_clockwise()
+
+	emit_signal("rally_scored", winner_team, home_score, away_score, reason)
+	_check_set_and_match_end()
+
+	return {
+		"winner": winner_team,
+		"home_score": home_score,
+		"away_score": away_score,
+		"reason": reason
+	}
+
+
+func _check_set_and_match_end() -> void:
+	var target_pts: int = final_set_points if set_num == 5 else regular_set_points
+	if (home_score >= target_pts or away_score >= target_pts) and abs(home_score - away_score) >= min_point_diff:
+		var set_winner: String = "home" if home_score > away_score else "away"
+		if set_winner == "home":
+			home_sets += 1
+		else:
+			away_sets += 1
+
+		set_history.append({
+			"set_num": set_num,
+			"home_score": home_score,
+			"away_score": away_score,
+			"winner": set_winner,
+			"shake_events": shake_events_this_set
+		})
+		emit_signal("set_finished", set_num, set_winner, home_sets, away_sets)
+
+		if home_sets == 3 or away_sets == 3:
+			is_match_over = true
+			var match_winner: String = "home" if home_sets == 3 else "away"
+			emit_signal("match_finished", match_winner, home_sets, away_sets)
+			return
+
+		set_num += 1
+		home_score = 0
+		away_score = 0
+		home_streak = 0
+		away_streak = 0
+		home_timeouts = 2
+		away_timeouts = 2
+		home_timeout_buff = {"type": "", "rallies_left": 0}
+		away_timeout_buff = {"type": "", "rallies_left": 0}
+		shake_events_this_set = 0
+		home_rot.reset_for_new_set()
+		away_rot.reset_for_new_set()
+		for pid_var in players_db.keys():
+			var pid: String = str(pid_var)
+			var p: Dictionary = players_db[pid] as Dictionary
+			p["stamina"] = minf(100.0, float(p.get("stamina", 100.0)) + 20.0)
+			p["shake_gauge"] = 0
+
+
+func _get_court(team: String) -> Array[String]:
+	if team == "home":
+		return home_rot.get_active_court_ids(players_db, serving_team == "home")
+	return away_rot.get_active_court_ids(players_db, serving_team == "away")
+
+
+func _find_setter_on_court(court_ids: Array[String]) -> String:
+	for pid in court_ids:
+		var p: Dictionary = players_db.get(pid, {}) as Dictionary
+		if str(p.get("pos", "")) == "S":
+			return pid
+	return court_ids[0]
+
+
+func _record_action(counts: Dictionary, pid: String) -> void:
+	counts[pid] = int(counts.get(pid, 0)) + 1
+
+
+func _add_shake(team: String, pid: String, delta: int, shaken_this_rally: Dictionary) -> void:
+	if not players_db.has(pid) or delta <= 0:
+		return
+	var effective_delta: int = delta
+	if _player_has_trait(pid, "glass_mental"):
+		var mult: float = float(_get_trait_data("glass_mental").get("shake_gain_mult", 1.50))
+		effective_delta = roundi(float(delta) * mult)
+
+	var p: Dictionary = players_db[pid] as Dictionary
+	var prev: int = int(p.get("shake_gauge", 0))
+	var next_val: int = clampi(prev + effective_delta, 0, 100)
+	p["shake_gauge"] = next_val
+	shaken_this_rally[pid] = true
+
+	if prev < shake_threshold and next_val >= shake_threshold:
+		shake_events_this_set += 1
+		total_shake_events += 1
+		emit_signal("shake_triggered", team, pid, next_val)
+		_emit_callout(team, "defense", pid, "멘탈 흔들림!", "bad")
+
+
+func _recover_shake(pid: String, relief_amount: int) -> void:
+	if not players_db.has(pid) or relief_amount <= 0:
+		return
+	var p: Dictionary = players_db[pid] as Dictionary
+	var cur: int = int(p.get("shake_gauge", 0))
+	p["shake_gauge"] = clampi(cur - relief_amount, 0, 100)
+
+
+func _emit_callout(team: String, channel: String, pid: String, text: String, style: String) -> void:
+	emit_signal("callout_emitted", team, channel, pid, text, style)
+
+
+func _rand_norm(std_dev: float = 6.0) -> float:
+	var u1: float = maxf(0.0001, randf())
+	var u2: float = randf()
+	return sqrt(-2.0 * log(u1)) * cos(TAU * u2) * std_dev
+
+
+func _player_has_trait(pid: String, trait_id: String) -> bool:
+	var p: Dictionary = players_db.get(pid, {}) as Dictionary
+	var p_traits: Variant = p.get("traits", [])
+	if typeof(p_traits) != TYPE_ARRAY:
+		return false
+	for t_var in (p_traits as Array):
+		var t_str: String = str(t_var)
+		if t_str == trait_id or t_str == ("trait_" + trait_id):
+			return true
+	return false
+
+
+func _get_trait_data(trait_id: String) -> Dictionary:
+	if _data_manager != null and _data_manager.has_method("get_trait"):
+		return _data_manager.call("get_trait", trait_id) as Dictionary
+	return {}
+
+
+func _get_playbook_data(pb_id: String) -> Dictionary:
+	if _data_manager != null and _data_manager.has_method("get_playbook"):
+		return _data_manager.call("get_playbook", pb_id) as Dictionary
+	return {}
+
+
+func _is_player_on_team(pid: String, team: String) -> bool:
+	var rot: RotationManager = home_rot if team == "home" else away_rot
+	return rot.starter_ids.has(pid) or rot.libero_id == pid or rot.bench_ids.has(pid)

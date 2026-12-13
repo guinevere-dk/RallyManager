@@ -1,0 +1,1051 @@
+class_name SeasonSimulator
+extends RefCounted
+
+## 11단계 주간 순환 루프(ux_step 1~11), 8개 구단 리그 시뮬레이션, 재정·파산 방어,
+## 시즌·비시즌 이벤트 트리거 및 2군 유스 콜업을 처리하는 순수 메타 로직 클래스 (UI 참조 금지)
+
+const REGULAR_SEASON_WEEKS: int = 7
+const MAX_SEASON_EVENTS: int = 5
+const MIN_ROSTER_FOR_INJURY_EVENT: int = 8
+const MIN_ROSTER_HARD_FLOOR: int = 7
+const YOUTH_TRAINEE_WAGE: int = 10
+
+const STAT_KEYS: Array[String] = [
+	"srv", "pwr", "tec", "set",
+	"rcv", "blk", "dig",
+	"jmp", "spd", "sta",
+	"vis", "foc", "clt", "cmp"
+]
+
+const KOREAN_PLAYER_NAMES: Array[String] = [
+	"윤서준", "강태풍", "박거산", "이현우", "최민재", "정하늘", "김수호", "송지훈", "오진혁", "한도윤",
+	"서진우", "임시현", "조민성", "신유찬", "백승호", "장태양", "권혁진", "유재민", "문성현", "차승우",
+	"도건우", "류태양", "배진수", "황지호", "안준서", "남궁현", "송민규", "허재원", "강동현", "김민석",
+	"박준혁", "이지훈", "최우성", "정우진", "한지민", "신우빈", "오세훈", "백지훈", "장민혁", "조현수",
+	"서태웅", "황태산", "차민호", "권지성", "노승우", "진태호", "마동욱", "구본혁", "나성범", "석주일",
+	"양현종", "전준우", "하주석", "표지훈", "변진수", "탁우영", "방시혁", "엄태구", "우원재", "반도현"
+]
+
+var _data_manager: Object = null
+
+
+func _init() -> void:
+	_get_dm()
+
+
+func _get_dm() -> Object:
+	if _data_manager != null:
+		return _data_manager
+	var main_loop: MainLoop = Engine.get_main_loop()
+	if main_loop is SceneTree:
+		var tree: SceneTree = main_loop as SceneTree
+		if tree.root != null:
+			_data_manager = tree.root.get_node_or_null("DataManager")
+	return _data_manager
+
+
+## 창단 시나리오에 따라 8개 구단 전체가 포함된 초기 SaveState 생성
+func create_new_save_state(scenario_id: String = "rebuild_dynasty", club_name: String = "블루 스톰 VC") -> Dictionary:
+	var scenario: Dictionary = _get_scenario(scenario_id)
+	var initial_funds: int = int(scenario.get("initial_funds", 3500))
+	var base_ovr: int = int(scenario.get("base_ovr", 69))
+	var avg_age: int = int(scenario.get("avg_age", 23))
+	var s_rookies: int = int(scenario.get("s_potential_rookies", 2))
+	var unlocked_pbs: Array = scenario.get("unlocked_playbooks", ["pb_open_basic", "pb_quick_a"]) as Array
+
+	var player_roster: Dictionary = _build_club_roster("home", base_ovr, avg_age, s_rookies)
+	var clubs_list: Array[Dictionary] = _get_clubs_list()
+	var club_ids: Array[String] = []
+	var standings: Array[Dictionary] = []
+	var ai_clubs: Dictionary = {}
+
+	for c_dict in clubs_list:
+		var cid: String = str(c_dict.get("id", ""))
+		var cname: String = club_name if cid == "home" else str(c_dict.get("name", cid))
+		club_ids.append(cid)
+		standings.append({
+			"club_id": cid,
+			"name": cname,
+			"wins": 0,
+			"losses": 0,
+			"sets_won": 0,
+			"sets_lost": 0,
+			"points": 0
+		})
+		if cid != "home":
+			var ai_ovr: int = int(c_dict.get("base_ovr", 74))
+			var ai_roster: Dictionary = _build_club_roster(cid, ai_ovr, 25, 0)
+			ai_clubs[cid] = {
+				"name": cname,
+				"ai_tier": str(c_dict.get("ai_tier", "mid")),
+				"base_ovr": ai_ovr,
+				"funds": int(c_dict.get("funds", 14000)),
+				"starter_ids": ai_roster["starter_ids"],
+				"libero_id": ai_roster["libero_id"],
+				"bench_ids": ai_roster["bench_ids"],
+				"players": ai_roster["players"]
+			}
+
+	var schedule: Array[Dictionary] = generate_round_robin_schedule(club_ids)
+
+	return {
+		"save_meta": {
+			"slot_id": 1,
+			"schema_version": "1.5.1",
+			"scenario_id": scenario_id,
+			"season": 1,
+			"week": 1,
+			"ux_step": 4,
+			"phase": "regular",
+			"events_triggered_this_season": 0,
+			"events_triggered_this_week": 0,
+			"youth_seq": 0,
+			"last_saved_utc": ""
+		},
+		"club_status": {
+			"club_id": "home",
+			"club_name": club_name,
+			"funds": initial_funds,
+			"owner_trust": 75,
+			"fa_ban_weeks_left": 0,
+			"scouting_facility_level": 1,
+			"max_coach_slots": 4,
+			"bailout_count": 0,
+			"training_done_this_week": false,
+			"active_match_buff_id": "",
+			"unlocked_playbooks": unlocked_pbs.duplicate(),
+			"coaches": {
+				"head": {"id": "c_head_c", "role": "head", "grade": "C", "name": "박기본", "wage": 25, "signing_fee": 200, "unlock_playbook_id": ""},
+				"offense": null,
+				"defense": null,
+				"fitness": null
+			}
+		},
+		"roster_management": player_roster,
+		"league_state": {
+			"standings": standings,
+			"schedule": schedule,
+			"ai_clubs": ai_clubs
+		},
+		"narrative_and_analytics": {
+			"nemesis_player_ids": [],
+			"recent_news_feed": [
+				"[창단] '%s' 시나리오로 %s 구단의 새 시즌이 시작되었습니다!" % [str(scenario.get("name", scenario_id)), club_name]
+			],
+			"opponent_heatmap_logs": {}
+		}
+	}
+
+
+## 8개 구단 7라운드 단일 풀리그 대진표 생성 (Circle Method)
+func generate_round_robin_schedule(club_ids: Array[String]) -> Array[Dictionary]:
+	var teams: Array[String] = club_ids.duplicate()
+	var n: int = teams.size()
+	var schedule: Array[Dictionary] = []
+	if n < 2 or n % 2 != 0:
+		return schedule
+
+	var rounds: int = n - 1
+	var half: int = n / 2
+	for r in range(rounds):
+		var round_num: int = r + 1
+		for i in range(half):
+			var t1: String = teams[i]
+			var t2: String = teams[n - 1 - i]
+			var h_id: String = t1 if ((r + i) % 2 == 0) else t2
+			var a_id: String = t2 if h_id == t1 else t1
+			schedule.append({
+				"round": round_num,
+				"home_id": h_id,
+				"away_id": a_id,
+				"completed": false,
+				"set_score": ""
+			})
+		# 0번 고정, 나머지 시계 방향 회전
+		var last: String = str(teams.pop_back())
+		teams.insert(1, last)
+
+	return schedule
+
+
+func get_available_roster_count(state: Dictionary) -> int:
+	var roster: Dictionary = state.get("roster_management", {}) as Dictionary
+	var players: Dictionary = roster.get("players", {}) as Dictionary
+	var count: int = 0
+	for pid_var in players.keys():
+		var p: Dictionary = players[pid_var] as Dictionary
+		if int(p.get("unavailable_matches", 0)) <= 0:
+			count += 1
+	return count
+
+
+func get_total_roster_count(state: Dictionary) -> int:
+	var roster: Dictionary = state.get("roster_management", {}) as Dictionary
+	var players: Dictionary = roster.get("players", {}) as Dictionary
+	return players.size()
+
+
+## 주간 맞춤 훈련 실행 (스탯 성장, 피로도 조정 및 다음 경기 버프 부여)
+func run_weekly_training(state: Dictionary, focus_type: String = "balanced") -> Dictionary:
+	var club: Dictionary = state.get("club_status", {}) as Dictionary
+	var roster: Dictionary = state.get("roster_management", {}) as Dictionary
+	var players: Dictionary = roster.get("players", {}) as Dictionary
+	var coaches: Dictionary = club.get("coaches", {}) as Dictionary
+
+	var target_stats: Array[String] = []
+	var stamina_delta: float = -4.0
+	if focus_type == "offense":
+		target_stats = ["pwr", "tec", "set"]
+	elif focus_type == "defense":
+		target_stats = ["rcv", "blk", "dig"]
+	elif focus_type == "serve_target":
+		target_stats = ["srv", "foc", "vis"]
+	elif focus_type == "recovery":
+		target_stats = []
+		stamina_delta = 20.0
+	else:
+		target_stats = ["pwr", "rcv", "spd", "cmp"]
+
+	var has_off_coach: bool = coaches.get("offense", null) != null
+	var has_def_coach: bool = coaches.get("defense", null) != null
+	var has_fit_coach: bool = coaches.get("fitness", null) != null
+	if has_fit_coach and stamina_delta < 0.0:
+		stamina_delta *= 0.6
+
+	var total_gains: int = 0
+	for pid_var in players.keys():
+		var p: Dictionary = players[pid_var] as Dictionary
+		p["stamina"] = clampf(float(p.get("stamina", 100.0)) + stamina_delta, 45.0, 100.0)
+		if int(p.get("unavailable_matches", 0)) > 0 or target_stats.is_empty():
+			continue
+
+		var age: int = int(p.get("age", 24))
+		var pot: String = str(p.get("potential", "B"))
+		var cap: int = _get_potential_cap(pot)
+		var growth_chance: float = 0.65 if age <= 23 else (0.45 if age <= 29 else 0.25)
+		if focus_type == "offense" and has_off_coach:
+			growth_chance += 0.15
+		elif focus_type == "defense" and has_def_coach:
+			growth_chance += 0.15
+
+		var stats: Dictionary = p.get("stats", {}) as Dictionary
+		for sk in target_stats:
+			var cur_val: int = int(stats.get(sk, 65))
+			if cur_val < cap and randf() < growth_chance:
+				var gain: int = 2 if (pot == "S" and age <= 22 and randf() < 0.35) else 1
+				stats[sk] = mini(cap, cur_val + gain)
+				total_gains += gain
+
+	var reserve_gains: int = 0
+	var reserves: Dictionary = roster.get("reserves", {}) as Dictionary
+	for rpid_var in reserves.keys():
+		var rp: Dictionary = reserves[rpid_var] as Dictionary
+		rp["stamina"] = 100.0
+		if int(rp.get("unavailable_matches", 0)) > 0 or target_stats.is_empty():
+			continue
+		var r_age: int = int(rp.get("age", 20))
+		var r_pot: String = str(rp.get("potential", "B"))
+		var r_cap: int = _get_potential_cap(r_pot)
+		var r_base_chance: float = 0.65 if r_age <= 23 else (0.45 if r_age <= 29 else 0.25)
+		var r_growth_chance: float = r_base_chance * 0.30
+		var r_stats: Dictionary = rp.get("stats", {}) as Dictionary
+		for sk in target_stats:
+			var cur_rv: int = int(r_stats.get(sk, 60))
+			if cur_rv < r_cap and randf() < r_growth_chance:
+				r_stats[sk] = mini(r_cap, cur_rv + 1)
+				reserve_gains += 1
+	total_gains += reserve_gains
+
+	club["training_done_this_week"] = true
+	club["active_match_buff_id"] = "buff_" + focus_type
+
+	return {
+		"focus": focus_type,
+		"total_stat_gains": total_gains,
+		"reserve_stat_gains": reserve_gains,
+		"buff_id": str(club["active_match_buff_id"])
+	}
+
+
+## 현재 주차의 플레이어 구단 경기 1회 헤드리스 시뮬레이션
+func run_player_match_headless(state: Dictionary) -> Dictionary:
+	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
+	var week: int = int(meta.get("week", 1))
+	var league: Dictionary = state.get("league_state", {}) as Dictionary
+	var schedule: Array = league.get("schedule", []) as Array
+
+	var match_entry: Dictionary = {}
+	for m_var in schedule:
+		var m: Dictionary = m_var as Dictionary
+		if int(m.get("round", 0)) == week and (str(m.get("home_id", "")) == "home" or str(m.get("away_id", "")) == "home"):
+			match_entry = m
+			break
+
+	if match_entry.is_empty():
+		return {"ok": false, "message": "이번 주차 플레이어 대진이 없습니다."}
+
+	# 가용 선수 부족 시 2군 유스 자동 콜업으로 6인 미달 원천 방지
+	while get_available_roster_count(state) < MIN_ROSTER_HARD_FLOOR:
+		call_up_youth_trainee(state, "OH")
+
+	var player_lineup: Dictionary = _build_active_lineup(state.get("roster_management", {}) as Dictionary)
+	var h_id: String = str(match_entry["home_id"])
+	var a_id: String = str(match_entry["away_id"])
+	var opp_id: String = a_id if h_id == "home" else h_id
+	var ai_clubs: Dictionary = league.get("ai_clubs", {}) as Dictionary
+	var opp_club: Dictionary = ai_clubs.get(opp_id, {}) as Dictionary
+
+	var combined_db: Dictionary = {}
+	var p_players: Dictionary = (state["roster_management"] as Dictionary).get("players", {}) as Dictionary
+	for k in p_players.keys():
+		combined_db[k] = (p_players[k] as Dictionary).duplicate(true)
+	var o_players: Dictionary = opp_club.get("players", {}) as Dictionary
+	for k in o_players.keys():
+		combined_db[k] = (o_players[k] as Dictionary).duplicate(true)
+
+	# 훈련 버프 임시 반영
+	var club: Dictionary = state.get("club_status", {}) as Dictionary
+	var buff_id: String = str(club.get("active_match_buff_id", ""))
+	if buff_id != "":
+		for pid_var in p_players.keys():
+			var p_entry: Dictionary = combined_db[pid_var] as Dictionary
+			var st: Dictionary = p_entry.get("stats", {}) as Dictionary
+			if buff_id == "buff_offense":
+				st["pwr"] = int(st.get("pwr", 70)) + 2
+			elif buff_id == "buff_defense":
+				st["rcv"] = int(st.get("rcv", 70)) + 2
+			elif buff_id == "buff_serve_target":
+				st["srv"] = int(st.get("srv", 70)) + 2
+
+	var eng: MatchEngine = MatchEngine.new()
+	if h_id == "home":
+		eng.setup_match(
+			combined_db,
+			player_lineup["starter_ids"], str(player_lineup["libero_id"]), player_lineup["bench_ids"],
+			opp_club.get("starter_ids", []), str(opp_club.get("libero_id", "")), opp_club.get("bench_ids", []),
+			"home"
+		)
+	else:
+		eng.setup_match(
+			combined_db,
+			opp_club.get("starter_ids", []), str(opp_club.get("libero_id", "")), opp_club.get("bench_ids", []),
+			player_lineup["starter_ids"], str(player_lineup["libero_id"]), player_lineup["bench_ids"],
+			"home"
+		)
+
+	var sim_res: Dictionary = eng.simulate_full_match_headless()
+	var h_sets: int = int(sim_res.get("home_sets", 0))
+	var a_sets: int = int(sim_res.get("away_sets", 0))
+	var winner_side: String = str(sim_res.get("winner", "home"))
+	var winner_club_id: String = h_id if winner_side == "home" else a_id
+
+	return {
+		"ok": true,
+		"round": week,
+		"home_id": h_id,
+		"away_id": a_id,
+		"home_sets": h_sets,
+		"away_sets": a_sets,
+		"winner_club_id": winner_club_id,
+		"player_won": winner_club_id == "home",
+		"was_five_set": (h_sets + a_sets == 5),
+		"set_history": sim_res.get("set_history", [])
+	}
+
+
+## 플레이어 경기 정산 + 나머지 3개 AI 대진 헤드리스 시뮬레이션 + 주급/파산 체크
+func settle_week_matches_and_finances(state: Dictionary, player_result: Dictionary) -> Dictionary:
+	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
+	var week: int = int(meta.get("week", 1))
+	var club: Dictionary = state.get("club_status", {}) as Dictionary
+	var league: Dictionary = state.get("league_state", {}) as Dictionary
+	var schedule: Array = league.get("schedule", []) as Array
+	var ai_clubs: Dictionary = league.get("ai_clubs", {}) as Dictionary
+
+	# 1. 플레이어 경기 결과 반영
+	var ph_id: String = str(player_result.get("home_id", ""))
+	var pa_id: String = str(player_result.get("away_id", ""))
+	var ph_sets: int = int(player_result.get("home_sets", 0))
+	var pa_sets: int = int(player_result.get("away_sets", 0))
+	for m_var in schedule:
+		var m: Dictionary = m_var as Dictionary
+		if int(m.get("round", 0)) == week and str(m.get("home_id", "")) == ph_id and str(m.get("away_id", "")) == pa_id:
+			m["completed"] = true
+			m["set_score"] = "%d:%d" % [ph_sets, pa_sets]
+			break
+	_apply_match_to_standings(league, ph_id, pa_id, ph_sets, pa_sets)
+
+	# 2. 나머지 3개 AI 대진 일괄 시뮬레이션
+	var ai_results: Array[Dictionary] = []
+	for m_var in schedule:
+		var m: Dictionary = m_var as Dictionary
+		if int(m.get("round", 0)) != week or bool(m.get("completed", false)):
+			continue
+		var h_id: String = str(m["home_id"])
+		var a_id: String = str(m["away_id"])
+		var h_club: Dictionary = ai_clubs.get(h_id, {}) as Dictionary
+		var a_club: Dictionary = ai_clubs.get(a_id, {}) as Dictionary
+
+		var combined_db: Dictionary = {}
+		var hp: Dictionary = h_club.get("players", {}) as Dictionary
+		for k in hp.keys():
+			combined_db[k] = (hp[k] as Dictionary).duplicate(true)
+		var ap: Dictionary = a_club.get("players", {}) as Dictionary
+		for k in ap.keys():
+			combined_db[k] = (ap[k] as Dictionary).duplicate(true)
+
+		var ai_eng: MatchEngine = MatchEngine.new()
+		ai_eng.setup_match(
+			combined_db,
+			h_club.get("starter_ids", []), str(h_club.get("libero_id", "")), h_club.get("bench_ids", []),
+			a_club.get("starter_ids", []), str(a_club.get("libero_id", "")), a_club.get("bench_ids", []),
+			"home"
+		)
+		var ai_res: Dictionary = ai_eng.simulate_full_match_headless()
+		var hs: int = int(ai_res.get("home_sets", 0))
+		var as_val: int = int(ai_res.get("away_sets", 0))
+		m["completed"] = true
+		m["set_score"] = "%d:%d" % [hs, as_val]
+		_apply_match_to_standings(league, h_id, a_id, hs, as_val)
+		ai_results.append({
+			"home_id": h_id,
+			"away_id": a_id,
+			"home_sets": hs,
+			"away_sets": as_val
+		})
+
+	_sort_standings(league)
+
+	# 3. 결장 잔여 경기수 차감 및 경기 전용 버프 해제
+	var roster: Dictionary = state.get("roster_management", {}) as Dictionary
+	var players: Dictionary = roster.get("players", {}) as Dictionary
+	var total_player_wages: int = 0
+	for pid_var in players.keys():
+		var p: Dictionary = players[pid_var] as Dictionary
+		total_player_wages += int(p.get("wage", 20))
+		var unavail: int = int(p.get("unavailable_matches", 0))
+		if unavail > 0:
+			p["unavailable_matches"] = maxi(0, unavail - 1)
+	var reserves: Dictionary = roster.get("reserves", {}) as Dictionary
+	for rpid_var in reserves.keys():
+		var rp: Dictionary = reserves[rpid_var] as Dictionary
+		total_player_wages += maxi(5, roundi(float(rp.get("wage", 14)) * 0.5))
+		rp["stamina"] = 100.0
+	club["active_match_buff_id"] = ""
+
+	# 4. 코치 주급 + 입장·수당 정산
+	var total_coach_wages: int = 0
+	var coaches: Dictionary = club.get("coaches", {}) as Dictionary
+	for role_var in coaches.keys():
+		var c_val: Variant = coaches[role_var]
+		if typeof(c_val) == TYPE_DICTIONARY:
+			total_coach_wages += int((c_val as Dictionary).get("wage", 0))
+
+	var is_player_home: bool = (ph_id == "home")
+	var player_won: bool = bool(player_result.get("player_won", false))
+	var ticket_income: int = 280 if is_player_home else 120
+	var match_bonus: int = 220 if player_won else 40
+	var total_income: int = ticket_income + match_bonus
+	var total_wages: int = total_player_wages + total_coach_wages
+	var net_delta: int = total_income - total_wages
+	club["funds"] = int(club.get("funds", 0)) + net_delta
+
+	# 5. 경기 뉴스 생성
+	var opp_id: String = pa_id if ph_id == "home" else ph_id
+	var opp_name: String = str((ai_clubs.get(opp_id, {}) as Dictionary).get("name", opp_id))
+	var p_score_str: String = "%d:%d" % [ph_sets, pa_sets] if ph_id == "home" else "%d:%d" % [pa_sets, ph_sets]
+	var tpl_key: String = "match_win" if player_won else "match_loss"
+	var tpl: String = _get_news_template(tpl_key, "[{week}R] {home_name} vs {away_name} ({score})")
+	_append_news(state, tpl.format({
+		"week": week,
+		"home_name": str(club.get("club_name", "블루 스톰 VC")),
+		"away_name": opp_name,
+		"score": p_score_str
+	}))
+
+	# 6. 파산 시 구단주 긴급 지원 검사
+	var bailout: Dictionary = check_and_apply_bailout(state)
+
+	return {
+		"ai_matches_simulated": ai_results.size(),
+		"ai_results": ai_results,
+		"income": total_income,
+		"wages": total_wages,
+		"net_delta": net_delta,
+		"funds_after": int(club["funds"]),
+		"bailout": bailout
+	}
+
+
+## 자금 0 미만 파산 시 구단주 긴급 지원(+3,000만 원, 신뢰도 -25, FA 1주 제한)
+func check_and_apply_bailout(state: Dictionary) -> Dictionary:
+	var club: Dictionary = state.get("club_status", {}) as Dictionary
+	var policy: Dictionary = _get_const("bailout_policy", {
+		"trigger_below_funds": 0,
+		"emergency_grant": 3000,
+		"owner_trust_penalty": -25,
+		"fa_ban_weeks": 1
+	}) as Dictionary
+
+	var threshold: int = int(policy.get("trigger_below_funds", 0))
+	var cur_funds: int = int(club.get("funds", 0))
+	if cur_funds >= threshold:
+		return {"triggered": false, "funds_after": cur_funds}
+
+	var grant: int = int(policy.get("emergency_grant", 3000))
+	var trust_pen: int = int(policy.get("owner_trust_penalty", -25))
+	var ban_weeks: int = int(policy.get("fa_ban_weeks", 1))
+
+	club["funds"] = cur_funds + grant
+	club["owner_trust"] = maxi(0, int(club.get("owner_trust", 75)) + trust_pen)
+	club["fa_ban_weeks_left"] = int(club.get("fa_ban_weeks_left", 0)) + ban_weeks
+	club["bailout_count"] = int(club.get("bailout_count", 0)) + 1
+
+	var tpl: String = _get_news_template("bailout", "[긴급 수혈] {team_name} +{grant}만 원 지원")
+	_append_news(state, tpl.format({
+		"team_name": str(club.get("club_name", "블루 스톰 VC")),
+		"grant": grant
+	}))
+
+	return {
+		"triggered": true,
+		"grant": grant,
+		"funds_after": int(club["funds"]),
+		"owner_trust": int(club["owner_trust"]),
+		"fa_ban_weeks_left": int(club["fa_ban_weeks_left"])
+	}
+
+
+## 주당 35~45% 확률(시즌 최대 5회) 팀 이벤트 추첨 (가용 로스터 8명 미만 시 부상 결장 차단)
+func roll_season_event(state: Dictionary, target_ux_step: int, was_five_set: bool = false, force_trigger: bool = false) -> Dictionary:
+	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
+	var season_cnt: int = int(meta.get("events_triggered_this_season", 0))
+	var week_cnt: int = int(meta.get("events_triggered_this_week", 0))
+	if not force_trigger:
+		if season_cnt >= MAX_SEASON_EVENTS or week_cnt >= 1:
+			return {}
+		if randf() >= 0.40:
+			return {}
+
+	var pool: Array[Dictionary] = _get_event_pool(target_ux_step)
+	var avail_roster: int = get_available_roster_count(state)
+	var cur_week: int = int(meta.get("week", 1))
+	var candidates: Array[Dictionary] = []
+
+	for evt in pool:
+		var cond: Dictionary = evt.get("trigger_conditions", {}) as Dictionary
+		var min_req: int = int(cond.get("min_available_roster", 6))
+		if avail_roster < min_req:
+			continue
+		if bool(cond.get("after_five_set_match", false)) and not was_five_set:
+			continue
+		if cur_week < int(cond.get("min_week", 1)):
+			continue
+		candidates.append(evt)
+
+	if candidates.is_empty():
+		return {}
+
+	var chosen: Dictionary = candidates[randi() % candidates.size()].duplicate(true)
+	if not force_trigger:
+		meta["events_triggered_this_season"] = season_cnt + 1
+		meta["events_triggered_this_week"] = week_cnt + 1
+	return chosen
+
+
+## 이벤트 선택지 효과 반영 (부상 결장 시에도 7인 소프트락 2중 방어)
+func apply_event_choice(state: Dictionary, event_data: Dictionary, choice_index: int) -> Dictionary:
+	var choices: Array = event_data.get("choices", []) as Array
+	if choices.is_empty():
+		return {"ok": false}
+	var idx: int = clampi(choice_index, 0, choices.size() - 1)
+	var choice: Dictionary = choices[idx] as Dictionary
+	var effects: Dictionary = choice.get("effects", {}) as Dictionary
+
+	var club: Dictionary = state.get("club_status", {}) as Dictionary
+	var roster: Dictionary = state.get("roster_management", {}) as Dictionary
+	var players: Dictionary = roster.get("players", {}) as Dictionary
+
+	var target_pid: String = _pick_target_player_id(roster, str(effects.get("stat_target", "")))
+	var target_name: String = str((players.get(target_pid, {}) as Dictionary).get("name", "에이스"))
+
+	if effects.has("funds_delta"):
+		club["funds"] = int(club.get("funds", 0)) + int(effects["funds_delta"])
+	if effects.has("owner_trust_delta"):
+		club["owner_trust"] = clampi(int(club.get("owner_trust", 75)) + int(effects["owner_trust_delta"]), 0, 100)
+
+	if effects.has("target_unavailable_matches") and target_pid != "":
+		# 2중 안전장치: 가용 로스터가 7명 이하로 떨어질 수 있으면 결장을 적용하지 않음
+		if get_available_roster_count(state) >= MIN_ROSTER_FOR_INJURY_EVENT:
+			var tp: Dictionary = players[target_pid] as Dictionary
+			tp["unavailable_matches"] = int(tp.get("unavailable_matches", 0)) + int(effects["target_unavailable_matches"])
+			if effects.has("post_recovery_cmp_bonus"):
+				var tst: Dictionary = tp.get("stats", {}) as Dictionary
+				tst["cmp"] = mini(99, int(tst.get("cmp", 70)) + int(effects["post_recovery_cmp_bonus"]))
+
+	if effects.has("stat_key") and effects.has("stat_delta") and target_pid != "":
+		var tp2: Dictionary = players[target_pid] as Dictionary
+		var st2: Dictionary = tp2.get("stats", {}) as Dictionary
+		var sk: String = str(effects["stat_key"])
+		st2[sk] = clampi(int(st2.get(sk, 70)) + int(effects["stat_delta"]), 30, 99)
+
+	if effects.has("team_stat_key") and effects.has("team_stat_delta"):
+		var tsk: String = str(effects["team_stat_key"])
+		var tsd: int = int(effects["team_stat_delta"])
+		for pid_var in players.keys():
+			var st3: Dictionary = (players[pid_var] as Dictionary).get("stats", {}) as Dictionary
+			st3[tsk] = clampi(int(st3.get(tsk, 70)) + tsd, 30, 99)
+
+	if effects.has("young_stat_key") and effects.has("young_stat_delta"):
+		var ysk: String = str(effects["young_stat_key"])
+		var ysd: int = int(effects["young_stat_delta"])
+		for pid_var in players.keys():
+			var yp: Dictionary = players[pid_var] as Dictionary
+			if int(yp.get("age", 25)) <= 23:
+				var yst: Dictionary = yp.get("stats", {}) as Dictionary
+				yst[ysk] = clampi(int(yst.get(ysk, 70)) + ysd, 30, 99)
+
+	if effects.has("team_stamina_delta"):
+		var sd: float = float(effects["team_stamina_delta"])
+		for pid_var in players.keys():
+			var p: Dictionary = players[pid_var] as Dictionary
+			p["stamina"] = clampf(float(p.get("stamina", 100.0)) + sd, 40.0, 100.0)
+
+	if effects.has("stamina_delta") and target_pid != "":
+		var tp3: Dictionary = players[target_pid] as Dictionary
+		tp3["stamina"] = clampf(float(tp3.get("stamina", 100.0)) + float(effects["stamina_delta"]), 40.0, 100.0)
+
+	var news_tpl: String = str(choice.get("news_template", ""))
+	if news_tpl != "":
+		_append_news(state, news_tpl.format({
+			"team_name": str(club.get("club_name", "블루 스톰 VC")),
+			"player_name": target_name
+		}))
+
+	return {
+		"ok": true,
+		"event_id": str(event_data.get("id", "")),
+		"choice_label": str(choice.get("label", "")),
+		"scouting_tickets_bonus": int(effects.get("scouting_tickets_bonus", 0))
+	}
+
+
+## 로스터 7명 미만 방어용 2군 유스 연습생 긴급 콜업 (계약금 0원 / 주급 10만 원 / C급)
+func call_up_youth_trainee(state: Dictionary, preferred_pos: String = "OH") -> Dictionary:
+	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
+	var club: Dictionary = state.get("club_status", {}) as Dictionary
+	var roster: Dictionary = state.get("roster_management", {}) as Dictionary
+	var players: Dictionary = roster.get("players", {}) as Dictionary
+	var bench: Array = roster.get("bench_ids", []) as Array
+
+	var seq: int = int(meta.get("youth_seq", 0)) + 1
+	meta["youth_seq"] = seq
+	var pid: String = "home_youth_%d" % seq
+	var pname: String = "유스연습생 %d호" % seq
+	var pos: String = preferred_pos if preferred_pos in ["S", "OH", "OP", "MB", "L"] else "OH"
+
+	var pdata: Dictionary = _make_player_dict(pid, 90 + seq, pname, pos, 18, "C", YOUTH_TRAINEE_WAGE, 60, [])
+	players[pid] = pdata
+	bench.append(pid)
+	roster["bench_ids"] = bench
+
+	var tpl: String = _get_news_template("youth_callup", "[2군 콜업] {team_name}, {player_name} 긴급 승격")
+	_append_news(state, tpl.format({
+		"team_name": str(club.get("club_name", "블루 스톰 VC")),
+		"player_name": pname
+	}))
+
+	return {"ok": true, "player_id": pid, "player": pdata}
+
+
+## 다음 주차로 전진 (7주차 완료 시 비시즌 전환)
+func advance_to_next_week(state: Dictionary) -> Dictionary:
+	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
+	var club: Dictionary = state.get("club_status", {}) as Dictionary
+	club["training_done_this_week"] = false
+	meta["events_triggered_this_week"] = 0
+
+	var ban_left: int = int(club.get("fa_ban_weeks_left", 0))
+	if ban_left > 0:
+		club["fa_ban_weeks_left"] = ban_left - 1
+
+	var next_week: int = int(meta.get("week", 1)) + 1
+	if next_week > REGULAR_SEASON_WEEKS:
+		meta["phase"] = "offseason"
+		var league: Dictionary = state.get("league_state", {}) as Dictionary
+		_sort_standings(league)
+		var standings: Array = league.get("standings", []) as Array
+		if not standings.is_empty():
+			var champ_name: String = str((standings[0] as Dictionary).get("name", ""))
+			var tpl: String = _get_news_template("season_champion", "[시즌 결산] {champion_name} 정규리그 1위!")
+			_append_news(state, tpl.format({"champion_name": champ_name}))
+		return {"season_ended": true, "week": int(meta["week"])}
+
+	meta["week"] = next_week
+	return {"season_ended": false, "week": next_week}
+
+
+## 비시즌 핵심 이벤트 최대 3건 실행
+func run_offseason_events(state: Dictionary, count: int = 3) -> Array[Dictionary]:
+	var pool: Array[Dictionary] = _get_offseason_events()
+	var results: Array[Dictionary] = []
+	if pool.is_empty():
+		return results
+	pool.shuffle()
+	var take_n: int = mini(count, pool.size())
+	for i in range(take_n):
+		var evt: Dictionary = pool[i]
+		var res: Dictionary = apply_event_choice(state, evt, 0)
+		results.append(res)
+	return results
+
+
+## 에이징 커브 반영 후 다음 시즌(Season + 1) 개막 초기화
+func start_next_season(state: Dictionary) -> Dictionary:
+	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
+	var roster: Dictionary = state.get("roster_management", {}) as Dictionary
+	var league: Dictionary = state.get("league_state", {}) as Dictionary
+
+	_apply_aging_to_roster(roster)
+	var ai_clubs: Dictionary = league.get("ai_clubs", {}) as Dictionary
+	for cid_var in ai_clubs.keys():
+		_apply_aging_to_roster(ai_clubs[cid_var] as Dictionary)
+
+	var next_season: int = int(meta.get("season", 1)) + 1
+	meta["season"] = next_season
+	meta["week"] = 1
+	meta["ux_step"] = 4
+	meta["phase"] = "regular"
+	meta["events_triggered_this_season"] = 0
+	meta["events_triggered_this_week"] = 0
+
+	var club_ids: Array[String] = []
+	var new_standings: Array[Dictionary] = []
+	var clubs_list: Array[Dictionary] = _get_clubs_list()
+	var player_club_name: String = str((state.get("club_status", {}) as Dictionary).get("club_name", "블루 스톰 VC"))
+	for c_dict in clubs_list:
+		var cid: String = str(c_dict.get("id", ""))
+		var cname: String = player_club_name if cid == "home" else str(c_dict.get("name", cid))
+		club_ids.append(cid)
+		new_standings.append({
+			"club_id": cid,
+			"name": cname,
+			"wins": 0,
+			"losses": 0,
+			"sets_won": 0,
+			"sets_lost": 0,
+			"points": 0
+		})
+
+	league["standings"] = new_standings
+	league["schedule"] = generate_round_robin_schedule(club_ids)
+	return {"season": next_season, "week": 1}
+
+
+func _apply_aging_to_roster(roster: Dictionary) -> void:
+	var players: Dictionary = roster.get("players", {}) as Dictionary
+	for pid_var in players.keys():
+		var p: Dictionary = players[pid_var] as Dictionary
+		var next_age: int = int(p.get("age", 24)) + 1
+		p["age"] = next_age
+		p["unavailable_matches"] = 0
+		p["stamina"] = 100.0
+		if next_age >= 30:
+			var st: Dictionary = p.get("stats", {}) as Dictionary
+			for phys_key in ["jmp", "spd", "sta"]:
+				st[phys_key] = maxi(40, int(st.get(phys_key, 70)) - 2)
+
+
+func _build_active_lineup(roster: Dictionary) -> Dictionary:
+	var players: Dictionary = roster.get("players", {}) as Dictionary
+	var starters: Array = (roster.get("starter_ids", []) as Array).duplicate()
+	var libero_id: String = str(roster.get("libero_id", ""))
+	var bench: Array = (roster.get("bench_ids", []) as Array).duplicate()
+
+	var healthy_bench: Array[String] = []
+	for b_var in bench:
+		var bid: String = str(b_var)
+		if int((players.get(bid, {}) as Dictionary).get("unavailable_matches", 0)) <= 0:
+			healthy_bench.append(bid)
+
+	for i in range(starters.size()):
+		var sid: String = str(starters[i])
+		if int((players.get(sid, {}) as Dictionary).get("unavailable_matches", 0)) > 0 and not healthy_bench.is_empty():
+			var rep_id: String = str(healthy_bench.pop_front())
+			starters[i] = rep_id
+			bench.erase(rep_id)
+			bench.append(sid)
+
+	if libero_id != "" and int((players.get(libero_id, {}) as Dictionary).get("unavailable_matches", 0)) > 0:
+		libero_id = ""
+
+	return {
+		"starter_ids": starters,
+		"libero_id": libero_id,
+		"bench_ids": bench
+	}
+
+
+func _apply_match_to_standings(league: Dictionary, h_id: String, a_id: String, h_sets: int, a_sets: int) -> void:
+	var standings: Array = league.get("standings", []) as Array
+	var h_won: bool = h_sets > a_sets
+	var h_pts: int = 0
+	var a_pts: int = 0
+	if h_won:
+		h_pts = 3 if a_sets <= 1 else 2
+		a_pts = 1 if a_sets == 2 else 0
+	else:
+		a_pts = 3 if h_sets <= 1 else 2
+		h_pts = 1 if h_sets == 2 else 0
+
+	for row_var in standings:
+		var row: Dictionary = row_var as Dictionary
+		var cid: String = str(row.get("club_id", ""))
+		if cid == h_id:
+			row["sets_won"] = int(row.get("sets_won", 0)) + h_sets
+			row["sets_lost"] = int(row.get("sets_lost", 0)) + a_sets
+			row["points"] = int(row.get("points", 0)) + h_pts
+			if h_won:
+				row["wins"] = int(row.get("wins", 0)) + 1
+			else:
+				row["losses"] = int(row.get("losses", 0)) + 1
+		elif cid == a_id:
+			row["sets_won"] = int(row.get("sets_won", 0)) + a_sets
+			row["sets_lost"] = int(row.get("sets_lost", 0)) + h_sets
+			row["points"] = int(row.get("points", 0)) + a_pts
+			if not h_won:
+				row["wins"] = int(row.get("wins", 0)) + 1
+			else:
+				row["losses"] = int(row.get("losses", 0)) + 1
+
+
+func _sort_standings(league: Dictionary) -> void:
+	var standings: Array = league.get("standings", []) as Array
+	standings.sort_custom(func(a_var: Variant, b_var: Variant) -> bool:
+		var a: Dictionary = a_var as Dictionary
+		var b: Dictionary = b_var as Dictionary
+		var ap: int = int(a.get("points", 0))
+		var bp: int = int(b.get("points", 0))
+		if ap != bp:
+			return ap > bp
+		var aw: int = int(a.get("wins", 0))
+		var bw: int = int(b.get("wins", 0))
+		if aw != bw:
+			return aw > bw
+		var a_ratio: float = float(a.get("sets_won", 0)) / float(maxi(1, int(a.get("sets_lost", 0))))
+		var b_ratio: float = float(b.get("sets_won", 0)) / float(maxi(1, int(b.get("sets_lost", 0))))
+		if not is_equal_approx(a_ratio, b_ratio):
+			return a_ratio > b_ratio
+		return int(a.get("sets_won", 0)) > int(b.get("sets_won", 0))
+	)
+	league["standings"] = standings
+
+
+func _build_club_roster(prefix: String, base_ovr: int, avg_age: int, s_rookies: int) -> Dictionary:
+	var specs: Array[Dictionary] = [
+		{"key": "1", "num": 1, "pos": "S", "name": "세터", "traits": []},
+		{"key": "4", "num": 4, "pos": "OP", "name": "아포짓", "traits": ["clutch_heart"]},
+		{"key": "3", "num": 3, "pos": "MB", "name": "미들1", "traits": ["block_killer"]},
+		{"key": "2", "num": 2, "pos": "OH", "name": "아웃사이드1", "traits": []},
+		{"key": "5", "num": 5, "pos": "OH", "name": "아웃사이드2", "traits": ["glass_mental"]},
+		{"key": "6", "num": 6, "pos": "MB", "name": "미들2", "traits": []},
+		{"key": "L", "num": 10, "pos": "L", "name": "리베로", "traits": ["mood_maker"]},
+		{"key": "BS", "num": 11, "pos": "S", "name": "백업세터", "traits": []},
+		{"key": "BOP", "num": 14, "pos": "OP", "name": "백업아포짓", "traits": ["onepoint_server"]},
+		{"key": "BOH", "num": 12, "pos": "OH", "name": "백업레프트", "traits": []}
+	]
+
+	var players: Dictionary = {}
+	var starter_ids: Array[String] = []
+	var libero_id: String = ""
+	var bench_ids: Array[String] = []
+	var rookies_left: int = s_rookies
+
+	for i in range(specs.size()):
+		var sp: Dictionary = specs[i]
+		var pid: String = "%s_%s" % [prefix, str(sp["key"])]
+		var pos: String = str(sp["pos"])
+		var pot: String = "B"
+		var age: int = clampi(avg_age + (i % 5) - 2, 19, 34)
+		var ovr: int = base_ovr - (3 if i >= 7 else 0)
+		if rookies_left > 0 and (pos == "OH" or pos == "OP") and i < 6:
+			pot = "S"
+			age = 19
+			rookies_left -= 1
+		elif i < 4:
+			pot = "A"
+
+		var wage: int = maxi(15, ovr - 45)
+		var club_seed: int = absi(prefix.hash()) % KOREAN_PLAYER_NAMES.size()
+		var pname: String = KOREAN_PLAYER_NAMES[(club_seed + i) % KOREAN_PLAYER_NAMES.size()]
+		players[pid] = _make_player_dict(pid, int(sp["num"]), pname, pos, age, pot, wage, ovr, sp["traits"] as Array)
+		if i < 6:
+			starter_ids.append(pid)
+		elif pos == "L":
+			libero_id = pid
+		else:
+			bench_ids.append(pid)
+
+	var reserves: Dictionary = {}
+	var reserve_ids: Array[String] = []
+	if prefix == "home":
+		var res_specs: Array[Dictionary] = [
+			{"pos": "S", "name": "고태현", "pot": "B", "ovr": 62, "age": 19},
+			{"pos": "OH", "name": "성시우", "pot": "A", "ovr": 63, "age": 18},
+			{"pos": "OP", "name": "임도혁", "pot": "B", "ovr": 61, "age": 19},
+			{"pos": "MB", "name": "주현민", "pot": "C", "ovr": 60, "age": 20},
+			{"pos": "L", "name": "연지훈", "pot": "B", "ovr": 61, "age": 19}
+		]
+		for r_i in range(res_specs.size()):
+			var rs: Dictionary = res_specs[r_i]
+			var rpid: String = "home_res_%d" % (r_i + 1)
+			var rp: Dictionary = _make_player_dict(
+				rpid,
+				51 + r_i,
+				str(rs["name"]),
+				str(rs["pos"]),
+				int(rs["age"]),
+				str(rs["pot"]),
+				14,
+				int(rs["ovr"]),
+				[]
+			)
+			reserves[rpid] = rp
+			reserve_ids.append(rpid)
+
+	return {
+		"starter_ids": starter_ids,
+		"libero_id": libero_id,
+		"bench_ids": bench_ids,
+		"players": players,
+		"reserve_ids": reserve_ids,
+		"reserves": reserves
+	}
+
+
+func _make_player_dict(pid: String, num: int, pname: String, pos: String, age: int, pot: String, wage: int, ovr: int, p_traits: Array) -> Dictionary:
+	var st: Dictionary = {}
+	for sk in STAT_KEYS:
+		st[sk] = clampi(ovr + randi_range(-4, 4), 40, 95)
+
+	if pos == "S":
+		st["set"] = clampi(ovr + 10, 50, 96)
+		st["vis"] = clampi(ovr + 8, 50, 95)
+		st["blk"] = clampi(ovr - 12, 35, 85)
+	elif pos == "MB":
+		st["blk"] = clampi(ovr + 10, 50, 96)
+		st["jmp"] = clampi(ovr + 7, 50, 95)
+		st["rcv"] = clampi(ovr - 16, 35, 80)
+	elif pos == "OP":
+		st["pwr"] = clampi(ovr + 11, 50, 96)
+		st["srv"] = clampi(ovr + 7, 50, 95)
+		st["rcv"] = clampi(ovr - 12, 35, 82)
+	elif pos == "OH":
+		st["pwr"] = clampi(ovr + 5, 45, 95)
+		st["rcv"] = clampi(ovr + 4, 45, 95)
+		st["tec"] = clampi(ovr + 5, 45, 95)
+	elif pos == "L":
+		st["rcv"] = clampi(ovr + 13, 55, 96)
+		st["dig"] = clampi(ovr + 14, 55, 96)
+		st["spd"] = clampi(ovr + 10, 55, 95)
+		st["pwr"] = 40
+		st["blk"] = 30
+		st["srv"] = 40
+
+	return {
+		"id": pid,
+		"num": num,
+		"name": pname,
+		"pos": pos,
+		"age": age,
+		"potential": pot,
+		"wage": wage,
+		"stamina": 100.0,
+		"shake_gauge": 0,
+		"unavailable_matches": 0,
+		"clutch_plays_accum": 0,
+		"traits": p_traits.duplicate(),
+		"stats": st,
+		"appearance": {"body": "avg", "hair": (num % 6) + 1, "skin": (num % 4) + 1}
+	}
+
+
+func _pick_target_player_id(roster: Dictionary, target_pos: String) -> String:
+	var players: Dictionary = roster.get("players", {}) as Dictionary
+	var starters: Array = roster.get("starter_ids", []) as Array
+	if target_pos != "":
+		for sid_var in starters:
+			var sid: String = str(sid_var)
+			if str((players.get(sid, {}) as Dictionary).get("pos", "")) == target_pos:
+				return sid
+	for sid_var in starters:
+		var sid: String = str(sid_var)
+		if int((players.get(sid, {}) as Dictionary).get("unavailable_matches", 0)) <= 0:
+			return sid
+	for pid_var in players.keys():
+		return str(pid_var)
+	return ""
+
+
+func _get_potential_cap(pot: String) -> int:
+	if pot == "S":
+		return 95
+	if pot == "A":
+		return 88
+	if pot == "B":
+		return 82
+	return 76
+
+
+func _append_news(state: Dictionary, headline: String) -> void:
+	if headline == "":
+		return
+	var narr: Dictionary = state.get("narrative_and_analytics", {}) as Dictionary
+	var feed: Array = narr.get("recent_news_feed", []) as Array
+	feed.push_front(headline)
+	if feed.size() > 30:
+		feed.resize(30)
+	narr["recent_news_feed"] = feed
+	state["narrative_and_analytics"] = narr
+
+
+func _get_const(key: String, default_val: Variant) -> Variant:
+	var dm: Object = _get_dm()
+	if dm != null and dm.has_method("get_const"):
+		return dm.call("get_const", key, default_val)
+	return default_val
+
+
+func _get_scenario(scenario_id: String) -> Dictionary:
+	var dm: Object = _get_dm()
+	if dm != null and dm.has_method("get_scenario"):
+		return dm.call("get_scenario", scenario_id) as Dictionary
+	return {}
+
+
+func _get_clubs_list() -> Array[Dictionary]:
+	var dm: Object = _get_dm()
+	if dm != null and dm.has_method("get_clubs"):
+		return dm.call("get_clubs") as Array[Dictionary]
+	return []
+
+
+func _get_event_pool(ux_step: int) -> Array[Dictionary]:
+	var dm: Object = _get_dm()
+	if dm != null and dm.has_method("get_event_pool"):
+		return dm.call("get_event_pool", ux_step) as Array[Dictionary]
+	return []
+
+
+func _get_offseason_events() -> Array[Dictionary]:
+	var dm: Object = _get_dm()
+	if dm != null and dm.has_method("get_offseason_events"):
+		return dm.call("get_offseason_events") as Array[Dictionary]
+	return []
+
+
+func _get_news_template(key: String, default_tpl: String) -> String:
+	var dm: Object = _get_dm()
+	if dm != null and dm.has_method("get_news_template"):
+		return str(dm.call("get_news_template", key, default_tpl))
+	return default_tpl

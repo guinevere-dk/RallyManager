@@ -1,0 +1,540 @@
+extends Control
+
+## ux_step 4 (메인 홈 Phase A: 주간 준비) & ux_step 8 (메인 홈 Phase B: 출전 대기)
+## 시즌 달력, 다음 상대 프리뷰, 8개 구단 순위표, 주간 이벤트 모달, 이적시장/드래프트/유스콜업 연결
+
+var preset: Dictionary = ThemePreset.get_preset("hybrid_final")
+var _font_reg: Font = ThemePreset.create_korean_font(false)
+var _font_bold: Font = ThemePreset.create_korean_font(true)
+
+var _top_info_label: Label = Label.new()
+var _step_badge_label: Label = Label.new()
+var _btn_locker: Button = Button.new()
+var _btn_market: Button = Button.new()
+var _squad_row: HBoxContainer = HBoxContainer.new()
+var _detail_modal: PlayerDetailModal = PlayerDetailModal.new()
+
+var _calendar_row: HBoxContainer = HBoxContainer.new()
+var _opp_preview_label: Label = Label.new()
+var _news_label: Label = Label.new()
+var _main_cta_btn: Button = Button.new()
+var _standings_vbox: VBoxContainer = VBoxContainer.new()
+
+var _event_modal: PanelContainer = PanelContainer.new()
+var _event_title_lbl: Label = Label.new()
+var _event_desc_lbl: Label = Label.new()
+var _event_choices_vbox: VBoxContainer = VBoxContainer.new()
+
+var _toast_label: Label = Label.new()
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_ensure_active_career()
+	_build_ui()
+	_refresh_view()
+	_check_weekly_event_trigger()
+
+
+func _ensure_active_career() -> void:
+	var gs: Object = get_node_or_null("/root/GameState")
+	if gs != null and (gs.get("current_state") as Dictionary).is_empty():
+		gs.call("new_career", "rebuild_dynasty", 1, "블루 스톰 VC")
+
+
+func _build_ui() -> void:
+	var stage: Control = ThemePreset.attach_responsive_stage(self, Color("#EAF4FF"))
+
+	# 1. 상단 프로 브로드캐스트 구단 헤더 바 (y: 0..42)
+	var top_panel: PanelContainer = PanelContainer.new()
+	top_panel.position = Vector2(0, 0)
+	top_panel.size = Vector2(640, 42)
+	top_panel.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#06B6D4")))
+	stage.add_child(top_panel)
+
+	var top_hbox: HBoxContainer = HBoxContainer.new()
+	top_hbox.add_theme_constant_override("separation", 8)
+	top_panel.add_child(top_hbox)
+
+	var emblem: _ClubEmblemIcon = _ClubEmblemIcon.new()
+	emblem.custom_minimum_size = Vector2(26, 26)
+	emblem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top_hbox.add_child(emblem)
+
+	var info_col: VBoxContainer = VBoxContainer.new()
+	info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_col.add_theme_constant_override("separation", 0)
+	top_hbox.add_child(info_col)
+
+	_step_badge_label.add_theme_font_override("font", _font_bold)
+	_step_badge_label.add_theme_font_size_override("font_size", 8)
+	_step_badge_label.add_theme_color_override("font_color", Color("#38BDF8"))
+	info_col.add_child(_step_badge_label)
+
+	_top_info_label.add_theme_font_override("font", _font_bold)
+	_top_info_label.add_theme_font_size_override("font_size", 10)
+	_top_info_label.add_theme_color_override("font_color", Color("#F8FAFC"))
+	info_col.add_child(_top_info_label)
+
+	_btn_locker.text = "라커룸"
+	_btn_market.text = "이적시장"
+	for b in [_btn_locker, _btn_market]:
+		InputHandler.ensure_touch_target(b, 84.0, 24.0)
+		b.add_theme_font_override("font", _font_bold)
+		b.add_theme_font_size_override("font_size", 9)
+		_style_button(b, false)
+		top_hbox.add_child(b)
+
+	_btn_locker.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://ui/Views/LockerRoomView.tscn"))
+	_btn_market.pressed.connect(func() -> void:
+		var gs_m: Object = get_node_or_null("/root/GameState")
+		if gs_m != null:
+			gs_m.set("market_initial_tab", "fa")
+		get_tree().change_scene_to_file("res://ui/Views/MarketView.tscn")
+	)
+
+	# 2. 좌측 컬럼: 시즌 달력 + 다음 상대 프리뷰 + 뉴스 + 메인 CTA (x: 8..324, y: 48..352)
+	var left_vbox: VBoxContainer = VBoxContainer.new()
+	left_vbox.position = Vector2(8, 48)
+	left_vbox.size = Vector2(316, 304)
+	left_vbox.add_theme_constant_override("separation", 6)
+	stage.add_child(left_vbox)
+
+	# 시즌 달력 카드
+	var cal_panel: PanelContainer = PanelContainer.new()
+	cal_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset))
+	left_vbox.add_child(cal_panel)
+
+	var cal_vbox: VBoxContainer = VBoxContainer.new()
+	cal_vbox.add_theme_constant_override("separation", 4)
+	cal_panel.add_child(cal_vbox)
+
+	var cal_title: Label = Label.new()
+	cal_title.text = "정규시즌 달력 (7라운드 풀리그)"
+	cal_title.add_theme_font_override("font", _font_bold)
+	cal_title.add_theme_font_size_override("font_size", 9)
+	cal_title.add_theme_color_override("font_color", Color("#0284C7"))
+	cal_vbox.add_child(cal_title)
+
+	_calendar_row.add_theme_constant_override("separation", 3)
+	cal_vbox.add_child(_calendar_row)
+
+	# 다음 상대 프리뷰 카드
+	var opp_panel: PanelContainer = PanelContainer.new()
+	opp_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset))
+	left_vbox.add_child(opp_panel)
+
+	_opp_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_opp_preview_label.add_theme_font_override("font", _font_reg)
+	_opp_preview_label.add_theme_font_size_override("font_size", 9)
+	_opp_preview_label.add_theme_color_override("font_color", Color("#1E293B"))
+	opp_panel.add_child(_opp_preview_label)
+
+	# 주전 SD 클럽하우스 라이브 연습장 (터치 시 능력치 팝업)
+	var squad_panel: PanelContainer = PanelContainer.new()
+	squad_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset))
+	left_vbox.add_child(squad_panel)
+	var squad_vbox: VBoxContainer = VBoxContainer.new()
+	squad_vbox.add_theme_constant_override("separation", 3)
+	squad_panel.add_child(squad_vbox)
+	var squad_ribbon: PanelContainer = PanelContainer.new()
+	squad_ribbon.add_theme_stylebox_override("panel", ThemePreset.make_ribbon_style(Color("#132038"), Color("#06B6D4")))
+	squad_vbox.add_child(squad_ribbon)
+	var squad_title: Label = Label.new()
+	squad_title.text = "CLUBHOUSE // 주전 6인 라이브 훈련장 (터치 시 스탯)"
+	squad_title.add_theme_font_override("font", _font_bold)
+	squad_title.add_theme_font_size_override("font_size", 8)
+	squad_title.add_theme_color_override("font_color", Color("#F8FAFC"))
+	squad_ribbon.add_child(squad_title)
+
+	var gym_stage: PanelContainer = PanelContainer.new()
+	gym_stage.custom_minimum_size = Vector2(0, 56)
+	var gym_sb: StyleBoxFlat = StyleBoxFlat.new()
+	gym_sb.bg_color = Color("#00000000")
+	gym_stage.add_theme_stylebox_override("panel", gym_sb)
+	squad_vbox.add_child(gym_stage)
+	var gym_bg: _HubGymDiorama = _HubGymDiorama.new()
+	gym_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	gym_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gym_stage.add_child(gym_bg)
+	_squad_row.add_theme_constant_override("separation", 6)
+	_squad_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	gym_stage.add_child(_squad_row)
+
+	# 뉴스 피드 카드
+	var news_panel: PanelContainer = PanelContainer.new()
+	news_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	news_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset))
+	left_vbox.add_child(news_panel)
+
+	var news_vbox: VBoxContainer = VBoxContainer.new()
+	news_vbox.add_theme_constant_override("separation", 2)
+	news_panel.add_child(news_vbox)
+
+	var n_title: Label = Label.new()
+	n_title.text = "구단 & 리그 뉴스"
+	n_title.add_theme_font_override("font", _font_bold)
+	n_title.add_theme_font_size_override("font_size", 9)
+	n_title.add_theme_color_override("font_color", Color("#B45309"))
+	news_vbox.add_child(n_title)
+
+	_news_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_news_label.add_theme_font_override("font", _font_reg)
+	_news_label.add_theme_font_size_override("font_size", 8)
+	_news_label.add_theme_color_override("font_color", Color("#475569"))
+	news_vbox.add_child(_news_label)
+
+	_toast_label.add_theme_font_override("font", _font_bold)
+	_toast_label.add_theme_font_size_override("font_size", 8)
+	_toast_label.add_theme_color_override("font_color", Color("#16A34A"))
+	_toast_label.visible = false
+	left_vbox.add_child(_toast_label)
+
+	# 메인 진행 CTA 버튼
+	InputHandler.ensure_touch_target(_main_cta_btn, 316.0, 34.0)
+	_main_cta_btn.add_theme_font_override("font", _font_bold)
+	_main_cta_btn.add_theme_font_size_override("font_size", 11)
+	_style_button(_main_cta_btn, true)
+	_main_cta_btn.pressed.connect(_on_main_cta_pressed)
+	left_vbox.add_child(_main_cta_btn)
+
+	# 3. 우측 컬럼: 8개 구단 프로 리그 순위표 (x: 332..632, y: 48..352)
+	var right_panel: PanelContainer = PanelContainer.new()
+	right_panel.position = Vector2(332, 48)
+	right_panel.size = Vector2(300, 304)
+	right_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset))
+	stage.add_child(right_panel)
+
+	var rv: VBoxContainer = VBoxContainer.new()
+	rv.add_theme_constant_override("separation", 4)
+	right_panel.add_child(rv)
+
+	var r_ribbon: PanelContainer = PanelContainer.new()
+	r_ribbon.add_theme_stylebox_override("panel", ThemePreset.make_ribbon_style(Color("#132038"), Color("#06B6D4")))
+	rv.add_child(r_ribbon)
+
+	var r_title: Label = Label.new()
+	r_title.text = "V-LEAGUE // 8개 구단 정규리그 순위표"
+	r_title.add_theme_font_override("font", _font_bold)
+	r_title.add_theme_font_size_override("font_size", 9)
+	r_title.add_theme_color_override("font_color", Color("#F8FAFC"))
+	r_ribbon.add_child(r_title)
+
+	_standings_vbox.add_theme_constant_override("separation", 3)
+	rv.add_child(_standings_vbox)
+
+	# 4. 주간 팀 이벤트 / 드래프트 모달
+	_build_event_modal(stage)
+	stage.add_child(_detail_modal)
+
+
+func _refresh_squad(state: Dictionary) -> void:
+	for c in _squad_row.get_children():
+		c.queue_free()
+	var roster: Dictionary = state.get("roster_management", {}) as Dictionary
+	var players: Dictionary = roster.get("players", {}) as Dictionary
+	var starters: Array = roster.get("starter_ids", []) as Array
+	for sid_var in starters:
+		var p: Dictionary = players.get(str(sid_var), {}) as Dictionary
+		if p.is_empty():
+			continue
+		var col: VBoxContainer = VBoxContainer.new()
+		col.add_theme_constant_override("separation", 0)
+		_squad_row.add_child(col)
+		var portrait: SdPortrait = SdPortrait.new(34.0)
+		portrait.configure_player(p, false, "idle")
+		portrait.show_bg = false
+		portrait.animate = true
+		portrait.portrait_clicked.connect(func(d: Dictionary) -> void: _detail_modal.open_player(d, false))
+		col.add_child(portrait)
+		var tag: Label = Label.new()
+		tag.text = "%s %s" % [str(p.get("pos", "OH")), str(p.get("name", "")).split(" ")[-1]]
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tag.add_theme_font_override("font", _font_bold)
+		tag.add_theme_font_size_override("font_size", 7)
+		tag.add_theme_color_override("font_color", Color("#FFFFFF"))
+		tag.add_theme_color_override("font_outline_color", Color("#1E1624"))
+		tag.add_theme_constant_override("outline_size", 3)
+		col.add_child(tag)
+
+
+func _build_event_modal(stage: Control) -> void:
+	_event_modal.position = Vector2(90, 74)
+	_event_modal.size = Vector2(460, 212)
+	_event_modal.visible = false
+	_event_modal.z_index = 40
+	_event_modal.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(
+		preset, Color("#FFFDF7"), Color("#F97316")
+	))
+	stage.add_child(_event_modal)
+
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	_event_modal.add_child(vbox)
+
+	_event_title_lbl.add_theme_font_override("font", _font_bold)
+	_event_title_lbl.add_theme_font_size_override("font_size", 12)
+	_event_title_lbl.add_theme_color_override("font_color", Color("#B45309"))
+	vbox.add_child(_event_title_lbl)
+
+	_event_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_event_desc_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_event_desc_lbl.add_theme_font_override("font", _font_reg)
+	_event_desc_lbl.add_theme_font_size_override("font_size", 9)
+	_event_desc_lbl.add_theme_color_override("font_color", Color("#1E293B"))
+	vbox.add_child(_event_desc_lbl)
+
+	_event_choices_vbox.add_theme_constant_override("separation", 6)
+	vbox.add_child(_event_choices_vbox)
+
+
+func _refresh_view() -> void:
+	var gs: Object = get_node_or_null("/root/GameState")
+	if gs == null:
+		return
+	var state: Dictionary = gs.get("current_state") as Dictionary
+	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
+	var club: Dictionary = state.get("club_status", {}) as Dictionary
+	var sim: SeasonSimulator = gs.get("simulator") as SeasonSimulator
+
+	var season: int = int(meta.get("season", 1))
+	var week: int = int(meta.get("week", 1))
+	var step: int = int(meta.get("ux_step", 4))
+	var phase: String = str(meta.get("phase", "regular"))
+	var avail_cnt: int = sim.get_available_roster_count(state)
+	var total_cnt: int = sim.get_total_roster_count(state)
+
+	var step_desc: String = "Phase A: 주간 전략·훈련 준비" if step < 8 else "Phase B: 출전 준비 완료"
+	if phase == "offseason":
+		step_desc = "비시즌: 신인 트라이아웃 & 역순 드래프트"
+	_step_badge_label.text = "SEASON %d · %d주차 · Step %d/11 (%s)" % [season, week, step, step_desc]
+	_top_info_label.text = "%s | 자금 %d만 원 | 신뢰 %d | 로스터 %d/%d명" % [
+		str(club.get("club_name", "블루 스톰 VC")),
+		int(club.get("funds", 0)),
+		int(club.get("owner_trust", 75)),
+		avail_cnt,
+		total_cnt
+	]
+
+	_refresh_calendar(state, week)
+	_refresh_opponent_preview(gs, state)
+	_refresh_news(state)
+	_refresh_standings(state)
+	_refresh_squad(state)
+
+	if phase == "offseason":
+		_main_cta_btn.text = "비시즌 신인 드래프트 입장 (이적시장)"
+	elif step >= 1 and step <= 3:
+		_main_cta_btn.text = "경기 결과 정산 이어하기 (Step %d)" % step
+	elif step == 11:
+		_main_cta_btn.text = "진행 중인 경기 이어하기 (Step 11)"
+	elif step < 8:
+		_main_cta_btn.text = "전략 분석실 & 맞춤 훈련 입장 (Step 5)"
+	else:
+		_main_cta_btn.text = "라커룸 입장 · 매치데이 출격 (Step 9)"
+
+
+func _refresh_calendar(state: Dictionary, cur_week: int) -> void:
+	for c in _calendar_row.get_children():
+		c.queue_free()
+
+	var schedule: Array = (state.get("league_state", {}) as Dictionary).get("schedule", []) as Array
+	for r in range(1, 8):
+		var pill: PanelContainer = PanelContainer.new()
+		pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var is_cur: bool = (r == cur_week and str((state.get("save_meta", {}) as Dictionary).get("phase", "regular")) == "regular")
+		var border_col: Color = Color("#0284C7") if is_cur else Color("#CBD5E1")
+		var bg_col: Color = Color("#0EA5E9") if is_cur else Color("#F1F5F9")
+		pill.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, bg_col, border_col))
+
+		var score_txt: String = "예정"
+		for m_var in schedule:
+			var m: Dictionary = m_var as Dictionary
+			if int(m.get("round", 0)) == r and (str(m.get("home_id", "")) == "home" or str(m.get("away_id", "")) == "home"):
+				if bool(m.get("completed", false)):
+					score_txt = str(m.get("set_score", "완료"))
+				break
+
+		var lbl: Label = Label.new()
+		lbl.text = "%dR\n%s" % [r, score_txt]
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.add_theme_font_override("font", _font_bold)
+		lbl.add_theme_font_size_override("font_size", 8)
+		lbl.add_theme_color_override("font_color", Color("#FFFFFF") if is_cur else Color("#1E293B"))
+		pill.add_child(lbl)
+		_calendar_row.add_child(pill)
+
+
+func _refresh_opponent_preview(gs: Object, state: Dictionary) -> void:
+	var phase: String = str((state.get("save_meta", {}) as Dictionary).get("phase", "regular"))
+	if phase == "offseason":
+		_opp_preview_label.text = "[비시즌 기간]\n정규리그 7라운드가 종료되었습니다. 신인 트라이아웃 & 역순 드래프트로 다음 시즌을 준비하세요!"
+		return
+
+	var opp_id: String = str(gs.call("get_current_week_opponent_id"))
+	var opp: Dictionary = gs.call("get_opponent_club_dict", opp_id) as Dictionary
+	var tier_map: Dictionary = {"strong": "우승 후보 강호", "mid": "밸런스 중위권", "weak": "다크호스 하위권"}
+	var buff_id: String = str((state.get("club_status", {}) as Dictionary).get("active_match_buff_id", ""))
+	var buff_txt: String = "없음 (분석실 훈련 권장)" if buff_id == "" else ("적용됨 (%s)" % buff_id.replace("buff_", ""))
+
+	_opp_preview_label.text = "다음 상대: %s (%s)\n예상 전력 OVR: %d | 주간 훈련 버프: %s" % [
+		str(opp.get("name", "상대 구단")),
+		str(tier_map.get(str(opp.get("ai_tier", "mid")), "중위권")),
+		int(opp.get("base_ovr", 74)),
+		buff_txt
+	]
+
+
+func _refresh_news(state: Dictionary) -> void:
+	var feed: Array = (state.get("narrative_and_analytics", {}) as Dictionary).get("recent_news_feed", []) as Array
+	var lines: Array[String] = []
+	for i in range(mini(3, feed.size())):
+		lines.append(str(feed[i]))
+	_news_label.text = "\n".join(lines) if not lines.is_empty() else "새로운 구단 소식이 없습니다."
+
+
+func _refresh_standings(state: Dictionary) -> void:
+	for c in _standings_vbox.get_children():
+		c.queue_free()
+
+	var head: Label = Label.new()
+	head.text = "순위   구단명              승-패   세트    승점"
+	head.add_theme_font_override("font", _font_bold)
+	head.add_theme_font_size_override("font_size", 8)
+	head.add_theme_color_override("font_color", Color("#64748B"))
+	_standings_vbox.add_child(head)
+
+	var standings: Array = (state.get("league_state", {}) as Dictionary).get("standings", []) as Array
+	for i in range(standings.size()):
+		var row: Dictionary = standings[i] as Dictionary
+		var is_home: bool = (str(row.get("club_id", "")) == "home")
+		var row_panel: PanelContainer = PanelContainer.new()
+		var bg_c: Color = Color("#E0F2FE") if is_home else Color("#FFFFFF")
+		var bd_c: Color = Color("#0284C7") if is_home else Color("#CBD5E1")
+		row_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, bg_c, bd_c))
+
+		var r_lbl: Label = Label.new()
+		r_lbl.text = "%d위  %-11s  %d승 %d패   %d:%d   %d점" % [
+			i + 1,
+			str(row.get("name", "")),
+			int(row.get("wins", 0)),
+			int(row.get("losses", 0)),
+			int(row.get("sets_won", 0)),
+			int(row.get("sets_lost", 0)),
+			int(row.get("points", 0))
+		]
+		r_lbl.add_theme_font_override("font", _font_bold if is_home else _font_reg)
+		r_lbl.add_theme_font_size_override("font_size", 8)
+		r_lbl.add_theme_color_override("font_color", Color("#1E293B") if is_home else Color("#475569"))
+		row_panel.add_child(r_lbl)
+		_standings_vbox.add_child(row_panel)
+
+
+func _check_weekly_event_trigger() -> void:
+	var gs: Object = get_node_or_null("/root/GameState")
+	if gs == null:
+		return
+	var state: Dictionary = gs.get("current_state") as Dictionary
+	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
+	var sim: SeasonSimulator = gs.get("simulator") as SeasonSimulator
+	if str(meta.get("phase", "regular")) == "offseason":
+		return
+	if int(meta.get("ux_step", 4)) == 4 and int(meta.get("events_triggered_this_week", 0)) == 0:
+		var evt: Dictionary = sim.roll_season_event(state, 4, false, false)
+		if not evt.is_empty():
+			_show_event_modal(evt)
+
+
+func _show_event_modal(evt: Dictionary) -> void:
+	_event_title_lbl.text = "[주간 팀 이벤트] %s" % str(evt.get("title", "팀 소식"))
+	_event_desc_lbl.text = str(evt.get("description", ""))
+	for c in _event_choices_vbox.get_children():
+		c.queue_free()
+
+	var choices: Array = evt.get("choices", []) as Array
+	var gs: Object = get_node_or_null("/root/GameState")
+	var sim: SeasonSimulator = gs.get("simulator") as SeasonSimulator
+	var state: Dictionary = gs.get("current_state") as Dictionary
+
+	for i in range(choices.size()):
+		var ch: Dictionary = choices[i] as Dictionary
+		var btn: Button = Button.new()
+		btn.text = str(ch.get("label", "확인"))
+		InputHandler.ensure_touch_target(btn, 400.0, 28.0)
+		btn.add_theme_font_override("font", _font_bold)
+		btn.add_theme_font_size_override("font_size", 9)
+		_style_button(btn, i == 0)
+		var c_idx: int = i
+		btn.pressed.connect(func() -> void:
+			sim.apply_event_choice(state, evt, c_idx)
+			gs.call("save_current")
+			_event_modal.visible = false
+			_refresh_view()
+		)
+		_event_choices_vbox.add_child(btn)
+
+	_event_modal.visible = true
+
+
+func _on_main_cta_pressed() -> void:
+	var sm: Object = get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.call("play_click")
+	var gs: Object = get_node_or_null("/root/GameState")
+	if gs == null:
+		return
+	var state: Dictionary = gs.get("current_state") as Dictionary
+	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
+	var cur_step: int = int(meta.get("ux_step", 4))
+	if str(meta.get("phase", "regular")) == "offseason":
+		gs.set("market_initial_tab", "draft")
+		get_tree().change_scene_to_file("res://ui/Views/MarketView.tscn")
+	elif cur_step >= 1 and cur_step <= 3:
+		get_tree().change_scene_to_file("res://ui/Views/PostMatchView.tscn")
+	elif cur_step == 11:
+		get_tree().change_scene_to_file("res://ui/Views/MatchView.tscn")
+	elif cur_step < 8:
+		gs.call("advance_ux_step", 5)
+		get_tree().change_scene_to_file("res://ui/Views/ScoutingView.tscn")
+	else:
+		gs.call("advance_ux_step", 9)
+		get_tree().change_scene_to_file("res://ui/Views/LockerRoomView.tscn")
+
+
+func _style_button(btn: Button, is_active: bool) -> void:
+	ThemePreset.apply_button_theme(btn, preset, is_active)
+
+
+class _ClubEmblemIcon extends Control:
+	var _font_b: Font = ThemePreset.create_broadcast_font()
+
+	func _draw() -> void:
+		ThemePreset.draw_club_emblem(self, size * 0.5, 11.0, Color("#2563EB"), Color("#38BDF8"), "B", _font_b)
+
+
+class _HubGymDiorama extends Control:
+	var _t: float = 0.0
+
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var w: float = size.x
+		var h: float = size.y
+		# 체육관 상단 벽면 + 창문 + 하단 마루 코트 바닥
+		draw_rect(Rect2(0, 0, w, h * 0.44), Color("#DBEAFE"))
+		for wx in range(12, int(w) - 16, 48):
+			draw_rect(Rect2(wx, 4, 24, 14), Color("#F0F9FF"))
+			draw_rect(Rect2(wx, 4, 24, 14), Color("#93C5FD"), false, 1.0)
+		draw_rect(Rect2(0, h * 0.44, w, h * 0.56), Color("#E2A45E"))
+		draw_rect(Rect2(0, h * 0.62, w, h * 0.18), Color("#DA9952"))
+		draw_line(Vector2(0, h * 0.44), Vector2(w, h * 0.44), Color("#245C8F"), 3.0)
+		draw_line(Vector2(0, h * 0.88), Vector2(w, h * 0.88), Color("#FFFDF7"), 1.5)
+		draw_rect(Rect2(0, 0, w, h), Color("#1E293B"), false, 1.5)
+		# 공중을 통통 튀는 미니 연습 배구공
+		var bx: float = fmod(_t * 42.0, maxf(40.0, w - 24.0)) + 12.0
+		var by: float = 10.0 + absf(sin(_t * 3.4)) * 12.0
+		draw_circle(Vector2(bx, by), 4.0, Color("#1E1624"))
+		draw_circle(Vector2(bx, by), 3.0, Color("#FACC15"))

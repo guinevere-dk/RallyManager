@@ -1,0 +1,1615 @@
+class_name CourtRenderer
+extends Node2D
+
+## _draw() 기반 프로시저럴 도트 코트, 1.5등신 SD 캐릭터, 배구공 바운드, 4종 픽셀 상태 아이콘,
+## 후위 세터 전위 침투(Penetration) 및 듀얼 채널 말풍선 렌더러
+
+const COURT_TOP_Y: float = 96.0
+const COURT_BOT_Y: float = 248.0
+const TOP_HALF_W: float = 204.0
+const BOT_HALF_W: float = 254.0
+const CENTER_X: float = 320.0
+
+# 홈 팀 6개 코트 슬롯(인덱스 0..5 = 1번..6번 자리) 정규화 좌표
+const HOME_SLOT_COORDS: Array[Vector2] = [
+	Vector2(-0.76, 0.80), # 1번: 우측 후위(서브)
+	Vector2(-0.24, 0.80), # 2번: 우측 전위
+	Vector2(-0.22, 0.50), # 3번: 중앙 전위
+	Vector2(-0.24, 0.20), # 4번: 좌측 전위
+	Vector2(-0.76, 0.20), # 5번: 좌측 후위
+	Vector2(-0.78, 0.50)  # 6번: 중앙 후위
+]
+
+const SKIN_TONES: Array[Color] = [
+	Color("#F6C9A5"),
+	Color("#EAB38A"),
+	Color("#F9D7BA"),
+	Color("#D99B72")
+]
+
+const DUNGREED_OUTLINE: Color = Color("#1E1624")
+const BALD_MANNEQUIN_SHEET_PATH: String = "res://assets/sprites/bald_mannequin_sheet_48px.png"
+const HAIR_PIECES_SHEET_PATH: String = "res://assets/sprites/hair_pieces_sheet_48px.png"
+const MANNEQUIN_FRAME_COUNT: int = 4
+const HAIR_PIECE_FRAME_COUNT: int = 6
+const MODULAR_BASE_SCALE: float = 0.62 # 48px 셀 -> 29.76px (실제 캐릭터 약 21~24px로 640x360 코트에 밀착)
+
+const EXTERNAL_SPRITE_SHEET_PATH: String = "res://assets/sprites/crisp_ready_sheet_48px.png"
+const SPRITE_FRAME_COUNT: int = 4
+const SPRITE_BASE_SCALE: float = 0.58 # 48px -> 27.84px (640x360 코트 기준 26~28px)
+
+static var _modular_checked: bool = false
+static var _mannequin_base_img: Image = null
+static var _hair_base_img: Image = null
+static var _tinted_body_cache: Dictionary = {}
+static var _tinted_hair_cache: Dictionary = {}
+
+static var _sprite_sheet_checked: bool = false
+static var _sprite_sheet_tex: Texture2D = null
+
+const HAIR_TONES: Array[Color] = [
+	Color("#1E2430"), # 딥 잉크 네이비
+	Color("#5C3622"), # 따뜻한 밤색
+	Color("#2E4360"), # 슬레이트 블루
+	Color("#8B3E2A"), # 적갈색 코퍼
+	Color("#D99B38"), # 허니 블론드
+	Color("#8B9BB4"), # 실버 애쉬
+	Color("#6E2B4B")  # 버건디 와인
+]
+
+var engine: MatchEngine = null
+var preset: Dictionary = ThemePreset.get_preset("hybrid_final")
+var font_regular: Font = ThemePreset.create_korean_font(false)
+var font_bold: Font = ThemePreset.create_korean_font(true)
+
+var playback_speed: float = 1.0
+var selected_player_id: String = ""
+
+var _anim_time: float = 0.0
+var _player_jumps: Dictionary = {}
+var _player_poses: Dictionary = {}
+var _penetration_pid: String = ""
+var _penetration_timer: float = 0.0
+var _penetration_progress: float = 0.0
+
+var _ball_start: Vector2 = Vector2(200.0, 172.0)
+var _ball_target: Vector2 = Vector2(440.0, 168.0)
+var _ball_t: float = 0.5
+var _ball_speed: float = 1.15
+var _ball_peak: float = 52.0
+var _ball_active: bool = true
+
+var _bounce_active: bool = false
+var _bounce_t: float = 0.0
+var _bounce_start: Vector2 = Vector2.ZERO
+var _bounce_target: Vector2 = Vector2.ZERO
+var _bounce_peak: float = 14.0
+
+var _impact_pos: Vector2 = Vector2.ZERO
+var _impact_timer: float = 0.0
+var _impact_text: String = ""
+
+var _callouts: Dictionary = {
+	"home_defense": {},
+	"home_offense": {},
+	"away_defense": {},
+	"away_offense": {}
+}
+
+var _last_drawn_players: Array[Dictionary] = []
+var _showcase_frozen: bool = false
+
+var _shake_timer: float = 0.0
+var _shake_duration: float = 0.15
+var _shake_intensity: float = 3.2
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+
+func apply_theme(p_preset: Dictionary) -> void:
+	preset = p_preset
+	queue_redraw()
+
+
+func set_playback_speed(spd: float) -> void:
+	playback_speed = spd
+
+
+func set_selected_player(pid: String) -> void:
+	selected_player_id = pid
+	queue_redraw()
+
+
+func trigger_court_shake(duration: float = 0.15, intensity: float = 3.2) -> void:
+	if _showcase_frozen:
+		return
+	_shake_duration = maxf(0.05, duration)
+	_shake_timer = _shake_duration
+	_shake_intensity = intensity
+	queue_redraw()
+
+
+func bind_engine(p_engine: MatchEngine) -> void:
+	engine = p_engine
+	if engine == null:
+		return
+	if not engine.callout_emitted.is_connected(_on_callout_emitted):
+		engine.callout_emitted.connect(_on_callout_emitted)
+	if not engine.rally_scored.is_connected(_on_rally_scored):
+		engine.rally_scored.connect(_on_rally_scored)
+	queue_redraw()
+
+
+func get_player_at_point(screen_pos: Vector2) -> Dictionary:
+	var best_item: Dictionary = {}
+	var best_dist: float = 20.0
+	for item in _last_drawn_players:
+		var p_vec: Vector2 = item["pos"] as Vector2
+		var hit_center: Vector2 = p_vec + Vector2(0.0, -11.0)
+		var d: float = hit_center.distance_to(screen_pos)
+		if d < best_dist:
+			best_dist = d
+			best_item = {
+				"pid": str(item["pid"]),
+				"team": str(item["team"]),
+				"pos": p_vec
+			}
+	return best_item
+
+
+func _process(delta: float) -> void:
+	if _showcase_frozen:
+		return
+
+	_anim_time += delta
+
+	for pid_var in _player_jumps.keys():
+		var pid: String = str(pid_var)
+		var jv: float = float(_player_jumps[pid]) - delta * 46.0
+		if jv <= 0.0:
+			_player_jumps.erase(pid)
+			_player_poses.erase(pid)
+		else:
+			_player_jumps[pid] = jv
+
+	if _penetration_timer > 0.0:
+		_penetration_timer -= delta
+		_penetration_progress = minf(1.0, _penetration_progress + delta * 4.5)
+	else:
+		_penetration_progress = maxf(0.0, _penetration_progress - delta * 4.0)
+		if _penetration_progress <= 0.0:
+			_penetration_pid = ""
+
+	if _ball_active:
+		_ball_t = minf(1.0, _ball_t + delta * _ball_speed * maxf(1.0, playback_speed * 0.7))
+		if _ball_t >= 1.0:
+			_ball_active = false
+
+	if _bounce_active:
+		_bounce_t = minf(1.0, _bounce_t + delta * 3.0)
+		if _bounce_t >= 1.0:
+			_bounce_active = false
+
+	if _impact_timer > 0.0:
+		_impact_timer = maxf(0.0, _impact_timer - delta)
+
+	if _shake_timer > 0.0:
+		_shake_timer = maxf(0.0, _shake_timer - delta)
+
+	for ch_var in _callouts.keys():
+		var ch_key: String = str(ch_var)
+		var slot: Dictionary = _callouts[ch_key] as Dictionary
+		if not slot.is_empty():
+			var t_left: float = float(slot.get("timer", 0.0)) - delta
+			if t_left <= 0.0:
+				_callouts[ch_key] = {}
+			else:
+				slot["timer"] = t_left
+
+	queue_redraw()
+
+
+## 하이라이트 프리뷰/스크린샷용 결정론적 랠리 프레임 세팅
+func setup_showcase_freeze_frame(show_all_statuses: bool = false) -> void:
+	_showcase_frozen = true
+	_anim_time = 0.65
+	_player_jumps.clear()
+	_player_poses.clear()
+
+	if engine != null:
+		if show_all_statuses:
+			# 단신 세터(a1)가 전위에 올라온 로테이션을 맞춰 블록 약점(🛡️💔)도 함께 표시
+			for _r in range(6):
+				var cur_a: Array[String] = engine.away_rot.get_active_court_ids(engine.players_db, false)
+				if cur_a.size() >= 4 and (cur_a[1] == "a1" or cur_a[2] == "a1" or cur_a[3] == "a1"):
+					break
+				engine.away_rot.rotate_clockwise()
+
+		var h_court: Array[String] = engine.home_rot.get_active_court_ids(engine.players_db, engine.serving_team == "home")
+		var a_court: Array[String] = engine.away_rot.get_active_court_ids(engine.players_db, engine.serving_team == "away")
+		if h_court.size() >= 6 and a_court.size() >= 6:
+			_player_jumps[h_court[3]] = 14.0
+			_player_poses[h_court[3]] = "spike"
+			_penetration_pid = h_court[0]
+			_penetration_timer = 1.0
+			_penetration_progress = 1.0
+			_player_poses[h_court[0]] = "set"
+			_player_poses[h_court[5]] = "receive"
+
+			_player_jumps[a_court[2]] = 11.0
+			_player_poses[a_court[2]] = "block"
+			_player_jumps[a_court[1]] = 9.0
+			_player_poses[a_court[1]] = "block"
+
+			if show_all_statuses:
+				if engine.players_db.has(h_court[4]):
+					(engine.players_db[h_court[4]] as Dictionary)["stamina"] = 34.0
+				if engine.players_db.has(a_court[4]):
+					(engine.players_db[a_court[4]] as Dictionary)["shake_gauge"] = 82
+				engine.tactics["serve"] = "target"
+
+			_ball_start = _court_point(-0.24, 0.22)
+			_ball_target = _court_point(0.62, 0.72)
+			_ball_t = 0.44
+			_ball_peak = 58.0
+			_ball_active = true
+			_bounce_active = false
+			_impact_pos = _court_point(0.62, 0.72)
+			_impact_timer = 0.45
+			_impact_text = ""
+
+			_callouts["home_defense"] = {
+				"player_id": h_court[5],
+				"text": "리시브 흔들림!",
+				"style": "warn",
+				"timer": 1.2,
+				"max_time": 1.2
+			}
+			_callouts["home_offense"] = {
+				"player_id": h_court[0],
+				"text": "작전 불발 → 2단 연결!",
+				"style": "warn",
+				"timer": 1.2,
+				"max_time": 1.2
+			}
+			_callouts["away_defense"] = {
+				"player_id": a_court[5],
+				"text": "수비 커버 대기",
+				"style": "routine",
+				"timer": 1.2,
+				"max_time": 1.2
+			}
+			_callouts["away_offense"] = {
+				"player_id": a_court[2],
+				"text": "2인 블로킹 마크!",
+				"style": "good",
+				"timer": 1.2,
+				"max_time": 1.2
+			}
+
+	queue_redraw()
+
+
+func _get_callout_fade_duration() -> float:
+	var spd_key: String = "speed_1x"
+	var fallback_sec: float = 2.00
+	if playback_speed >= 2.9:
+		spd_key = "speed_3x"
+		fallback_sec = 0.65
+	elif playback_speed >= 1.9:
+		spd_key = "speed_2x"
+		fallback_sec = 1.10
+
+	var main_loop: MainLoop = Engine.get_main_loop()
+	if main_loop is SceneTree:
+		var tree: SceneTree = main_loop as SceneTree
+		if tree.root != null:
+			var dm: Object = tree.root.get_node_or_null("DataManager")
+			if dm != null and dm.has_method("get_const"):
+				var fade_cfg: Variant = dm.call("get_const", "callout_fade_seconds", {})
+				if typeof(fade_cfg) == TYPE_DICTIONARY:
+					return float((fade_cfg as Dictionary).get(spd_key, fallback_sec))
+	return fallback_sec
+
+
+func _on_callout_emitted(team: String, channel: String, pid: String, text: String, style: String) -> void:
+	if _showcase_frozen:
+		return
+
+	# 3x 고속 관전에서는 루틴 액션을 생략하고 핵심 변수만 선별 출력
+	if playback_speed >= 2.9 and style == "routine":
+		return
+
+	if style == "super":
+		trigger_court_shake(0.15, 3.2)
+
+	var fade_sec: float = _get_callout_fade_duration()
+	var slot_key: String = "%s_%s" % [team, channel]
+	_callouts[slot_key] = {
+		"player_id": pid,
+		"text": text,
+		"style": style,
+		"timer": fade_sec,
+		"max_time": fade_sec
+	}
+
+	var p_pos: Vector2 = _find_player_screen_pos(team, pid)
+	if channel == "defense":
+		_player_poses[pid] = "receive"
+		_ball_start = p_pos
+		_ball_target = _court_point(-0.18 if team == "home" else 0.18, 0.55)
+		_ball_t = 0.0
+		_ball_peak = 36.0
+		_ball_active = true
+		_bounce_active = false
+	else:
+		if text.find("토스") != -1 or text.find("연결") != -1:
+			_player_poses[pid] = "set"
+			_penetration_pid = pid
+			_penetration_timer = 0.55
+			_ball_start = p_pos
+			_ball_target = _court_point(-0.24 if team == "home" else 0.24, 0.24)
+			_ball_t = 0.0
+			_ball_peak = 32.0
+			_ball_active = true
+			_bounce_active = false
+		elif text.find("블로킹") != -1:
+			_player_jumps[pid] = 12.0
+			_player_poses[pid] = "block"
+		else:
+			_player_jumps[pid] = 14.0
+			_player_poses[pid] = "spike"
+			_ball_start = p_pos
+			_ball_target = _court_point(0.68 if team == "home" else -0.68, 0.35 + randf() * 0.45)
+			_ball_t = 0.0
+			_ball_peak = 44.0
+			_ball_active = true
+			_bounce_active = false
+
+
+func _on_rally_scored(winner_team: String, _h: int, _a: int, reason: String) -> void:
+	if _showcase_frozen:
+		return
+	var lose_side: float = 0.65 if winner_team == "home" else -0.65
+	var is_out: bool = reason.find("범실") != -1 or reason.find("라인 아웃") != -1
+	var target_pt: Vector2 = _court_point(lose_side * (1.10 if is_out else 0.72), 0.25 + randf() * 0.5)
+	_ball_target = target_pt
+	_ball_t = 1.0
+	_ball_active = false
+
+	# 바닥 착지 후 1회 바운드 + 임팩트 링(OUT! 포함)
+	_bounce_start = target_pt
+	_bounce_target = target_pt + Vector2(22.0 if lose_side > 0.0 else -22.0, 6.0)
+	_bounce_t = 0.0
+	_bounce_active = true
+
+	_impact_pos = target_pt
+	_impact_timer = 0.55
+	_impact_text = "OUT!" if is_out else ""
+
+	if reason.find("스파이크") != -1 or reason.find("블로킹") != -1 or reason.find("서브 에이스") != -1:
+		trigger_court_shake(0.15, 3.2)
+
+
+func _draw() -> void:
+	var char_style: String = str(preset.get("char_style", "sd_chibi"))
+	var shake_offset: Vector2 = Vector2.ZERO
+	if _shake_timer > 0.0 and not _showcase_frozen:
+		var ratio: float = _shake_timer / maxf(0.01, _shake_duration)
+		var amp: float = _shake_intensity * ratio
+		shake_offset = Vector2(
+			sin(_anim_time * 88.0) * amp,
+			cos(_anim_time * 113.0) * amp * 0.75
+		)
+	draw_set_transform(shake_offset, 0.0, Vector2.ONE)
+	_draw_arena_backdrop(char_style)
+	_draw_court_surface(char_style)
+	_draw_impact_ring(char_style)
+	_draw_players_and_net(char_style)
+	_draw_ball_and_trajectory(char_style)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_dual_channel_callouts(char_style)
+
+
+func _draw_arena_backdrop(char_style: String) -> void:
+	var bg_outer: Color = preset["bg_outer"] as Color
+	var bg_band: Color = preset["bg_band"] as Color
+	draw_rect(Rect2(-280, -100, 1200, 560), bg_outer)
+
+	if char_style == "retro_chibi":
+		draw_rect(Rect2(-280, 32, 1200, 50), bg_band)
+		draw_line(Vector2(-280, 82), Vector2(920, 82), Color("#C99E67"), 2.0)
+		for wx in range(-220, 880, 96):
+			draw_rect(Rect2(wx, 50, 52, 22), Color("#FFF7E4"))
+			draw_rect(Rect2(wx, 50, 52, 22), Color("#1E3A5F"), false, 2.0)
+	elif char_style == "arcade_16bit" or char_style == "sd_chibi":
+		var is_bright_hybrid: bool = (str(preset.get("id", "")) == "hybrid_final")
+		draw_rect(Rect2(-280, 32, 1200, 54), bg_band)
+		var bench_line_col: Color = Color("#7DD3FC") if is_bright_hybrid else Color("#0F172A")
+		for row in range(3):
+			var ry: float = 47.0 + float(row) * 12.0
+			draw_line(Vector2(-280, ry + 8), Vector2(920, ry + 8), bench_line_col, 2.0)
+			for sx in range(-240, 880, 16):
+				var fan_col: Color = Color("#38BDF8") if ((abs(sx) + row) % 3 == 0) else (Color("#FB7185") if ((abs(sx) + row) % 2 == 0) else Color("#FACC15"))
+				draw_rect(Rect2(sx, ry + float((abs(sx) * 3 + row) % 2), 6, 6), Color(fan_col.r, fan_col.g, fan_col.b, 0.82))
+		var beam_col: Color = Color("#FFFFFF30") if is_bright_hybrid else Color("#F8FAFC0B")
+		draw_colored_polygon(PackedVector2Array([Vector2(140, 42), Vector2(210, 42), Vector2(290, 220), Vector2(100, 220)]), beam_col)
+		draw_colored_polygon(PackedVector2Array([Vector2(430, 42), Vector2(500, 42), Vector2(540, 220), Vector2(350, 220)]), beam_col)
+	else:
+		draw_rect(Rect2(-280, 32, 1200, 48), bg_band)
+		for gx in range(-256, 896, 32):
+			draw_line(Vector2(gx, 42), Vector2(gx, 320), Color("#1E293B55"), 1.0)
+		for gy in range(42, 330, 32):
+			draw_line(Vector2(-280, gy), Vector2(920, gy), Color("#1E293B55"), 1.0)
+
+
+func _draw_court_surface(char_style: String) -> void:
+	var apron: Color = preset["apron_color"] as Color
+	var c_back: Color = preset["court_back"] as Color
+	var c_front: Color = preset["court_front"] as Color
+	var c_alt: Color = preset["court_plank_alt"] as Color
+	var c_line: Color = preset["court_line"] as Color
+
+	var apron_poly: PackedVector2Array = PackedVector2Array([
+		_court_point(-1.14, -0.10),
+		_court_point(1.14, -0.10),
+		_court_point(1.14, 1.10),
+		_court_point(-1.14, 1.10)
+	])
+	draw_colored_polygon(apron_poly, apron)
+
+	var full_court: PackedVector2Array = PackedVector2Array([
+		_court_point(-1.0, 0.0),
+		_court_point(1.0, 0.0),
+		_court_point(1.0, 1.0),
+		_court_point(-1.0, 1.0)
+	])
+	draw_colored_polygon(full_court, c_back)
+
+	# B안 감성의 따뜻한 마루 쪽매(Parquet) 스트라이프
+	if char_style == "arcade_16bit" or char_style == "sd_chibi":
+		for i in range(6):
+			var y0: float = float(i) / 6.0
+			var y1: float = (float(i) + 1.0) / 6.0
+			if i % 2 == 1:
+				var strip: PackedVector2Array = PackedVector2Array([
+					_court_point(-1.0, y0),
+					_court_point(1.0, y0),
+					_court_point(1.0, y1),
+					_court_point(-1.0, y1)
+				])
+				draw_colored_polygon(strip, c_alt)
+
+	# 3m 어택존
+	var front_zone: PackedVector2Array = PackedVector2Array([
+		_court_point(-0.34, 0.0),
+		_court_point(0.34, 0.0),
+		_court_point(0.34, 1.0),
+		_court_point(-0.34, 1.0)
+	])
+	draw_colored_polygon(front_zone, c_front)
+
+	if char_style == "modern_tactical":
+		var wm_col: Color = preset["court_watermark"] as Color
+		for nx in [-0.50, 0.50]:
+			draw_line(_court_point(nx, 0.0), _court_point(nx, 1.0), wm_col, 1.0)
+		for ny in [0.33, 0.67]:
+			draw_line(_court_point(-1.0, ny), _court_point(1.0, ny), wm_col, 1.0)
+		for idx in range(6):
+			var hp: Vector2 = _court_point(HOME_SLOT_COORDS[idx].x, HOME_SLOT_COORDS[idx].y)
+			draw_string(font_bold, hp + Vector2(-4, 4), str(idx + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, wm_col)
+			var ap: Vector2 = _court_point(-HOME_SLOT_COORDS[idx].x, 1.0 - HOME_SLOT_COORDS[idx].y)
+			draw_string(font_bold, ap + Vector2(-4, 4), str(idx + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, wm_col)
+
+	var lw: float = 2.0 if char_style != "modern_tactical" else 1.5
+	var tl: Vector2 = _court_point(-1.0, 0.0)
+	var tr: Vector2 = _court_point(1.0, 0.0)
+	var br: Vector2 = _court_point(1.0, 1.0)
+	var bl: Vector2 = _court_point(-1.0, 1.0)
+	draw_line(tl, tr, c_line, lw)
+	draw_line(tr, br, c_line, lw)
+	draw_line(br, bl, c_line, lw)
+	draw_line(bl, tl, c_line, lw)
+
+	# 3m 어택라인 & 센터라인
+	draw_line(_court_point(-0.34, 0.0), _court_point(-0.34, 1.0), c_line, lw)
+	draw_line(_court_point(0.34, 0.0), _court_point(0.34, 1.0), c_line, lw)
+	draw_line(_court_point(0.0, 0.0), _court_point(0.0, 1.0), c_line, lw)
+
+
+func _draw_players_and_net(char_style: String) -> void:
+	_last_drawn_players.clear()
+	var h_court: Array[String] = []
+	var a_court: Array[String] = []
+	var h_serving: bool = true
+	var target_pid: String = ""
+
+	if engine != null:
+		h_serving = (engine.serving_team == "home")
+		h_court = engine.home_rot.get_active_court_ids(engine.players_db, h_serving)
+		a_court = engine.away_rot.get_active_court_ids(engine.players_db, not h_serving)
+
+		# 목적타 서브 지정 시 상대 후위(0, 4, 5) 중 최저 리시브 선수 탐색
+		if str(engine.tactics.get("serve", "auto")) == "target" and a_court.size() >= 6:
+			var min_rcv: float = 999.0
+			for b_idx in [0, 4, 5]:
+				var cand: String = a_court[b_idx]
+				var rcv_val: float = engine.get_effective_stat(cand, "rcv")
+				if rcv_val < min_rcv:
+					min_rcv = rcv_val
+					target_pid = cand
+
+	var draw_list: Array[Dictionary] = []
+	for idx in range(mini(6, h_court.size())):
+		var pid: String = h_court[idx]
+		var pos: Vector2 = _get_slot_screen_pos("home", idx, pid)
+		draw_list.append({"team": "home", "pid": pid, "pos": pos, "slot": idx, "weak_blk": false, "is_target": false})
+
+	for idx in range(mini(6, a_court.size())):
+		var pid: String = a_court[idx]
+		var pos: Vector2 = _get_slot_screen_pos("away", idx, pid)
+		var is_front: bool = (idx == 1 or idx == 2 or idx == 3)
+		var weak_blk: bool = is_front and engine != null and engine.get_effective_stat(pid, "blk") < 55.0
+		draw_list.append({
+			"team": "away",
+			"pid": pid,
+			"pos": pos,
+			"slot": idx,
+			"weak_blk": weak_blk,
+			"is_target": (pid == target_pid)
+		})
+
+	draw_list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return (a["pos"] as Vector2).y < (b["pos"] as Vector2).y
+	)
+	_last_drawn_players = draw_list
+
+	var net_mid_y: float = (COURT_TOP_Y + COURT_BOT_Y) * 0.5
+	var net_drawn: bool = false
+	for item in draw_list:
+		var p_vec: Vector2 = item["pos"] as Vector2
+		if not net_drawn and p_vec.y > net_mid_y:
+			_draw_net(char_style)
+			net_drawn = true
+		_draw_single_player(
+			char_style,
+			str(item["team"]),
+			str(item["pid"]),
+			p_vec,
+			bool(item["weak_blk"]),
+			bool(item["is_target"])
+		)
+
+	if not net_drawn:
+		_draw_net(char_style)
+
+
+func _draw_net(char_style: String) -> void:
+	var top_pt: Vector2 = _court_point(0.0, 0.0)
+	var bot_pt: Vector2 = _court_point(0.0, 1.0)
+	var net_h: float = 34.0
+	var post_col: Color = preset["net_post"] as Color
+	var mesh_col: Color = preset["net_mesh"] as Color
+	var tape_col: Color = preset["net_tape"] as Color
+
+	draw_line(top_pt, top_pt - Vector2(0, net_h + 4), post_col, 3.0)
+	draw_line(bot_pt, bot_pt - Vector2(0, net_h + 4), post_col, 3.0)
+
+	var net_top_y_0: Vector2 = top_pt - Vector2(0, net_h)
+	var net_top_y_1: Vector2 = bot_pt - Vector2(0, net_h)
+	var net_bot_y_0: Vector2 = top_pt - Vector2(0, 12.0)
+	var net_bot_y_1: Vector2 = bot_pt - Vector2(0, 12.0)
+
+	var net_poly: PackedVector2Array = PackedVector2Array([net_top_y_0, net_bot_y_0, net_bot_y_1, net_top_y_1])
+	draw_colored_polygon(net_poly, Color(mesh_col.r, mesh_col.g, mesh_col.b, 0.22))
+
+	var h_steps: int = 4
+	for i in range(h_steps + 1):
+		var t: float = float(i) / float(h_steps)
+		draw_line(net_top_y_0.lerp(net_bot_y_0, t), net_top_y_1.lerp(net_bot_y_1, t), mesh_col, 1.0)
+	var v_steps: int = 12
+	for j in range(v_steps + 1):
+		var t2: float = float(j) / float(v_steps)
+		draw_line(net_top_y_0.lerp(net_top_y_1, t2), net_bot_y_0.lerp(net_bot_y_1, t2), mesh_col, 1.0)
+
+	draw_line(net_top_y_0, net_top_y_1, tape_col, 3.0 if char_style != "modern_tactical" else 2.0)
+	draw_line(net_top_y_0, net_top_y_0 - Vector2(0, 10), Color("#EF4444"), 2.0)
+	draw_line(net_top_y_1, net_top_y_1 - Vector2(0, 10), Color("#EF4444"), 2.0)
+
+
+func _draw_single_player(
+	char_style: String,
+	team: String,
+	pid: String,
+	base_pos: Vector2,
+	weak_blk: bool,
+	is_target: bool
+) -> void:
+	var pdata: Dictionary = (engine.players_db.get(pid, {}) as Dictionary) if engine != null else {}
+	var role: String = str(pdata.get("pos", "OH"))
+	var stamina: float = float(pdata.get("stamina", 100.0))
+	var shake: int = int(pdata.get("shake_gauge", 0))
+	var is_libero: bool = (role == "L")
+
+	var jersey_col: Color
+	var highlight_col: Color
+	var shadow_col: Color
+	var trim_col: Color
+	var outline_col: Color
+	if team == "home":
+		jersey_col = (preset["home_libero"] as Color) if is_libero else (preset["home_primary"] as Color)
+		highlight_col = preset["home_highlight"] as Color
+		shadow_col = preset["home_shadow"] as Color
+		trim_col = preset["home_trim"] as Color
+		outline_col = (preset["home_libero_outline"] as Color) if is_libero else (preset["home_outline"] as Color)
+	else:
+		jersey_col = (preset["away_libero"] as Color) if is_libero else (preset["away_primary"] as Color)
+		highlight_col = preset["away_highlight"] as Color
+		shadow_col = preset["away_shadow"] as Color
+		trim_col = preset["away_trim"] as Color
+		outline_col = (preset["away_libero_outline"] as Color) if is_libero else (preset["away_outline"] as Color)
+
+	var pid_hash: int = abs(pid.hash())
+	var app_val: Variant = pdata.get("appearance", {})
+	var app: Dictionary = (app_val as Dictionary) if typeof(app_val) == TYPE_DICTIONARY else {}
+	var skin_idx: int = (int(app.get("skin", pid_hash)) + pid_hash) % SKIN_TONES.size()
+	var skin_col: Color = SKIN_TONES[skin_idx]
+	var hair_col: Color = HAIR_TONES[(pid_hash / 3) % HAIR_TONES.size()]
+	var raw_hair: int = int(app.get("hair", (pid_hash % 7) + 1))
+	var hair_style: int = abs(raw_hair - 1 + (pid_hash % 3)) % 7
+	var age_val: int = int(pdata.get("age", 22))
+	var accessory: int = 0
+	if age_val >= 27 and (pid_hash % 3) == 0:
+		accessory = 1
+	elif (role == "S" or role == "L") and (pid_hash % 3) == 1:
+		accessory = 2
+	elif (role == "OH" or role == "OP") and (pid_hash % 4) == 1:
+		accessory = 1
+	var j_num: String = str((pid_hash % 18) + 1)
+
+	var jump_h: float = float(_player_jumps.get(pid, 0.0))
+	var pose: String = str(_player_poses.get(pid, "idle"))
+	var idle_bob: float = roundf(sin(_anim_time * 5.0 + float(pid_hash % 7)) * 1.0) if jump_h <= 0.1 else 0.0
+	var dir_x: float = 1.0 if team == "home" else -1.0
+
+	# 선택된 선수 하이라이트 링
+	if pid != "" and pid == selected_player_id:
+		draw_arc(base_pos + Vector2(0, 1), 10.5, 0.0, TAU, 18, Color("#38BDF8"), 1.5)
+
+	# 바닥 그림자
+	var shadow_scale: float = clampf(1.0 - jump_h * 0.025, 0.55, 1.0)
+	draw_rect(Rect2(base_pos.x - 6.0 * shadow_scale, base_pos.y - 1.0, 12.0 * shadow_scale, 2.5), Color(0, 0, 0, 0.28))
+	draw_rect(Rect2(base_pos.x - 4.0 * shadow_scale, base_pos.y - 1.5, 8.0 * shadow_scale, 3.5), Color(0, 0, 0, 0.18))
+
+	var pos: Vector2 = base_pos + Vector2(0.0, -jump_h + idle_bob)
+
+	if char_style == "sd_chibi":
+		# --- 최종 확정: 외부 48px 스프라이트 시트 우선 + 미존재 시 던그리드 코드 도트 폴백 ---
+		var sd_pos: Vector2 = base_pos + Vector2(0.0, -jump_h)
+		var sprite_frame: int = 0
+		if role == "L":
+			sprite_frame = 3
+		elif pose == "block":
+			sprite_frame = 2
+		elif pose == "receive" or pose == "dig":
+			sprite_frame = 3
+		elif team == "away":
+			if role == "MB" or role == "OP" or (pid_hash % 2) == 0:
+				sprite_frame = 2
+			else:
+				sprite_frame = 1 if (hair_style % 2) == 1 else 0
+		else:
+			sprite_frame = 0 if (accessory == 1 or (hair_style % 2) == 0) else 1
+
+		CourtRenderer.draw_sd_character_sprite(
+			self,
+			sd_pos,
+			jersey_col,
+			shadow_col,
+			trim_col,
+			outline_col,
+			skin_col,
+			hair_col,
+			dir_x,
+			pose,
+			1.0,
+			hair_style,
+			accessory,
+			_anim_time + float(pid_hash % 13) * 0.45,
+			false,
+			sprite_frame
+		)
+
+		# 머리 위 포지션 배지 (OH/MB/S/OP/L) + 팀 컬러 상단 포인트
+		var role_w: float = 14.0 if role.length() > 1 else 10.0
+		var badge_accent: Color = Color("#0EA5E9") if team == "home" else Color("#E11D48")
+		var badge_top: float = sd_pos.y - (40.0 if pose == "spike" else 36.0)
+		draw_rect(Rect2(sd_pos.x - role_w * 0.5, badge_top, role_w, 9.0), Color("#FFFDF7EE"))
+		draw_rect(Rect2(sd_pos.x - role_w * 0.5, badge_top, role_w, 1.5), badge_accent)
+		draw_string(font_bold, Vector2(sd_pos.x - role_w * 0.5 + 2.0, badge_top + 7.5), role, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#1E293B"))
+
+		# 발밑 얇은 체력 바
+		var stam_ratio: float = clampf(stamina / 100.0, 0.08, 1.0)
+		var stam_col: Color = Color("#22C55E") if stamina >= 60.0 else (Color("#F59E0B") if stamina >= 40.0 else Color("#EF4444"))
+		draw_rect(Rect2(base_pos.x - 7.0, base_pos.y + 3.0, 14.0, 2.0), Color("#1E293BCC"))
+		draw_rect(Rect2(base_pos.x - 7.0, base_pos.y + 3.0, 14.0 * stam_ratio, 2.0), stam_col)
+
+		# 4종 픽셀 상태 아이콘 (탈진 / 흔들림 / 블록약점 / 목적타)
+		_draw_sd_status_icons(sd_pos, base_pos, stamina, shake, weak_blk, is_target)
+
+	elif char_style == "retro_chibi":
+		draw_rect(Rect2(pos.x - 5, pos.y - 6, 10, 6), outline_col)
+		draw_rect(Rect2(pos.x - 4, pos.y - 5, 3, 4), Color("#1E293B"))
+		draw_rect(Rect2(pos.x + 1, pos.y - 5, 3, 4), Color("#1E293B"))
+		draw_rect(Rect2(pos.x - 4, pos.y - 2, 3, 2), Color("#FFFFFF"))
+		draw_rect(Rect2(pos.x + 1, pos.y - 2, 3, 2), Color("#FFFFFF"))
+		draw_rect(Rect2(pos.x - 6, pos.y - 15, 12, 10), outline_col)
+		draw_rect(Rect2(pos.x - 5, pos.y - 14, 10, 8), jersey_col)
+		draw_rect(Rect2(pos.x - 5, pos.y - 14, 10, 2), trim_col)
+		var arm_y2: float = pos.y - 18.0 if (pose == "spike" or pose == "block") else pos.y - 13.0
+		draw_rect(Rect2(pos.x + dir_x * 4.0 - 1.0, arm_y2, 4, 4), outline_col)
+		draw_rect(Rect2(pos.x + dir_x * 4.0, arm_y2 + 1.0, 2, 2), skin_col)
+		draw_rect(Rect2(pos.x - 7, pos.y - 27, 14, 12), outline_col)
+		draw_rect(Rect2(pos.x - 6, pos.y - 26, 12, 10), skin_col)
+		draw_rect(Rect2(pos.x - 6, pos.y - 26, 12, 4), hair_col)
+		draw_rect(Rect2(pos.x - 5, pos.y - 20, 2, 2), Color("#F472B6"))
+		draw_rect(Rect2(pos.x + 3, pos.y - 20, 2, 2), Color("#F472B6"))
+		var eye_x2: float = pos.x + dir_x * 2.0
+		draw_rect(Rect2(eye_x2 - 2, pos.y - 21, 2, 2), outline_col)
+		draw_rect(Rect2(eye_x2 + 1, pos.y - 21, 2, 2), outline_col)
+		draw_string(font_bold, pos + Vector2(-4, -8), j_num, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, trim_col)
+		if shake >= 70:
+			_draw_shake_icon(pos + Vector2(6, -32))
+	elif char_style == "arcade_16bit":
+		if jump_h > 4.0:
+			draw_line(pos + Vector2(-4, 2), pos + Vector2(-4, 10), Color("#F8FAFC88"), 1.0)
+			draw_line(pos + Vector2(4, 2), pos + Vector2(4, 10), Color("#F8FAFC88"), 1.0)
+		draw_rect(Rect2(pos.x - 5, pos.y - 10, 10, 10), outline_col)
+		draw_rect(Rect2(pos.x - 4, pos.y - 9, 3, 8), shadow_col)
+		draw_rect(Rect2(pos.x + 1, pos.y - 9, 3, 8), shadow_col)
+		draw_rect(Rect2(pos.x - 4, pos.y - 6, 3, 2), Color("#E2E8F0"))
+		draw_rect(Rect2(pos.x + 1, pos.y - 6, 3, 2), Color("#E2E8F0"))
+		draw_rect(Rect2(pos.x - 4, pos.y - 2, 3, 2), trim_col)
+		draw_rect(Rect2(pos.x + 1, pos.y - 2, 3, 2), trim_col)
+		draw_rect(Rect2(pos.x - 6, pos.y - 21, 12, 12), outline_col)
+		draw_rect(Rect2(pos.x - 5, pos.y - 20, 10, 10), jersey_col)
+		draw_rect(Rect2(pos.x - 5, pos.y - 20, 4, 10), highlight_col)
+		draw_rect(Rect2(pos.x + 2, pos.y - 20, 3, 10), shadow_col)
+		draw_rect(Rect2(pos.x - 1, pos.y - 20, 2, 10), trim_col)
+		var arm_top: float = pos.y - 25.0 if (pose == "spike" or pose == "block" or pose == "set") else pos.y - 19.0
+		draw_rect(Rect2(pos.x + dir_x * 5.0 - 1.0, arm_top, 4, 6), outline_col)
+		draw_rect(Rect2(pos.x + dir_x * 5.0, arm_top + 1.0, 2, 4), skin_col)
+		draw_rect(Rect2(pos.x - 4, pos.y - 30, 8, 9), outline_col)
+		draw_rect(Rect2(pos.x - 3, pos.y - 29, 6, 7), skin_col)
+		draw_rect(Rect2(pos.x - 3, pos.y - 29, 6, 3), hair_col)
+		draw_rect(Rect2(pos.x - 2, pos.y - 29, 2, 1), Color("#FFFFFF66"))
+		draw_rect(Rect2(pos.x + dir_x * 1.0, pos.y - 25, 2, 1), outline_col)
+		draw_string(font_bold, pos + Vector2(-4, -8), j_num, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, trim_col)
+		if shake >= 70:
+			_draw_shake_icon(pos + Vector2(6, -32))
+	else:
+		draw_rect(Rect2(pos.x - 4, pos.y - 8, 8, 8), outline_col)
+		draw_rect(Rect2(pos.x - 3, pos.y - 7, 2, 6), Color("#1E293B"))
+		draw_rect(Rect2(pos.x + 1, pos.y - 7, 2, 6), Color("#1E293B"))
+		draw_rect(Rect2(pos.x - 3, pos.y - 2, 2, 2), trim_col)
+		draw_rect(Rect2(pos.x + 1, pos.y - 2, 2, 2), trim_col)
+		draw_rect(Rect2(pos.x - 5, pos.y - 18, 10, 10), outline_col)
+		draw_rect(Rect2(pos.x - 4, pos.y - 17, 8, 8), jersey_col)
+		draw_rect(Rect2(pos.x - 4, pos.y - 17, 8, 2), highlight_col)
+		var c_arm_y: float = pos.y - 22.0 if (pose == "spike" or pose == "block") else pos.y - 17.0
+		draw_rect(Rect2(pos.x + dir_x * 4.0, c_arm_y, 3, 5), outline_col)
+		draw_rect(Rect2(pos.x + dir_x * 4.0 + 0.5, c_arm_y + 1.0, 2, 3), skin_col)
+		draw_rect(Rect2(pos.x - 5, pos.y - 27, 10, 9), outline_col)
+		draw_rect(Rect2(pos.x - 4, pos.y - 26, 8, 7), skin_col)
+		draw_rect(Rect2(pos.x - 4, pos.y - 26, 8, 3), hair_col)
+		draw_rect(Rect2(pos.x + dir_x * 1.5, pos.y - 22, 1.5, 1.5), outline_col)
+		var bar_w: float = 12.0
+		var stam_ratio_c: float = clampf(stamina / 100.0, 0.1, 1.0)
+		var bar_col_c: Color = Color("#22C55E") if stamina >= 60.0 else (Color("#F59E0B") if stamina >= 40.0 else Color("#EF4444"))
+		draw_rect(Rect2(base_pos.x - 6.0, base_pos.y + 2.0, bar_w, 2.0), Color("#0F172ACC"))
+		draw_rect(Rect2(base_pos.x - 6.0, base_pos.y + 2.0, bar_w * stam_ratio_c, 2.0), bar_col_c)
+		draw_string(font_bold, base_pos + Vector2(-5, -29 - jump_h), role, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#E2E8F0CC"))
+
+
+func _draw_sd_status_icons(
+	pos: Vector2,
+	base_pos: Vector2,
+	stamina: float,
+	shake: int,
+	weak_blk: bool,
+	is_target: bool
+) -> void:
+	# 1. 탈진 (물방울 💦)
+	if stamina < 40.0:
+		var sx: float = pos.x - 13.0
+		var sy: float = pos.y - 23.0
+		draw_rect(Rect2(sx + 1, sy, 2, 2), Color("#38BDF8"))
+		draw_rect(Rect2(sx, sy + 2, 4, 3), Color("#0EA5E9"))
+		draw_rect(Rect2(sx + 1, sy + 3, 1, 1), Color("#E0F2FE"))
+
+	# 2. 흔들림 (보라·적색 소용돌이 🌀)
+	if shake >= 70:
+		_draw_shake_icon(pos + Vector2(8.0, -27.0))
+
+	# 3. 블록 약점 (깨진 방패 🛡️💔)
+	if weak_blk:
+		var bx: float = pos.x - 14.0
+		var by: float = pos.y - 13.0
+		draw_rect(Rect2(bx, by, 6, 5), Color("#F59E0B"))
+		draw_rect(Rect2(bx + 1, by + 5, 4, 2), Color("#D97706"))
+		draw_line(Vector2(bx + 1, by + 1), Vector2(bx + 4, by + 5), Color("#DC2626"), 1.5)
+
+	# 4. 목적타 타겟 (붉은 과녁 🎯)
+	if is_target:
+		var tc: Vector2 = base_pos + Vector2(0.0, -13.0)
+		draw_arc(tc, 11.0, 0.0, TAU, 16, Color("#EF4444"), 1.2)
+		draw_arc(tc, 7.0, 0.0, TAU, 12, Color("#FCA5A5"), 1.0)
+		draw_line(tc + Vector2(-13, 0), tc + Vector2(-9, 0), Color("#EF4444"), 1.2)
+		draw_line(tc + Vector2(9, 0), tc + Vector2(13, 0), Color("#EF4444"), 1.2)
+		draw_line(tc + Vector2(0, -13), tc + Vector2(0, -9), Color("#EF4444"), 1.2)
+		draw_line(tc + Vector2(0, 9), tc + Vector2(0, 13), Color("#EF4444"), 1.2)
+
+
+func _draw_shake_icon(top_left: Vector2) -> void:
+	draw_rect(Rect2(top_left, Vector2(7, 7)), Color("#7F1D1D"))
+	draw_rect(Rect2(top_left + Vector2(1, 1), Vector2(5, 5)), Color("#EF4444"))
+	draw_rect(Rect2(top_left + Vector2(2, 2), Vector2(3, 3)), Color("#C084FC"))
+	draw_rect(Rect2(top_left + Vector2(3, 3), Vector2(1, 1)), Color("#FFFFFF"))
+
+
+func _draw_ball_and_trajectory(char_style: String) -> void:
+	var ground_pos: Vector2
+	var z_h: float
+	if _bounce_active:
+		ground_pos = _bounce_start.lerp(_bounce_target, _bounce_t)
+		z_h = 4.0 * _bounce_peak * _bounce_t * (1.0 - _bounce_t)
+	else:
+		var t: float = _ball_t
+		ground_pos = _ball_start.lerp(_ball_target, t)
+		z_h = 4.0 * _ball_peak * t * (1.0 - t)
+
+	var ball_pos: Vector2 = ground_pos - Vector2(0.0, z_h)
+	var sh_scale: float = clampf(1.0 - z_h * 0.008, 0.45, 1.0)
+	draw_circle(ground_pos, 4.5 * sh_scale, Color(0, 0, 0, 0.30))
+
+	if not _bounce_active:
+		if char_style == "retro_chibi":
+			for i in range(1, 6):
+				var pt_t: float = maxf(0.0, _ball_t - float(i) * 0.08)
+				var b_p: Vector2 = _ball_start.lerp(_ball_target, pt_t) - Vector2(0.0, 4.0 * _ball_peak * pt_t * (1.0 - pt_t))
+				draw_circle(b_p, 1.5, Color("#FFFBF0CC"))
+		elif char_style == "arcade_16bit" or char_style == "sd_chibi":
+			for i in range(1, 4):
+				var pt_t: float = maxf(0.0, _ball_t - float(i) * 0.07)
+				var b_p: Vector2 = _ball_start.lerp(_ball_target, pt_t) - Vector2(0.0, 4.0 * _ball_peak * pt_t * (1.0 - pt_t))
+				draw_circle(b_p, 3.8 - float(i) * 0.7, Color(0.98, 0.80, 0.08, 0.36 - float(i) * 0.08))
+		else:
+			for i in range(8):
+				var st_t: float = float(i) / 8.0
+				var b_p: Vector2 = _ball_start.lerp(_ball_target, st_t) - Vector2(0.0, 4.0 * _ball_peak * st_t * (1.0 - st_t))
+				draw_circle(b_p, 1.2, Color("#38BDF888"))
+			draw_arc(_ball_target, 7.0, 0.0, TAU, 16, Color("#38BDF8AA"), 1.0)
+
+	# 배구공 본체
+	draw_circle(ball_pos, 5.2, Color("#0F172A"))
+	draw_circle(ball_pos, 4.2, Color("#FFFFFF"))
+	draw_rect(Rect2(ball_pos.x - 3, ball_pos.y - 2, 3, 4), Color("#2563EB"))
+	draw_rect(Rect2(ball_pos.x, ball_pos.y - 1, 3, 3), Color("#FACC15"))
+
+
+func _draw_impact_ring(char_style: String) -> void:
+	if _impact_timer <= 0.0:
+		return
+	var alpha: float = clampf(_impact_timer / 0.55, 0.0, 1.0)
+	var radius: float = 6.0 + (1.0 - alpha) * 12.0
+	var ring_col: Color = Color(1.0, 0.92, 0.4, alpha) if char_style != "modern_tactical" else Color(0.22, 0.74, 0.97, alpha)
+	draw_arc(_impact_pos, radius, 0.0, TAU, 18, ring_col, 2.0)
+	if _impact_text != "":
+		draw_string(font_bold, _impact_pos + Vector2(-12, -10), _impact_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#EF4444"))
+
+
+func _draw_dual_channel_callouts(_char_style: String) -> void:
+	var draw_keys: Array[String] = ["home_defense", "home_offense", "away_defense", "away_offense"]
+	var placed_rects: Array[Rect2] = []
+	for item in _last_drawn_players:
+		var pv: Vector2 = item["pos"] as Vector2
+		var p_jump: float = float(_player_jumps.get(str(item["pid"]), 0.0))
+		placed_rects.append(Rect2(pv.x - 14.0, pv.y - p_jump - 38.0, 28.0, 40.0))
+	var font_size: int = 9
+
+	for ch_key in draw_keys:
+		var slot: Dictionary = _callouts.get(ch_key, {}) as Dictionary
+		if slot.is_empty():
+			continue
+
+		var txt: String = str(slot.get("text", ""))
+		if txt == "":
+			continue
+		var style_tag: String = str(slot.get("style", "routine"))
+		var pid: String = str(slot.get("player_id", ""))
+		var team: String = "home" if ch_key.begins_with("home") else "away"
+		var anchor: Vector2 = _find_player_screen_pos(team, pid) if pid != "" else _court_point(-0.45 if team == "home" else 0.45, 0.5)
+		var jump_h: float = float(_player_jumps.get(pid, 0.0)) if pid != "" else 0.0
+		var t_left: float = float(slot.get("timer", 1.0))
+		var max_t: float = maxf(0.1, float(slot.get("max_time", 2.0)))
+		var lift: float = clampf((max_t - t_left) * 10.0, 0.0, 5.0)
+		var alpha: float = 1.0 if _showcase_frozen else clampf(t_left / 0.25, 0.0, 1.0)
+
+		var text_size: Vector2 = font_bold.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+		var tw: float = text_size.x
+		var th: float = 12.0
+		var base_y: float = anchor.y - jump_h - 42.0 - lift
+		var out_dir: float = -1.0 if team == "home" else 1.0
+		var side_off: float = tw * 0.5 + 20.0
+		var candidates: Array[Vector2] = [
+			Vector2(anchor.x, base_y),
+			Vector2(anchor.x, anchor.y + 16.0),
+			Vector2(anchor.x + out_dir * side_off, anchor.y - 14.0),
+			Vector2(anchor.x + out_dir * (tw * 0.5 + 14.0), base_y),
+			Vector2(anchor.x - out_dir * side_off, anchor.y - 14.0),
+			Vector2(anchor.x + out_dir * side_off, anchor.y - 4.0),
+			Vector2(anchor.x, base_y - 16.0),
+			Vector2(anchor.x, 54.0)
+		]
+
+		var min_cx: float = (8.0 if team == "home" else 326.0) + tw * 0.5
+		var max_cx: float = (314.0 if team == "home" else 632.0) - tw * 0.5
+		var chosen_cx: float = clampf(anchor.x, min_cx, max_cx)
+		var chosen_cy: float = clampf(base_y, 54.0, 246.0)
+		var chosen_rect: Rect2 = Rect2(chosen_cx - tw * 0.5, chosen_cy - th, tw + 4.0, th + 2.0)
+		for pt in candidates:
+			var cx_c: float = clampf(pt.x, min_cx, max_cx)
+			var cy_c: float = clampf(pt.y, 54.0, 246.0)
+			var r_c: Rect2 = Rect2(cx_c - tw * 0.5, cy_c - th, tw + 4.0, th + 2.0)
+			var hits: bool = false
+			for pr in placed_rects:
+				if r_c.intersects(pr):
+					hits = true
+					break
+			if not hits:
+				chosen_cx = cx_c
+				chosen_cy = cy_c
+				chosen_rect = r_c
+				break
+
+		placed_rects.append(chosen_rect)
+		var draw_pt: Vector2 = Vector2(chosen_cx - tw * 0.5, chosen_cy)
+		var ol_col: Color = Color(0.118, 0.086, 0.141, alpha)
+		var fg_col: Color = _get_callout_text_color(style_tag)
+		fg_col.a = alpha
+
+		for ox in [-1.0, 0.0, 1.0]:
+			for oy in [-1.0, 0.0, 1.0]:
+				if ox == 0.0 and oy == 0.0:
+					continue
+				draw_string(font_bold, draw_pt + Vector2(ox, oy), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ol_col)
+		draw_string(font_bold, draw_pt, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, fg_col)
+
+
+func _get_callout_text_color(style_tag: String) -> Color:
+	if style_tag == "super":
+		return Color("#FB923C")
+	if style_tag == "good":
+		return Color("#86EFAC")
+	if style_tag == "warn":
+		return Color("#FDE047")
+	if style_tag == "bad":
+		return Color("#FCA5A5")
+	return Color("#FFFFFF")
+
+
+func _get_callout_accent(style_tag: String, ch_key: String) -> Color:
+	if style_tag == "bad":
+		return Color("#EF4444")
+	if style_tag == "warn":
+		return Color("#F59E0B")
+	if style_tag == "super":
+		return Color("#A855F7")
+	if style_tag == "good":
+		return Color("#10B981")
+	if ch_key.ends_with("defense"):
+		return Color("#38BDF8")
+	return Color("#94A3B8")
+
+
+func _get_slot_screen_pos(team: String, slot_idx: int, pid: String) -> Vector2:
+	var base_coord: Vector2 = HOME_SLOT_COORDS[slot_idx]
+	var nx: float = base_coord.x if team == "home" else -base_coord.x
+	var ny: float = base_coord.y if team == "home" else (1.0 - base_coord.y)
+	# 후위 세터 전위 침투(Penetration) 부드러운 보간 이동
+	if pid != "" and pid == _penetration_pid and _penetration_progress > 0.0:
+		var target_nx: float = -0.14 if team == "home" else 0.14
+		var target_ny: float = 0.62 if team == "home" else 0.38
+		nx = lerpf(nx, target_nx, _penetration_progress)
+		ny = lerpf(ny, target_ny, _penetration_progress)
+	return _court_point(nx, ny)
+
+
+func _find_player_screen_pos(team: String, pid: String) -> Vector2:
+	if engine != null:
+		var court: Array[String] = engine.home_rot.get_active_court_ids(engine.players_db, engine.serving_team == "home") if team == "home" else engine.away_rot.get_active_court_ids(engine.players_db, engine.serving_team == "away")
+		var idx: int = court.find(pid)
+		if idx != -1:
+			return _get_slot_screen_pos(team, idx, pid)
+	return _court_point(-0.5 if team == "home" else 0.5, 0.5)
+
+
+func _court_point(nx: float, ny: float) -> Vector2:
+	var y: float = lerpf(COURT_TOP_Y, COURT_BOT_Y, ny)
+	var half_w: float = lerpf(TOP_HALF_W, BOT_HALF_W, ny)
+	var x: float = CENTER_X + nx * half_w
+	return Vector2(x, y)
+
+
+## TitleView / ScoutingView / LockerRoomView / MatchView 공용 진짜 던그리드(Dungreed) 스타일 1.5~2등신 SD 캐릭터 렌더러
+static func _sd_px(
+	canvas: CanvasItem,
+	anchor: Vector2,
+	lx: float,
+	ly: float,
+	lw: float,
+	lh: float,
+	s: float,
+	sx: float,
+	sy: float,
+	col: Color
+) -> void:
+	canvas.draw_rect(Rect2(anchor.x + lx * s * sx, anchor.y + ly * s * sy, lw * s * sx, lh * s * sy), col)
+
+
+static func _sd_hair_back(
+	canvas: CanvasItem,
+	anchor: Vector2,
+	style: int,
+	dir_x: float,
+	s: float,
+	sx: float,
+	sy: float,
+	ol: Color,
+	hair_col: Color,
+	trim_col: Color,
+	anim_time: float
+) -> void:
+	var h_back: Color = hair_col.darkened(0.24)
+	var sway: float = sin(anim_time * 6.0) * 1.0
+	# 머리 뒤~어깨 상단까지 감싸 내려오는 풍성한 뒷머리 실루엣 (뚜껑 방지)
+	var drop_y: float = -7.6 if style == 5 else (-8.8 if (style == 1 or style == 2 or style == 4) else -9.4)
+	var span_h: float = drop_y + 20.5
+	_sd_px(canvas, anchor, -7.2, -20.5, 14.4, span_h + 1.0, s, sx, sy, ol)
+	_sd_px(canvas, anchor, -6.2, -19.8, 12.4, span_h, s, sx, sy, h_back)
+
+	# 단발 웨이브(5)는 어깨선에서 바깥쪽으로 살짝 퍼지는 풍성한 웨이브
+	if style == 5:
+		_sd_px(canvas, anchor, -8.2, -13.5, 2.4, 6.2, s, sx, sy, ol)
+		_sd_px(canvas, anchor, 5.8, -13.5, 2.4, 6.2, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -7.3, -12.8, 2.0, 4.8, s, sx, sy, h_back)
+		_sd_px(canvas, anchor, 5.3, -12.8, 2.0, 4.8, s, sx, sy, h_back)
+
+	# 묶음머리(3): 뒤쪽에서 찰랑이는 포니테일
+	if style == 3:
+		var tx: float = -dir_x * 7.2
+		_sd_px(canvas, anchor, tx - 2.0, -19.8 + sway * 0.4, 4.0, 5.5, s, sx, sy, ol)
+		_sd_px(canvas, anchor, tx - dir_x * 2.2 - 1.5, -16.8 + sway, 3.0, 5.8, s, sx, sy, ol)
+		_sd_px(canvas, anchor, tx - 1.2, -19.0 + sway * 0.4, 2.4, 4.2, s, sx, sy, hair_col)
+		_sd_px(canvas, anchor, tx - dir_x * 1.9 - 0.8, -16.2 + sway, 1.8, 4.4, s, sx, sy, h_back)
+		_sd_px(canvas, anchor, -dir_x * 5.8 - 0.7, -19.2, 1.4, 1.5, s, sx, sy, trim_col)
+
+
+static func _sd_hair_front(
+	canvas: CanvasItem,
+	anchor: Vector2,
+	style: int,
+	dir_x: float,
+	s: float,
+	sx: float,
+	sy: float,
+	ol: Color,
+	hair_col: Color
+) -> void:
+	var h_hi: Color = hair_col.lightened(0.26)
+	var h_sh: Color = hair_col.darkened(0.24)
+
+	# 공통 외곽 상단 크라운(이마 위까지 내려옴) & 양볼·어깨 감싸는 옆머리
+	if style == 0:
+		# 0: 앞머리 삐죽형 (던그리드 풍성 삐죽 앞머리 + 어깨선 옆머리)
+		_sd_px(canvas, anchor, -5.6, -23.0, 11.2, 5.2, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -6.8, -21.2, 13.6, 5.0, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -3.8, -24.8, 2.4, 2.2, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -0.4, -25.2, 2.8, 2.6, s, sx, sy, ol)
+		_sd_px(canvas, anchor, 2.8, -24.0, 2.0, 2.0, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -5.0, -22.2, 10.0, 4.6, s, sx, sy, hair_col)
+		_sd_px(canvas, anchor, -6.0, -20.5, 12.0, 3.6, s, sx, sy, hair_col)
+		_sd_px(canvas, anchor, -3.2, -24.0, 1.6, 2.0, s, sx, sy, hair_col)
+		_sd_px(canvas, anchor, 0.2, -24.4, 1.8, 2.4, s, sx, sy, hair_col)
+		_sd_px(canvas, anchor, 3.0, -23.3, 1.2, 1.5, s, sx, sy, hair_col)
+		# 눈 위까지 내려오는 삐죽 앞머리 가닥 + 양볼 옆머리
+		_sd_px(canvas, anchor, -4.6, -17.6, 2.2, 2.2, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, -1.0, -17.6, 2.2, 2.6, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, 2.4, -17.6, 2.2, 2.0, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, -6.2, -19.0, 2.0, 9.2, s, sx, sy, ol)
+		_sd_px(canvas, anchor, 4.2, -19.0, 2.0, 9.2, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -5.8, -18.8, 1.6, 8.2, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, 4.2, -18.8, 1.6, 8.2, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, -3.2, -21.4, 5.6, 1.1, s, sx, sy, h_hi)
+	elif style == 1:
+		# 1: 덮수룩형 (이마와 양볼, 어깨 위쪽을 포근히 감싸는 덥수룩 머리)
+		_sd_px(canvas, anchor, -5.8, -23.2, 11.6, 5.8, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -7.0, -21.4, 14.0, 5.8, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -5.2, -22.2, 10.4, 5.2, s, sx, sy, hair_col)
+		_sd_px(canvas, anchor, -6.2, -20.6, 12.4, 4.4, s, sx, sy, hair_col)
+		_sd_px(canvas, anchor, -5.8, -17.0, 11.6, 1.6, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, -6.4, -18.5, 2.2, 9.4, s, sx, sy, ol)
+		_sd_px(canvas, anchor, 4.2, -18.5, 2.2, 9.4, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -5.9, -18.2, 1.8, 8.4, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, 4.1, -18.2, 1.8, 8.4, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, -3.6, -21.4, 6.8, 1.2, s, sx, sy, h_hi)
+	elif style == 2:
+		# 2: 가르마형 (7:3 비대칭 스윕 + 턱·어깨선까지 내려오는 옆머리)
+		_sd_px(canvas, anchor, -5.6, -23.0, 11.2, 5.2, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -6.8, -21.2, 13.6, 5.0, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -5.0, -22.0, 10.0, 4.6, s, sx, sy, hair_col)
+		_sd_px(canvas, anchor, -6.0, -20.5, 12.0, 3.4, s, sx, sy, hair_col)
+		if dir_x >= 0.0:
+			_sd_px(canvas, anchor, -5.4, -17.8, 6.8, 2.2, s, sx, sy, h_sh)
+			_sd_px(canvas, anchor, 2.4, -17.8, 3.4, 1.4, s, sx, sy, h_sh)
+		else:
+			_sd_px(canvas, anchor, -1.4, -17.8, 6.8, 2.2, s, sx, sy, h_sh)
+			_sd_px(canvas, anchor, -5.8, -17.8, 3.4, 1.4, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, -6.2, -18.8, 2.0, 9.5, s, sx, sy, ol)
+		_sd_px(canvas, anchor, 4.2, -18.8, 2.0, 9.5, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -5.8, -18.5, 1.6, 8.5, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, 4.2, -18.5, 1.6, 8.5, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, -3.2, -21.4, 5.8, 1.1, s, sx, sy, h_hi)
+	elif style == 3:
+		# 3: 묶음머리 (이마 덮는 잔머리 + 어깨 감싸는 옆머리, 뒤 포니테일 연계)
+		_sd_px(canvas, anchor, -5.6, -23.0, 11.2, 5.2, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -6.8, -21.2, 13.6, 4.8, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -5.0, -22.0, 10.0, 4.4, s, sx, sy, hair_col)
+		_sd_px(canvas, anchor, -6.0, -20.5, 12.0, 3.2, s, sx, sy, hair_col)
+		_sd_px(canvas, anchor, -4.4, -17.6, 8.8, 1.5, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, -6.2, -18.8, 2.0, 8.8, s, sx, sy, ol)
+		_sd_px(canvas, anchor, 4.2, -18.8, 2.0, 8.8, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -5.8, -18.5, 1.6, 7.8, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, 4.2, -18.5, 1.6, 7.8, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, -3.0, -21.4, 5.8, 1.1, s, sx, sy, h_hi)
+	elif style == 4:
+		# 4: 투블럭 숏컷 (깔끔히 이마를 덮는 앞머리 + 볼과 목을 감싸는 사이드)
+		_sd_px(canvas, anchor, -5.4, -22.8, 10.8, 5.0, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -6.5, -21.0, 13.0, 4.6, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -4.8, -21.8, 9.6, 4.2, s, sx, sy, hair_col)
+		_sd_px(canvas, anchor, -5.6, -20.4, 11.2, 3.0, s, sx, sy, hair_col)
+		_sd_px(canvas, anchor, -4.8, -17.6, 9.6, 1.4, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, -6.0, -18.6, 1.9, 8.2, s, sx, sy, ol)
+		_sd_px(canvas, anchor, 4.1, -18.6, 1.9, 8.2, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -5.6, -18.4, 1.5, 7.2, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, 4.1, -18.4, 1.5, 7.2, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, -2.8, -21.3, 5.2, 1.0, s, sx, sy, h_hi)
+	elif style == 5:
+		# 5: 단발 웨이브 (양볼을 지나 어깨·가슴 상단까지 자연스럽게 감싸는 풍성한 단발)
+		_sd_px(canvas, anchor, -5.8, -23.2, 11.6, 5.4, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -7.0, -21.4, 14.0, 5.4, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -5.2, -22.2, 10.4, 4.8, s, sx, sy, hair_col)
+		_sd_px(canvas, anchor, -6.2, -20.6, 12.4, 3.6, s, sx, sy, hair_col)
+		_sd_px(canvas, anchor, -4.6, -17.6, 9.2, 1.6, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, -6.8, -18.8, 2.4, 11.2, s, sx, sy, ol)
+		_sd_px(canvas, anchor, 4.4, -18.8, 2.4, 11.2, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -6.2, -18.5, 2.0, 10.2, s, sx, sy, hair_col)
+		_sd_px(canvas, anchor, 4.2, -18.5, 2.0, 10.2, s, sx, sy, hair_col)
+		_sd_px(canvas, anchor, -6.0, -10.5, 1.8, 2.2, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, 4.2, -10.5, 1.8, 2.2, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, -3.5, -21.4, 6.4, 1.1, s, sx, sy, h_hi)
+	else:
+		# 6: 올백 / 리젠트 (앞머리 볼륨 + 풍성하게 어깨까지 내려오는 옆/뒷머리)
+		_sd_px(canvas, anchor, -5.0, -24.4, 10.0, 5.8, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -6.6, -21.4, 13.2, 4.4, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -4.4, -23.6, 8.8, 5.0, s, sx, sy, hair_col)
+		_sd_px(canvas, anchor, dir_x * 0.6 - 2.6, -24.2, 5.2, 2.0, s, sx, sy, hair_col.lightened(0.08))
+		_sd_px(canvas, anchor, -6.0, -19.0, 2.0, 9.0, s, sx, sy, ol)
+		_sd_px(canvas, anchor, 4.0, -19.0, 2.0, 9.0, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -5.6, -18.8, 1.6, 8.0, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, 4.0, -18.8, 1.6, 8.0, s, sx, sy, h_sh)
+		_sd_px(canvas, anchor, dir_x * 0.6 - 1.6, -23.2, 3.6, 1.1, s, sx, sy, h_hi)
+
+
+static func _sd_accessory_front(
+	canvas: CanvasItem,
+	anchor: Vector2,
+	accessory: int,
+	dir_x: float,
+	s: float,
+	sx: float,
+	sy: float,
+	ol: Color,
+	jersey_col: Color
+) -> void:
+	# 액세서리는 헤어밴드(1)와 스포츠 고글(2) 2종만 허용 (0: 깔끔한 기본 유니폼)
+	if accessory == 1:
+		var band_col: Color = Color("#F43F5E") if jersey_col.r < 0.55 else Color("#FACC15")
+		_sd_px(canvas, anchor, -6.4, -19.8, 12.8, 2.1, s, sx, sy, ol)
+		_sd_px(canvas, anchor, -5.8, -19.3, 11.6, 1.2, s, sx, sy, band_col)
+		_sd_px(canvas, anchor, dir_x * 1.2 - 1.4, -19.3, 2.8, 0.7, s, sx, sy, Color("#FFFFFFBB"))
+	elif accessory == 2:
+		_sd_px(canvas, anchor, -6.4, -21.0, 12.8, 1.5, s, sx, sy, ol)
+		var gx: float = dir_x * 1.1
+		_sd_px(canvas, anchor, gx - 4.4, -21.8, 4.0, 2.8, s, sx, sy, ol)
+		_sd_px(canvas, anchor, gx + 0.4, -21.8, 4.0, 2.8, s, sx, sy, ol)
+		_sd_px(canvas, anchor, gx - 3.7, -21.1, 2.6, 1.6, s, sx, sy, Color("#38BDF8"))
+		_sd_px(canvas, anchor, gx + 1.1, -21.1, 2.6, 1.6, s, sx, sy, Color("#38BDF8"))
+		_sd_px(canvas, anchor, gx - 3.4, -21.0, 0.9, 0.8, s, sx, sy, Color("#FFFFFF"))
+		_sd_px(canvas, anchor, gx + 1.4, -21.0, 0.9, 0.8, s, sx, sy, Color("#FFFFFF"))
+
+
+static func _sd_attached_arms(
+	canvas: CanvasItem,
+	anchor: Vector2,
+	pose: String,
+	dir_x: float,
+	s: float,
+	sx: float,
+	sy: float,
+	ol: Color,
+	jersey_col: Color,
+	shadow_col: Color,
+	skin_col: Color
+) -> void:
+	# idle: 몸통 옆선에 차분히 붙은 일체형 팔 (붕 뜬 주먹 없음)
+	# 스파이크/블로킹/리시브/토스: 어깨와 한 외곽선으로 이어져 뻗어 나오는 팔
+	var sh_x: float = dir_x * 4.5
+	var back_x: float = -dir_x * 5.2
+
+	if pose == "spike":
+		# 반대팔은 몸통 옆에 차분히 밀착
+		_sd_px(canvas, anchor, back_x - 1.2, -10.2, 2.4, 5.2, s, sx, sy, ol)
+		_sd_px(canvas, anchor, back_x - 0.6, -9.6, 1.4, 2.4, s, sx, sy, shadow_col)
+		_sd_px(canvas, anchor, back_x - 0.6, -7.2, 1.4, 1.6, s, sx, sy, skin_col)
+		# 타구팔: 어깨(torso 연결)에서 옆으로 나와 얼굴·옆머리를 가리지 않고 위로 뻗음
+		var sx_out: float = dir_x * 6.8
+		var sh_span_x: float = 4.2 if dir_x >= 0.0 else -8.2
+		_sd_px(canvas, anchor, sh_span_x, -11.4, 4.0, 3.4, s, sx, sy, ol)
+		_sd_px(canvas, anchor, sx_out - 1.6, -19.2, 3.2, 10.6, s, sx, sy, ol)
+		_sd_px(canvas, anchor, sh_x - (0.3 if dir_x >= 0.0 else 2.2), -10.6, 2.5, 2.0, s, sx, sy, jersey_col)
+		_sd_px(canvas, anchor, sx_out - 0.9, -18.4, 1.8, 8.2, s, sx, sy, skin_col)
+	elif pose == "block":
+		# 블로킹: 어깨에서 바깥·위쪽으로 이어져 얼굴/고글을 가리지 않고 두 팔을 올림
+		_sd_px(canvas, anchor, back_x - 1.2, -10.2, 2.4, 5.0, s, sx, sy, ol)
+		_sd_px(canvas, anchor, back_x - 0.6, -9.6, 1.4, 2.2, s, sx, sy, shadow_col)
+		_sd_px(canvas, anchor, back_x - 0.6, -7.4, 1.4, 1.5, s, sx, sy, skin_col)
+		var bx_out: float = dir_x * 7.2
+		var b_span_x: float = 4.2 if dir_x >= 0.0 else -8.6
+		_sd_px(canvas, anchor, b_span_x, -11.6, 4.4, 3.6, s, sx, sy, ol)
+		_sd_px(canvas, anchor, bx_out - 1.8, -20.0, 3.6, 11.2, s, sx, sy, ol)
+		_sd_px(canvas, anchor, sh_x - (0.3 if dir_x >= 0.0 else 2.4), -10.8, 2.7, 2.2, s, sx, sy, jersey_col)
+		_sd_px(canvas, anchor, bx_out - 1.0, -19.2, 1.8, 8.8, s, sx, sy, skin_col)
+		_sd_px(canvas, anchor, bx_out + (0.6 if dir_x >= 0.0 else -1.8), -18.6, 1.2, 7.6, s, sx, sy, skin_col.darkened(0.16))
+	elif pose == "set":
+		# 토스: 어깨에서 바깥·위로 연결
+		var tx_out: float = dir_x * 6.8
+		var t_span_x: float = 4.2 if dir_x >= 0.0 else -8.2
+		_sd_px(canvas, anchor, t_span_x, -11.2, 4.0, 3.2, s, sx, sy, ol)
+		_sd_px(canvas, anchor, tx_out - 1.6, -15.8, 3.2, 7.2, s, sx, sy, ol)
+		_sd_px(canvas, anchor, sh_x - (0.3 if dir_x >= 0.0 else 2.2), -10.5, 2.5, 2.0, s, sx, sy, jersey_col)
+		_sd_px(canvas, anchor, tx_out - 0.9, -15.0, 1.8, 5.0, s, sx, sy, skin_col)
+	elif pose == "receive" or pose == "dig":
+		# 리시브/디그: 어깨에서 앞쪽으로 팔을 뻗어 언더핸드 자세 연결
+		var rx0: float = sh_x - 0.8 if dir_x >= 0.0 else sh_x - 4.4
+		_sd_px(canvas, anchor, rx0, -9.2, 5.2, 3.8, s, sx, sy, ol)
+		_sd_px(canvas, anchor, sh_x - (0.3 if dir_x >= 0.0 else 1.7), -8.6, 2.0, 2.4, s, sx, sy, jersey_col)
+		_sd_px(canvas, anchor, sh_x + dir_x * 2.2 - 1.5, -8.2, 3.0, 2.0, s, sx, sy, skin_col)
+	else:
+		# idle: 양팔 모두 몸통 옆선에 차분히 붙어 일체형 외곽선 유지
+		_sd_px(canvas, anchor, -6.2, -10.2, 2.0, 5.4, s, sx, sy, ol)
+		_sd_px(canvas, anchor, 4.2, -10.2, 2.0, 5.4, s, sx, sy, ol)
+		var l_sleeve: Color = shadow_col if dir_x >= 0.0 else jersey_col
+		var r_sleeve: Color = jersey_col if dir_x >= 0.0 else shadow_col
+		_sd_px(canvas, anchor, -5.4, -9.6, 1.3, 2.5, s, sx, sy, l_sleeve)
+		_sd_px(canvas, anchor, 4.1, -9.6, 1.3, 2.5, s, sx, sy, r_sleeve)
+		_sd_px(canvas, anchor, -5.4, -7.1, 1.2, 1.6, s, sx, sy, skin_col)
+		_sd_px(canvas, anchor, 4.2, -7.1, 1.2, 1.6, s, sx, sy, skin_col)
+
+
+static func clear_sprite_sheet_cache() -> void:
+	_modular_checked = false
+	_mannequin_base_img = null
+	_hair_base_img = null
+	_tinted_body_cache.clear()
+	_tinted_hair_cache.clear()
+	_sprite_sheet_checked = false
+	_sprite_sheet_tex = null
+
+
+static func _load_sheet_image(res_path: String) -> Image:
+	var img: Image = null
+	if ResourceLoader.exists(res_path):
+		var loaded: Resource = ResourceLoader.load(res_path)
+		if loaded is Texture2D:
+			img = (loaded as Texture2D).get_image()
+	if img == null and FileAccess.file_exists(res_path):
+		var abs_path: String = ProjectSettings.globalize_path(res_path)
+		img = Image.load_from_file(abs_path)
+	if img != null and not img.is_empty():
+		if img.get_format() != Image.FORMAT_RGBA8:
+			img.convert(Image.FORMAT_RGBA8)
+		return img
+	return null
+
+
+static func _ensure_modular_sheets_loaded() -> bool:
+	if _modular_checked:
+		return _mannequin_base_img != null and _hair_base_img != null
+	_modular_checked = true
+	_mannequin_base_img = _load_sheet_image(BALD_MANNEQUIN_SHEET_PATH)
+	_hair_base_img = _load_sheet_image(HAIR_PIECES_SHEET_PATH)
+	return _mannequin_base_img != null and _hair_base_img != null
+
+
+static func _get_tinted_body_texture(team_color: Color) -> Texture2D:
+	var key: String = team_color.to_html(false)
+	if _tinted_body_cache.has(key):
+		return _tinted_body_cache[key] as Texture2D
+
+	var out_img: Image = _mannequin_base_img.duplicate() as Image
+	var w: int = out_img.get_width()
+	var h: int = out_img.get_height()
+	var cell_w: int = maxi(1, w / MANNEQUIN_FRAME_COUNT)
+
+	for y in range(h):
+		for x in range(w):
+			var frame_c: int = x / cell_w
+			var in_uniform_y: bool = (y >= 24 and y <= 36) if frame_c == 3 else (y >= 31 and y <= 41)
+			if not in_uniform_y:
+				continue
+			var px: Color = out_img.get_pixel(x, y)
+			if px.a < 0.1:
+				continue
+			var max_c: float = maxf(px.r, maxf(px.g, px.b))
+			var min_c: float = minf(px.r, minf(px.g, px.b))
+			var sat: float = max_c - min_c
+			var lum: float = (px.r + px.g + px.b) / 3.0
+			# 흰색/연회색 유니폼 영역만 팀 컬러로 틴트 (#1E1624 외곽선·피부색·하얀 신발 보존)
+			if sat <= 0.16 and lum >= 0.42:
+				var shade: float = clampf(lum * 1.06, 0.38, 1.10)
+				var tinted: Color = Color(
+					minf(1.0, team_color.r * shade),
+					minf(1.0, team_color.g * shade),
+					minf(1.0, team_color.b * shade),
+					px.a
+				)
+				out_img.set_pixel(x, y, tinted)
+
+	var tex: ImageTexture = ImageTexture.create_from_image(out_img)
+	_tinted_body_cache[key] = tex
+	return tex
+
+
+static func _get_tinted_hair_texture(hair_color: Color) -> Texture2D:
+	var key: String = hair_color.to_html(false)
+	if _tinted_hair_cache.has(key):
+		return _tinted_hair_cache[key] as Texture2D
+
+	var out_img: Image = _hair_base_img.duplicate() as Image
+	var w: int = out_img.get_width()
+	var h: int = out_img.get_height()
+
+	for y in range(h):
+		for x in range(w):
+			var px: Color = out_img.get_pixel(x, y)
+			if px.a < 0.1:
+				continue
+			var lum: float = (px.r + px.g + px.b) / 3.0
+			# 짙은 외곽선(#1E1624 등)은 그대로 보존하고 밝기 계조만 헤어 컬러로 틴트
+			if lum < 0.30:
+				continue
+			var t: float = clampf((lum - 0.30) / 0.65, 0.0, 1.0)
+			var shade: float = lerpf(0.62, 1.38, t)
+			var hi_boost: float = maxf(0.0, t - 0.68) * 0.20
+			var tinted: Color = Color(
+				clampf(hair_color.r * shade + hi_boost, 0.0, 1.0),
+				clampf(hair_color.g * shade + hi_boost, 0.0, 1.0),
+				clampf(hair_color.b * shade + hi_boost, 0.0, 1.0),
+				px.a
+			)
+			out_img.set_pixel(x, y, tinted)
+
+	var tex: ImageTexture = ImageTexture.create_from_image(out_img)
+	_tinted_hair_cache[key] = tex
+	return tex
+
+
+static func get_external_sprite_sheet() -> Texture2D:
+	if _sprite_sheet_checked:
+		return _sprite_sheet_tex
+	_sprite_sheet_checked = true
+	if ResourceLoader.exists(EXTERNAL_SPRITE_SHEET_PATH):
+		var loaded: Resource = ResourceLoader.load(EXTERNAL_SPRITE_SHEET_PATH)
+		if loaded is Texture2D:
+			_sprite_sheet_tex = loaded as Texture2D
+	if _sprite_sheet_tex == null and FileAccess.file_exists(EXTERNAL_SPRITE_SHEET_PATH):
+		var abs_path: String = ProjectSettings.globalize_path(EXTERNAL_SPRITE_SHEET_PATH)
+		var img: Image = Image.load_from_file(abs_path)
+		if img != null and not img.is_empty():
+			_sprite_sheet_tex = ImageTexture.create_from_image(img)
+	return _sprite_sheet_tex
+
+
+static func draw_sd_character_sprite(
+	canvas: CanvasItem,
+	pos: Vector2,
+	jersey_col: Color,
+	shadow_col: Color,
+	trim_col: Color,
+	_outline_col: Color,
+	skin_col: Color,
+	hair_col: Color,
+	dir_x: float = 1.0,
+	pose: String = "idle",
+	s: float = 1.0,
+	hair_style: int = 0,
+	accessory: int = 0,
+	anim_time: float = 0.0,
+	draw_ground_shadow: bool = true,
+	sprite_frame: int = -1
+) -> void:
+	var ol: Color = DUNGREED_OUTLINE
+
+	# 1. 포즈별 Squash & Stretch 탄성 배율 계산
+	var breath: float = sin(anim_time * 4.8)
+	var sx: float = 1.0 + breath * 0.045
+	var sy: float = 1.0 - breath * 0.045
+	if pose == "spike" or pose == "block":
+		sx = 0.89
+		sy = 1.13
+	elif pose == "receive" or pose == "dig":
+		sx = 1.12
+		sy = 0.86
+	elif pose == "set":
+		sx = 0.95
+		sy = 1.06
+
+	# 2. 발바닥 그림자 (매치뷰 외부 호출용)
+	if draw_ground_shadow:
+		canvas.draw_rect(Rect2(pos.x - 6.0 * s, pos.y - 1.0 * s, 12.0 * s, 2.5 * s), Color(0, 0, 0, 0.28))
+		canvas.draw_rect(Rect2(pos.x - 4.0 * s, pos.y - 1.5 * s, 8.0 * s, 3.5 * s), Color(0, 0, 0, 0.18))
+
+	# 2-A. 모듈 조립형 48px 스프라이트 (레이어 1: 마네킹 바디+팀컬러 유니폼 / 레이어 2: 헤어+액세서리)
+	if _ensure_modular_sheets_loaded():
+		var pose_idx: int = 0
+		if pose == "receive" or pose == "dig":
+			pose_idx = 1
+		elif pose == "set" or pose == "block":
+			pose_idx = 2
+		elif pose == "spike":
+			pose_idx = 3
+
+		var hair_idx: int = posmod(hair_style, 4)
+		if accessory == 1:
+			hair_idx = 4 # 헤어밴드
+		elif accessory == 2:
+			hair_idx = 5 # 스포츠 고글
+
+		# 발바닥 기준 은은한 탄성 (1:1 비율을 크게 해치지 않는 선에서 Squash & Stretch)
+		var msx: float = 1.0 + breath * 0.035
+		var msy: float = 1.0 - breath * 0.035
+		if pose_idx == 1:
+			msx = 1.05
+			msy = 0.95
+		elif pose_idx == 2:
+			msx = 0.97
+			msy = 1.03
+		elif pose_idx == 3:
+			msx = 0.96
+			msy = 1.04
+
+		# v5 직접 피팅 시트: 포즈 0, 1, 2 -> (0, 0) / 포즈 3(점프) -> (0, -4), 1.0 원본 가로 비율
+		var hair_off: Vector2 = Vector2(0.0, -4.0) if pose_idx == 3 else Vector2.ZERO
+
+		var fw: float = 48.0
+		var fh: float = 48.0
+		var draw_w: float = fw * MODULAR_BASE_SCALE * s * msx
+		var draw_h: float = fh * MODULAR_BASE_SCALE * s * msy
+		var foot_pad: float = 2.5 * MODULAR_BASE_SCALE * s * msy
+		var dest_w: float = draw_w if dir_x >= 0.0 else -draw_w
+		var body_rect: Rect2 = Rect2(pos.x - draw_w * 0.5, pos.y - draw_h + foot_pad, dest_w, draw_h)
+		var body_src: Rect2 = Rect2(float(pose_idx) * fw, 0.0, fw, fh)
+		var body_tex: Texture2D = _get_tinted_body_texture(jersey_col)
+		canvas.draw_texture_rect_region(body_tex, body_rect, body_src, Color.WHITE)
+
+		var ox: float = hair_off.x * (draw_w / fw) * (1.0 if dir_x >= 0.0 else -1.0)
+		var oy: float = hair_off.y * (draw_h / fh)
+		var hair_rect: Rect2 = Rect2(pos.x - draw_w * 0.5 + ox, pos.y - draw_h + foot_pad + oy, dest_w, draw_h)
+		var hair_src: Rect2 = Rect2(float(hair_idx) * fw, 0.0, fw, fh)
+		var hair_tex: Texture2D = _get_tinted_hair_texture(hair_col)
+		canvas.draw_texture_rect_region(hair_tex, hair_rect, hair_src, Color.WHITE)
+		return
+
+	# 2-B. 단일 외부 PNG 스프라이트 시트(crisp_ready_sheet_48px.png) 감지 및 렌더링 (폴백 1)
+	var sheet_tex: Texture2D = get_external_sprite_sheet()
+	if sheet_tex != null and sheet_tex.get_width() >= SPRITE_FRAME_COUNT and sheet_tex.get_height() > 0:
+		var frame_idx: int = sprite_frame
+		if frame_idx < 0:
+			if pose == "block":
+				frame_idx = 2
+			elif pose == "receive" or pose == "dig":
+				frame_idx = 3
+			elif accessory == 1:
+				frame_idx = 0
+			elif (abs(hair_style) % 2) == 1:
+				frame_idx = 1
+			else:
+				frame_idx = 0
+		frame_idx = posmod(frame_idx, SPRITE_FRAME_COUNT)
+
+		var fw: float = float(sheet_tex.get_width()) / float(SPRITE_FRAME_COUNT)
+		var fh: float = float(sheet_tex.get_height())
+		var src_rect: Rect2 = Rect2(float(frame_idx) * fw, 0.0, fw, fh)
+		var draw_size: float = fh * SPRITE_BASE_SCALE * s
+		var foot_pad: float = 1.5 * SPRITE_BASE_SCALE * s
+		var idle_hop: float = (-absf(sin(anim_time * 3.8)) * 0.8 * s) if pose == "idle" else 0.0
+		var dest_w: float = draw_size if dir_x >= 0.0 else -draw_size
+		var dest_rect: Rect2 = Rect2(pos.x - draw_size * 0.5, pos.y - draw_size + foot_pad + idle_hop, dest_w, draw_size)
+		canvas.draw_texture_rect_region(sheet_tex, dest_rect, src_rect, Color.WHITE)
+		return
+
+	var style_idx: int = abs(hair_style) % 7
+	var acc_idx: int = accessory if (accessory == 1 or accessory == 2) else 0
+
+	# 3. 뒤쪽 레이어: 어깨까지 감싸는 풍성한 뒷머리 + 묶음머리 포니테일 + 헤어밴드 리본
+	_sd_hair_back(canvas, pos, style_idx, dir_x, s, sx, sy, ol, hair_col, trim_col, anim_time)
+	if acc_idx == 1:
+		var rib_col: Color = Color("#F43F5E") if jersey_col.r < 0.55 else Color("#FACC15")
+		var rib_wave: float = sin(anim_time * 7.6) * 1.0
+		_sd_px(canvas, pos, -dir_x * 7.8 - 1.2, -19.2 + rib_wave * 0.5, 3.0, 1.5, s, sx, sy, ol)
+		_sd_px(canvas, pos, -dir_x * 9.4 - 0.8, -18.0 + rib_wave, 2.4, 1.4, s, sx, sy, ol)
+		_sd_px(canvas, pos, -dir_x * 7.6 - 0.8, -18.9 + rib_wave * 0.5, 2.2, 0.9, s, sx, sy, rib_col)
+		_sd_px(canvas, pos, -dir_x * 9.0 - 0.5, -17.7 + rib_wave, 1.8, 0.8, s, sx, sy, rib_col.lightened(0.16))
+
+	# 4. 몸통 하단 일체형 2줄 다리 트임 (분리 부품 없이 1px 세로 트임으로 통통한 두 다리 표현)
+	var leg_y: float = -0.5 if (pose == "spike" or pose == "block") else 0.0
+	_sd_px(canvas, pos, -5.2, -4.4 + leg_y, 4.8, 4.4, s, sx, sy, ol)
+	_sd_px(canvas, pos, 0.4, -4.4 + leg_y, 4.8, 4.4, s, sx, sy, ol)
+	_sd_px(canvas, pos, -4.5, -4.4 + leg_y, 9.0, 1.3, s, sx, sy, ol)
+	# 중앙 1px 세로 트임 (명확한 2줄 다리 분할)
+	_sd_px(canvas, pos, -0.5, -3.2 + leg_y, 1.0, 3.2, s, sx, sy, ol)
+	# 반바지 + 짧은 다리 + 하얀 운동화 바닥 포인트
+	var shorts_col: Color = shadow_col.darkened(0.28)
+	_sd_px(canvas, pos, -4.2, -3.8 + leg_y, 3.5, 1.4, s, sx, sy, shorts_col)
+	_sd_px(canvas, pos, 0.7, -3.8 + leg_y, 3.5, 1.4, s, sx, sy, shorts_col)
+	_sd_px(canvas, pos, -4.0, -2.4 + leg_y, 3.2, 0.8, s, sx, sy, skin_col.darkened(0.08))
+	_sd_px(canvas, pos, 0.8, -2.4 + leg_y, 3.2, 0.8, s, sx, sy, skin_col.darkened(0.08))
+	_sd_px(canvas, pos, -4.2, -1.6 + leg_y, 3.5, 0.9, s, sx, sy, Color("#F8FAFC"))
+	_sd_px(canvas, pos, 0.7, -1.6 + leg_y, 3.5, 0.9, s, sx, sy, Color("#F8FAFC"))
+
+	# 5. 일체형 통통한 1.5~2등신 몸통 (깔끔한 팀 컬러 배구 유니폼)
+	_sd_px(canvas, pos, -5.5, -10.8, 11.0, 7.2, s, sx, sy, ol)
+	_sd_px(canvas, pos, -4.5, -10.2, 9.0, 6.2, s, sx, sy, jersey_col)
+	if dir_x >= 0.0:
+		_sd_px(canvas, pos, -0.2, -9.8, 4.0, 4.2, s, sx, sy, jersey_col.lightened(0.15))
+		_sd_px(canvas, pos, -4.5, -9.6, 2.2, 5.4, s, sx, sy, shadow_col)
+	else:
+		_sd_px(canvas, pos, -3.8, -9.8, 4.0, 4.2, s, sx, sy, jersey_col.lightened(0.15))
+		_sd_px(canvas, pos, 2.3, -9.6, 2.2, 5.4, s, sx, sy, shadow_col)
+	_sd_px(canvas, pos, -4.5, -5.5, 9.0, 1.5, s, sx, sy, shadow_col)
+	# 깔끔한 V넥 칼라 & 허리선 트림
+	_sd_px(canvas, pos, -1.8, -10.2, 3.6, 1.0, s, sx, sy, trim_col)
+	_sd_px(canvas, pos, -1.0, -9.2, 2.0, 0.8, s, sx, sy, trim_col)
+	_sd_px(canvas, pos, -4.4, -4.7, 8.8, 0.8, s, sx, sy, trim_col)
+
+	# 6. 몸통과 일체화된 1.5~2등신 얼굴 베이스 (목 끊김 없이 이어짐)
+	_sd_px(canvas, pos, -5.4, -21.2, 10.8, 11.4, s, sx, sy, ol)
+	_sd_px(canvas, pos, -6.4, -19.8, 12.8, 9.4, s, sx, sy, ol)
+	_sd_px(canvas, pos, -4.6, -20.2, 9.2, 10.2, s, sx, sy, skin_col)
+	_sd_px(canvas, pos, -5.5, -19.0, 11.0, 8.2, s, sx, sy, skin_col)
+	_sd_px(canvas, pos, -4.5, -11.2, 9.0, 1.1, s, sx, sy, skin_col.darkened(0.12))
+
+	# 7. 진짜 던그리드 얼굴: 흰자/입/볼터치 없이 단색 1x2px 세로 점 눈동자 한 쌍만 깔끔하게
+	var eye_cx: float = dir_x * 1.1
+	_sd_px(canvas, pos, eye_cx - 2.6, -15.0, 1.0, 2.0, s, sx, sy, ol)
+	_sd_px(canvas, pos, eye_cx + 1.6, -15.0, 1.0, 2.0, s, sx, sy, ol)
+
+	# 8. 앞머리·옆머리(이마~어깨선) & 2종 액세서리(헤어밴드/스포츠 고글)
+	_sd_hair_front(canvas, pos, style_idx, dir_x, s, sx, sy, ol, hair_col)
+	_sd_accessory_front(canvas, pos, acc_idx, dir_x, s, sx, sy, ol, jersey_col)
+
+	# 9. 몸통 부착형 팔 (idle: 차분히 밀착 / active: 어깨에서 자연스럽게 뻗음)
+	_sd_attached_arms(canvas, pos, pose, dir_x, s, sx, sy, ol, jersey_col, shadow_col, skin_col)
