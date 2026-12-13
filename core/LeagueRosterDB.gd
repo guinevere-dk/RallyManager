@@ -129,7 +129,7 @@ static func apply_archetype_to_stats(base_stats: Dictionary, archetype: Dictiona
 	for k_var in offsets.keys():
 		var sk: String = str(k_var)
 		var cur_v: int = int(out.get(sk, 65))
-		var delta: int = int(offsets.get(sk, 0)) * 2
+		var delta: int = roundi(float(offsets.get(sk, 0)) * 1.2)
 		out[sk] = clampi(cur_v + delta, 30, 96)
 	return out
 

@@ -8,14 +8,15 @@ signal closed()
 var preset: Dictionary = ThemePreset.get_preset("hybrid_final")
 var _summary_lbl: Label = Label.new()
 var _records_vbox: VBoxContainer = VBoxContainer.new()
+var _badges_hbox: HBoxContainer = HBoxContainer.new()
 
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_CENTER)
 	offset_left = -260.0
 	offset_right = 260.0
-	offset_top = -114.0
-	offset_bottom = 114.0
+	offset_top = -84.0
+	offset_bottom = 84.0
 	visible = false
 	z_index = 68
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -67,6 +68,9 @@ func _init() -> void:
 	_records_vbox.add_theme_constant_override("separation", 4)
 	sc.add_child(_records_vbox)
 
+	_badges_hbox.add_theme_constant_override("separation", 6)
+	root_v.add_child(_badges_hbox)
+
 
 func open(state: Dictionary) -> void:
 	_render(state)
@@ -88,16 +92,20 @@ func _render(state: Dictionary) -> void:
 
 	var titles: int = 0
 	var goals_met: int = 0
+	var top4_cnt: int = 0
 	for rec_var in hof:
 		var r: Dictionary = rec_var as Dictionary
 		if str(r.get("champion_id", "")) == "home" or bool(r.get("player_won_title", false)):
 			titles += 1
 		if bool(r.get("goal_achieved", r.get("goal_met", false))):
 			goals_met += 1
+		if int(r.get("player_rank", 9)) <= 4:
+			top4_cnt += 1
 
 	_summary_lbl.text = "%s 통산 기록: 총 %d시즌 완료 · 통합 우승 %d회 · 구단주 목표 달성 %d회" % [
 		club_name, hof.size(), titles, goals_met
 	]
+	_render_milestone_badges(hof.size(), goals_met, top4_cnt, titles)
 
 	if hof.is_empty():
 		var empty_card: PanelContainer = PanelContainer.new()
@@ -153,6 +161,38 @@ func _render(state: Dictionary) -> void:
 		ThemePreset.apply_font_token(sub_l, "body", 8)
 		sub_l.add_theme_color_override("font_color", Color("#475569"))
 		cv.add_child(sub_l)
+
+
+func _render_milestone_badges(seasons: int, goals_ok: int, top4: int, champs: int) -> void:
+	for c in _badges_hbox.get_children():
+		c.queue_free()
+	var specs: Array[Dictionary] = [
+		{"t": "첫 시즌 완주", "ok": seasons >= 1},
+		{"t": "구단주 목표 달성", "ok": goals_ok >= 1},
+		{"t": "정규리그 TOP 4", "ok": top4 >= 1},
+		{"t": "통합 우승 챔피언", "ok": champs >= 1}
+	]
+	for sp in specs:
+		var unlocked: bool = bool(sp["ok"])
+		var bp: PanelContainer = PanelContainer.new()
+		bp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var b_sb: StyleBoxFlat = ThemePreset.make_panel_style(
+			preset,
+			Color("#FEF3C7") if unlocked else Color("#F1F5F9"),
+			Color("#F59E0B") if unlocked else Color("#CBD5E1")
+		)
+		b_sb.content_margin_left = 5.0
+		b_sb.content_margin_right = 5.0
+		b_sb.content_margin_top = 4.0
+		b_sb.content_margin_bottom = 4.0
+		bp.add_theme_stylebox_override("panel", b_sb)
+		var bl: Label = Label.new()
+		bl.text = ("★ " if unlocked else "○ ") + str(sp["t"])
+		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ThemePreset.apply_font_token(bl, "section", 8)
+		bl.add_theme_color_override("font_color", Color("#B45309") if unlocked else Color("#64748B"))
+		bp.add_child(bl)
+		_badges_hbox.add_child(bp)
 
 
 class _TrophySilhouette:

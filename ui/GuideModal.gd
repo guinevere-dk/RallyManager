@@ -15,7 +15,8 @@ const GUIDE_TABS: Array[Dictionary] = [
 			"• [전력 분석실] 상대 약점 히트맵(공격/리시브 코스)을 읽고 맞춤 훈련으로 이번 경기 버프를 고릅니다.",
 			"• [라커룸 · 출전] 주전 6인 + 리베로 로테이션을 점검한 뒤 [경기 출전]을 누릅니다.",
 			"• [경기 종료 · 정산] 수당/주급 정산과 경기 후 리포트를 확인하면 다음 주차로 진행됩니다."
-		]
+		],
+		"tip": "TIP · 훈련 버프는 해당 주차 1경기에만 적용되므로 상대 주력 공격 코스에 맞춰 선택하세요!"
 	},
 	{
 		"key": "match",
@@ -26,7 +27,8 @@ const GUIDE_TABS: Array[Dictionary] = [
 			"• [더블 스위치] 세터와 아포짓 2명을 동시 교대해 전위 공격력을 극대화하는 승부수입니다.",
 			"• [작전타임] 상대 연속 득점으로 선수단 흔들림(Shake) 게이지가 오르면 즉시 끊어주는 것이 좋습니다.",
 			"• 코트 위 SD 선수를 터치하면 실시간 득점·체력·스탯 인스펙터를 확인할 수 있습니다."
-		]
+		],
+		"tip": "TIP · 18점 이후 지친 주전 대신 체력 88+ 벤치 선수를 교체 투입하면 +5% 탄력 보너스를 얻습니다!"
 	},
 	{
 		"key": "roster",
@@ -37,7 +39,8 @@ const GUIDE_TABS: Array[Dictionary] = [
 			"• 잠재력 S급 유망주는 초반 능력치가 낮지만 시즌을 거듭할수록 가파르게 성장합니다.",
 			"• 경기 출전이 가능한 1군 건강 선수가 7명 미만일 때는 방출이나 2군 강등이 자동 보호됩니다.",
 			"• 비시즌에는 [신인 드래프트] 역순 지명과 코치진 재계약으로 다음 시즌을 준비하세요."
-		]
+		],
+		"tip": "TIP · 2군에 내려보낸 유망주도 매주 경험치 30%로 성장하며 주급 부담을 크게 줄여줍니다!"
 	},
 	{
 		"key": "goals",
@@ -48,7 +51,8 @@ const GUIDE_TABS: Array[Dictionary] = [
 			"• [RALLY SPORTS DAILY] 인터뷰 및 기자회견 코멘트 선택은 구단주 신뢰도·선수단 체력에 직접 반영됩니다.",
 			"• 시즌 결산에서는 챔피언·시즌 MVP·베스트 7·구단주 목표 달성 여부가 [명예의 전당]에 영구 기록됩니다.",
 			"• 자금이 바닥나면 구단주 긴급 지원이 발동되지만 신뢰도가 크게 하락하고 1주간 FA 영입이 제한됩니다."
-		]
+		],
+		"tip": "TIP · 구단주 목표를 달성하면 보너스 자금이 지급되어 비시즌 S급 FA 영입 실탄이 됩니다!"
 	}
 ]
 
@@ -57,14 +61,15 @@ var _active_idx: int = 0
 var _tab_btns: Array[Button] = []
 var _sec_title_lbl: Label = Label.new()
 var _bullets_vbox: VBoxContainer = VBoxContainer.new()
+var _tip_lbl: Label = Label.new()
 
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_CENTER)
 	offset_left = -260.0
 	offset_right = 260.0
-	offset_top = -114.0
-	offset_bottom = 114.0
+	offset_top = -88.0
+	offset_bottom = 88.0
 	visible = false
 	z_index = 69
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -121,7 +126,6 @@ func _init() -> void:
 		_tab_btns.append(tb)
 
 	var body_card: PanelContainer = PanelContainer.new()
-	body_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(true, Color("#0284C7")))
 	root_v.add_child(body_card)
 
@@ -136,6 +140,13 @@ func _init() -> void:
 	_bullets_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_bullets_vbox.add_theme_constant_override("separation", 5)
 	bv.add_child(_bullets_vbox)
+
+	var tip_bar: PanelContainer = PanelContainer.new()
+	tip_bar.add_theme_stylebox_override("panel", ThemePreset.make_ribbon_style(Color("#132038"), Color("#FACC15")))
+	root_v.add_child(tip_bar)
+	ThemePreset.apply_font_token(_tip_lbl, "section", 8)
+	_tip_lbl.add_theme_color_override("font_color", Color("#FDE68A"))
+	tip_bar.add_child(_tip_lbl)
 
 
 func open(start_idx: int = 0) -> void:
@@ -157,6 +168,7 @@ func _render_tab() -> void:
 
 	var t: Dictionary = GUIDE_TABS[_active_idx]
 	_sec_title_lbl.text = str(t.get("title", ""))
+	_tip_lbl.text = str(t.get("tip", ""))
 	for b_var in (t.get("bullets", []) as Array):
 		var lbl: Label = Label.new()
 		lbl.text = str(b_var)

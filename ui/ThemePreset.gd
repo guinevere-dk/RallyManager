@@ -570,12 +570,18 @@ static func make_card_style(is_selected: bool = false, border_override: Color = 
 static func attach_modal_dimmer(modal: Control, alpha: float = 0.68) -> ColorRect:
 	var dim: ColorRect = ColorRect.new()
 	dim.name = "_ModalDimmer"
-	dim.position = Vector2(-900.0, -600.0)
-	dim.size = Vector2(2400.0, 1400.0)
+	dim.top_level = true
+	dim.position = Vector2(-200.0, -200.0)
+	dim.size = Vector2(2000.0, 1200.0)
 	dim.color = Color(0.04, 0.08, 0.16, alpha)
-	dim.show_behind_parent = true
+	dim.z_index = maxi(0, modal.z_index - 1)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.visible = modal.visible
 	modal.add_child(dim)
+	modal.visibility_changed.connect(func() -> void:
+		if is_instance_valid(dim):
+			dim.visible = modal.visible
+	)
 	return dim
 
 

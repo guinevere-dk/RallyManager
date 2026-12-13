@@ -20,8 +20,8 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_CENTER)
 	offset_left = -244.0
 	offset_right = 244.0
-	offset_top = -110.0
-	offset_bottom = 110.0
+	offset_top = -96.0
+	offset_bottom = 96.0
 	visible = false
 	z_index = 70
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -70,7 +70,6 @@ func _init() -> void:
 	hv.add_child(_sub_lbl)
 
 	var feat_card: PanelContainer = PanelContainer.new()
-	feat_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	feat_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(false, Color("#CBD5E1")))
 	root_v.add_child(feat_card)
 

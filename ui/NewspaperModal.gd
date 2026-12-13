@@ -267,10 +267,13 @@ class _PressConferenceCanvas:
 		draw_circle(Vector2(10.0, 7.0), 3.0, Color("#EF4444"))
 		draw_string(font_b, Vector2(18.0, 10.0), "LIVE PRESS CONFERENCE // 공식 입단 · 기자회견장", HORIZONTAL_ALIGNMENT_LEFT, w - 30.0, 7, Color("#F8FAFC"))
 
-		# 2. 가운데 감독 (+ 영입 선수 동석) - 상반신/유니폼/넥타이가 단상 위로 또렷이 보이도록 배치
-		var foot_y: float = h - 22.0
+		# 2. 포토월 스튜디오 바닥 매트 + 스탠딩 전신 감독 (+ 영입 선수 동석, 테이블 없음)
+		var foot_y: float = h - 15.0
+		draw_rect(Rect2(cx - 82.0, foot_y - 3.0, 164.0, 8.0), Color("#1E293B"))
+		draw_line(Vector2(cx - 82.0, foot_y - 3.0), Vector2(cx + 82.0, foot_y - 3.0), Color("#06B6D4"), 1.5)
+
 		var has_p: bool = not _player_data.is_empty()
-		var mgr_x: float = cx - 20.0 if has_p else cx
+		var mgr_x: float = cx - 22.0 if has_p else cx
 		var mgr_bob: float = roundf(sin(_t * 2.4) * 0.8)
 		CourtRenderer.draw_sd_character_sprite(
 			self,
@@ -283,11 +286,11 @@ class _PressConferenceCanvas:
 			Color("#1C1917"),
 			1.0,
 			"idle",
-			2.05,
+			2.0,
 			2,
 			0,
 			_t * 0.6,
-			false
+			true
 		)
 
 		if has_p:
@@ -307,59 +310,43 @@ class _PressConferenceCanvas:
 				p_hair,
 				-1.0,
 				"idle",
-				2.05,
+				2.0,
 				p_hs,
 				p_acc,
 				_t,
-				false
+				true
 			)
 
-		# 3. 중앙 우드 단상 + 마이크 3개 (캐릭터 상반신이 가리지 않도록 낮은 데스크 비율)
-		var pod_w: float = 112.0
-		var pod_x: float = cx - pod_w * 0.5
-		var pod_y: float = h - 28.0
-		draw_rect(Rect2(pod_x, pod_y, pod_w, 12.0), Color("#78350F"))
-		draw_rect(Rect2(pod_x - 3.0, pod_y - 2.0, pod_w + 6.0, 2.5), Color("#B45309"))
-		draw_rect(Rect2(pod_x, pod_y, pod_w, 12.0), Color("#1E1624"), false, 1.0)
-		draw_rect(Rect2(cx - 32.0, pod_y + 1.5, 64.0, 9.0), Color("#132038"))
-		draw_rect(Rect2(cx - 32.0, pod_y + 1.5, 64.0, 9.0), Color("#FACC15"), false, 1.0)
-		draw_string(font_b, Vector2(cx - 30.0, pod_y + 8.5), short_club, HORIZONTAL_ALIGNMENT_CENTER, 60.0, 6, Color("#FACC15"))
+		# 3. 중앙 하단 초소형 방송 마이크 스틱 (전신 가림 없음)
+		draw_line(Vector2(cx, h - 11.0), Vector2(cx, foot_y - 4.0), Color("#475569"), 1.5)
+		draw_rect(Rect2(cx - 2.0, foot_y - 7.0, 4.0, 3.5), Color("#F8FAFC"))
 
-		var mic_xs: Array[float] = [cx - 22.0, cx, cx + 22.0]
-		var mic_cols: Array[Color] = [Color("#EF4444"), Color("#F8FAFC"), Color("#38BDF8")]
-		for mi in range(mic_xs.size()):
-			var mx: float = mic_xs[mi]
-			draw_line(Vector2(mx, pod_y - 2.0), Vector2(mx, pod_y - 7.0), Color("#0F172A"), 1.5)
-			draw_rect(Rect2(mx - 1.5, pod_y - 9.0, 3.5, 3.0), mic_cols[mi])
-
-		# 4. 전경 기자단 실루엣 + 카메라
-		draw_rect(Rect2(0.0, h - 18.0, w, 18.0), Color("#090D16"))
+		# 4. 전경 기자단 실루엣 (하단 12px)
+		draw_rect(Rect2(0.0, h - 12.0, w, 12.0), Color("#090D16"))
 		var rep_slots: int = 7
 		for ri in range(rep_slots):
 			var rx: float = (w / float(rep_slots + 1)) * float(ri + 1)
-			var bob_r: float = roundf(sin(_t * 4.2 + float(ri) * 1.3) * 0.7)
-			# 어깨 + 머리
-			draw_rect(Rect2(rx - 12.0, h - 14.0 + bob_r, 24.0, 14.0), Color("#111827"))
-			draw_circle(Vector2(rx, h - 17.0 + bob_r), 5.5, Color("#111827"))
-			# 카메라 바디 & 플래시 뷰파인더
-			draw_rect(Rect2(rx + 4.0, h - 22.0 + bob_r, 9.0, 6.0), Color("#334155"))
-			draw_rect(Rect2(rx + 6.0, h - 24.0 + bob_r, 4.0, 2.0), Color("#CBD5E1"))
-			draw_circle(Vector2(rx + 8.5, h - 19.0 + bob_r), 1.8, Color("#94A3B8"))
+			var bob_r: float = roundf(sin(_t * 4.2 + float(ri) * 1.3) * 0.6)
+			draw_rect(Rect2(rx - 10.0, h - 9.0 + bob_r, 20.0, 10.0), Color("#111827"))
+			draw_circle(Vector2(rx, h - 11.0 + bob_r), 4.0, Color("#111827"))
+			draw_rect(Rect2(rx + 4.0, h - 14.0 + bob_r, 7.0, 4.5), Color("#334155"))
 
-		# 5. 카메라 플래시 버스트 (찰칵찰칵)
+		# 5. 카메라 플래시 반짝임 (선명한 웜화이트/골드 픽셀 스파클)
 		var peak_alpha: float = 0.0
 		for fl in _flashes:
 			var age_v: float = float(fl["age"])
 			var dur_v: float = maxf(0.05, float(fl["dur"]))
 			var alpha: float = clampf(1.0 - age_v / dur_v, 0.0, 1.0)
 			peak_alpha = maxf(peak_alpha, alpha)
-			var fp: Vector2 = Vector2(float(fl["x"]), float(fl["y"]))
-			var rad: float = float(fl["r"]) * (0.75 + 0.45 * (1.0 - alpha))
-			draw_circle(fp, rad * 1.45, Color(1.0, 0.98, 0.88, alpha * 0.48))
-			draw_circle(fp, rad * 0.52, Color(1.0, 1.0, 1.0, alpha * 0.96))
-			var arm: float = rad * 1.55
-			draw_rect(Rect2(fp.x - arm, fp.y - 1.0, arm * 2.0, 2.0), Color(1.0, 1.0, 1.0, alpha * 0.95))
-			draw_rect(Rect2(fp.x - 1.0, fp.y - arm, 2.0, arm * 2.0), Color(1.0, 1.0, 1.0, alpha * 0.95))
+			var fp: Vector2 = Vector2(roundf(float(fl["x"])), roundf(float(fl["y"]) + 4.0))
+			var sp_len: float = roundf(clampf(float(fl["r"]) * 0.55, 4.0, 8.0))
+			draw_rect(Rect2(fp.x - 2.0, fp.y - 2.0, 4.0, 4.0), Color(1.0, 1.0, 0.96, alpha))
+			draw_rect(Rect2(fp.x - sp_len, fp.y - 1.0, sp_len * 2.0, 2.0), Color(1.0, 0.98, 0.85, alpha * 0.92))
+			draw_rect(Rect2(fp.x - 1.0, fp.y - sp_len, 2.0, sp_len * 2.0), Color(1.0, 0.98, 0.85, alpha * 0.92))
+			draw_rect(Rect2(fp.x - 4.0, fp.y - 4.0, 2.0, 2.0), Color(0.98, 0.85, 0.35, alpha * 0.78))
+			draw_rect(Rect2(fp.x + 2.0, fp.y - 4.0, 2.0, 2.0), Color(0.98, 0.85, 0.35, alpha * 0.78))
+			draw_rect(Rect2(fp.x - 4.0, fp.y + 2.0, 2.0, 2.0), Color(0.98, 0.85, 0.35, alpha * 0.78))
+			draw_rect(Rect2(fp.x + 2.0, fp.y + 2.0, 2.0, 2.0), Color(0.98, 0.85, 0.35, alpha * 0.78))
 
 		if peak_alpha > 0.65:
 			draw_rect(Rect2(0.0, 0.0, w, h), Color(1.0, 1.0, 1.0, (peak_alpha - 0.65) * 0.30))

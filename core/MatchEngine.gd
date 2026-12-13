@@ -299,11 +299,12 @@ func simulate_single_rally() -> Dictionary:
 
 	_record_action(action_counts, receiver_id)
 	_stat_inc(receiver_id, "rcv_att")
-	var r_val: float = (
+	var raw_r_diff: float = (
 		get_effective_stat(receiver_id, "rcv") * 0.75
 		+ get_effective_stat(receiver_id, "spd") * 0.15
 		+ get_effective_stat(receiver_id, "cmp") * 0.10
-	) - eff_srv + _rand_norm(11.0)
+	) - eff_srv
+	var r_val: float = raw_r_diff * 0.65 + _rand_norm(11.5)
 
 	if r_val <= -24.0:
 		_stat_inc(receiver_id, "rcv_err")
@@ -364,7 +365,7 @@ func simulate_single_rally() -> Dictionary:
 		var x_set: float = (
 			get_effective_stat(setter_id, "set") * 0.60
 			+ get_effective_stat(setter_id, "vis") * 0.40
-		) + pass_pen - d_play + _rand_norm(5.5)
+		) + pass_pen - d_play + _rand_norm(8.5)
 
 		var tactic_ok: bool = x_set >= 0.0
 		if not tactic_ok:
@@ -385,7 +386,7 @@ func simulate_single_rally() -> Dictionary:
 			+ get_effective_stat(spiker_id, "tec") * 0.25
 			+ get_effective_stat(spiker_id, "jmp") * 0.15
 			+ get_effective_stat(spiker_id, "vis") * 0.10
-		) + ((5.0 + pb_atk_bonus * 0.65) if tactic_ok else -6.0) + trait_atk_bonus + _rand_norm(6.5)
+		) + ((5.0 + pb_atk_bonus * 0.65) if tactic_ok else -6.0) + trait_atk_bonus + _rand_norm(9.0)
 
 		var is_straight: bool = (cur_off_team == "home" and str(tactics.get("attack", "auto")) == "straight" and spiker_pos != "MB")
 		var err_angle: float = 0.030 if is_straight else 0.0
@@ -417,8 +418,8 @@ func simulate_single_rally() -> Dictionary:
 		var blk_mult: float = pb_blk_factor if tactic_ok else 1.12
 		if cur_def_team == "home" and str(tactics.get("block", "auto")) == "commit" and spiker_pos == "MB":
 			blk_mult *= 1.15
-		var blk_val: float = (blk_sum / 3.0) * blk_mult + _rand_norm(6.0)
-		var delta_net: float = atk_val - blk_val
+		var blk_val: float = (blk_sum / 3.0) * blk_mult + _rand_norm(9.0)
+		var delta_net: float = (atk_val - blk_val) * 0.72
 
 		if delta_net <= -20.0:
 			var lead_blocker_id: String = def_court_now[2]
@@ -442,7 +443,7 @@ func simulate_single_rally() -> Dictionary:
 			+ get_effective_stat(digger_id, "spd") * 0.20
 			+ get_effective_stat(digger_id, "vis") * 0.15
 		) + delay_bonus
-		var kill_prob: float = clampf(0.43 + (incoming_pwr - dig_pwr) * 0.0065, 0.26, 0.58)
+		var kill_prob: float = clampf(0.43 + (incoming_pwr - dig_pwr) * 0.0045, 0.28, 0.56)
 		var d_val: float = dig_pwr - incoming_pwr + _rand_norm(6.0)
 
 		if randf() >= kill_prob:
