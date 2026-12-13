@@ -127,6 +127,7 @@ func create_new_save_state(scenario_id: String = "rebuild_dynasty", club_name: S
 			"training_done_this_week": false,
 			"active_match_buff_id": "",
 			"unlocked_playbooks": unlocked_pbs.duplicate(),
+			"season_goal": _make_season_goal(scenario_id, 1),
 			"coaches": {
 				"head": {"id": "c_head_c", "role": "head", "grade": "C", "name": "박기본", "wage": 25, "signing_fee": 200, "unlock_playbook_id": ""},
 				"offense": null,
@@ -145,7 +146,9 @@ func create_new_save_state(scenario_id: String = "rebuild_dynasty", club_name: S
 			"recent_news_feed": [
 				"[창단] %s '%s' 시나리오로 %s 구단의 새 시즌이 시작되었습니다!" % [div_label, str(scenario.get("name", scenario_id)), club_name]
 			],
-			"opponent_heatmap_logs": {}
+			"opponent_heatmap_logs": {},
+			"season_player_stats": {},
+			"hall_of_fame": []
 		}
 	}
 
@@ -689,7 +692,6 @@ func advance_to_next_week(state: Dictionary) -> Dictionary:
 
 	var next_week: int = int(meta.get("week", 1)) + 1
 	if next_week > REGULAR_SEASON_WEEKS:
-		meta["phase"] = "offseason"
 		var league: Dictionary = state.get("league_state", {}) as Dictionary
 		_sort_standings(league)
 		var standings: Array = league.get("standings", []) as Array
@@ -697,10 +699,425 @@ func advance_to_next_week(state: Dictionary) -> Dictionary:
 			var champ_name: String = str((standings[0] as Dictionary).get("name", ""))
 			var tpl: String = _get_news_template("season_champion", "[시즌 결산] {champion_name} 정규리그 1위!")
 			_append_news(state, tpl.format({"champion_name": champ_name}))
-		return {"season_ended": true, "week": int(meta["week"])}
+		init_playoff_bracket(state)
+		var po: Dictionary = league.get("playoffs", {}) as Dictionary
+		var in_po: bool = (po.get("seeds", []) as Array).has("home")
+		if in_po:
+			meta["phase"] = "playoff"
+		else:
+			resolve_remaining_playoffs(state)
+			meta["phase"] = "season_end"
+		return {"season_ended": true, "week": int(meta["week"]), "in_playoffs": in_po}
 
 	meta["week"] = next_week
 	return {"season_ended": false, "week": next_week}
+
+
+func _make_season_goal(scenario_id: String, season_num: int) -> Dictionary:
+	if scenario_id == "balanced_midtable" or season_num >= 3:
+		return {
+			"id": "top2_po",
+			"label": "정규리그 2위 이내 (플레이오프 직행)",
+			"target_rank": 2,
+			"bonus_funds": 1500
+		}
+	return {
+		"id": "top4_po",
+		"label": "정규리그 4위 이내 (포스트시즌 진출)",
+		"target_rank": 4,
+		"bonus_funds": 1200
+	}
+
+
+func accumulate_match_stats(state: Dictionary, match_result: Dictionary) -> void:
+	var box: Array = match_result.get("boxscore_home", []) as Array
+	if box.is_empty():
+		return
+	var narr: Dictionary = state.get("narrative_and_analytics", {}) as Dictionary
+	var sstats: Dictionary = narr.get("season_player_stats", {}) as Dictionary
+	for row_var in box:
+		var row: Dictionary = row_var as Dictionary
+		var pid: String = str(row.get("id", ""))
+		if pid == "":
+			continue
+		var cur: Dictionary = sstats.get(pid, {"pts": 0, "atk_kill": 0, "atk_att": 0, "rcv_good": 0, "rcv_att": 0, "blk": 0, "srv_ace": 0, "dig_ok": 0}) as Dictionary
+		for sk in ["pts", "atk_kill", "atk_att", "rcv_good", "rcv_att", "blk", "srv_ace", "dig_ok"]:
+			cur[sk] = int(cur.get(sk, 0)) + int(row.get(sk, 0))
+		sstats[pid] = cur
+	narr["season_player_stats"] = sstats
+	state["narrative_and_analytics"] = narr
+
+
+func _get_club_display_name(state: Dictionary, cid: String) -> String:
+	if cid == "home":
+		return str((state.get("club_status", {}) as Dictionary).get("club_name", "홈 구단"))
+	var ai_clubs: Dictionary = (state.get("league_state", {}) as Dictionary).get("ai_clubs", {}) as Dictionary
+	return str((ai_clubs.get(cid, {}) as Dictionary).get("name", cid))
+
+
+func _sim_club_match_headless(state: Dictionary, h_id: String, a_id: String) -> Dictionary:
+	var roster: Dictionary = state.get("roster_management", {}) as Dictionary
+	var ai_clubs: Dictionary = (state.get("league_state", {}) as Dictionary).get("ai_clubs", {}) as Dictionary
+	var h_data: Dictionary = _build_active_lineup(roster) if h_id == "home" else (ai_clubs.get(h_id, {}) as Dictionary)
+	var a_data: Dictionary = _build_active_lineup(roster) if a_id == "home" else (ai_clubs.get(a_id, {}) as Dictionary)
+	var h_players: Dictionary = (roster.get("players", {}) as Dictionary) if h_id == "home" else (h_data.get("players", {}) as Dictionary)
+	var a_players: Dictionary = (roster.get("players", {}) as Dictionary) if a_id == "home" else (a_data.get("players", {}) as Dictionary)
+
+	var combined_db: Dictionary = {}
+	for k in h_players.keys():
+		combined_db[k] = (h_players[k] as Dictionary).duplicate(true)
+	for k in a_players.keys():
+		combined_db[k] = (a_players[k] as Dictionary).duplicate(true)
+
+	var eng: MatchEngine = MatchEngine.new()
+	eng.setup_match(
+		combined_db,
+		h_data.get("starter_ids", []), str(h_data.get("libero_id", "")), h_data.get("bench_ids", []),
+		a_data.get("starter_ids", []), str(a_data.get("libero_id", "")), a_data.get("bench_ids", []),
+		"home"
+	)
+	var res: Dictionary = eng.simulate_full_match_headless()
+	var hs: int = int(res.get("home_sets", 3))
+	var as_val: int = int(res.get("away_sets", 1))
+	return {"home_sets": hs, "away_sets": as_val, "winner_id": h_id if hs > as_val else a_id}
+
+
+func init_playoff_bracket(state: Dictionary) -> Dictionary:
+	var league: Dictionary = state.get("league_state", {}) as Dictionary
+	_sort_standings(league)
+	var standings: Array = league.get("standings", []) as Array
+	var seeds: Array[String] = []
+	for i in range(mini(4, standings.size())):
+		seeds.append(str((standings[i] as Dictionary).get("club_id", "")))
+	if seeds.size() < 4:
+		return {}
+	var po: Dictionary = {
+		"seeds": seeds,
+		"semi": {
+			"round_key": "semi",
+			"round_label": "준플레이오프 (3위 vs 4위)",
+			"home_id": seeds[2],
+			"away_id": seeds[3],
+			"home_sets": 0,
+			"away_sets": 0,
+			"winner_id": "",
+			"done": false
+		},
+		"po": {
+			"round_key": "po",
+			"round_label": "플레이오프 (2위 vs 준PO 승자)",
+			"home_id": seeds[1],
+			"away_id": "",
+			"home_sets": 0,
+			"away_sets": 0,
+			"winner_id": "",
+			"done": false
+		},
+		"final": {
+			"round_key": "final",
+			"round_label": "챔피언결정전 (1위 vs PO 승자)",
+			"home_id": seeds[0],
+			"away_id": "",
+			"home_sets": 0,
+			"away_sets": 0,
+			"winner_id": "",
+			"done": false
+		},
+		"champion_id": "",
+		"finished": false
+	}
+	league["playoffs"] = po
+	return advance_playoff_ai_until_player_or_done(state)
+
+
+func _current_playoff_stage_key(po: Dictionary) -> String:
+	for k in ["semi", "po", "final"]:
+		var r: Dictionary = po.get(k, {}) as Dictionary
+		if not r.is_empty() and not bool(r.get("done", false)):
+			return k
+	return ""
+
+
+func _advance_bracket_after_round(state: Dictionary, po: Dictionary, r_key: String, win_id: String, hs: int, as_val: int) -> void:
+	var league: Dictionary = state.get("league_state", {}) as Dictionary
+	var round_d: Dictionary = po.get(r_key, {}) as Dictionary
+	round_d["home_sets"] = hs
+	round_d["away_sets"] = as_val
+	round_d["winner_id"] = win_id
+	round_d["done"] = true
+	po[r_key] = round_d
+
+	var hn: String = _get_club_display_name(state, str(round_d.get("home_id", "")))
+	var an: String = _get_club_display_name(state, str(round_d.get("away_id", "")))
+	var wn: String = _get_club_display_name(state, win_id)
+	_append_news(state, "[포스트시즌] %s — %s (%d:%d) %s (%s 진출)" % [str(round_d.get("round_label", "")), hn, hs, as_val, an, wn])
+
+	if r_key == "semi":
+		var next_po: Dictionary = po.get("po", {}) as Dictionary
+		next_po["away_id"] = win_id
+		po["po"] = next_po
+	elif r_key == "po":
+		var next_fn: Dictionary = po.get("final", {}) as Dictionary
+		next_fn["away_id"] = win_id
+		po["final"] = next_fn
+	elif r_key == "final":
+		po["champion_id"] = win_id
+		po["finished"] = true
+	league["playoffs"] = po
+
+
+func advance_playoff_ai_until_player_or_done(state: Dictionary) -> Dictionary:
+	var league: Dictionary = state.get("league_state", {}) as Dictionary
+	var po: Dictionary = league.get("playoffs", {}) as Dictionary
+	if po.is_empty():
+		return po
+	while not bool(po.get("finished", false)):
+		var rk: String = _current_playoff_stage_key(po)
+		if rk == "":
+			po["finished"] = true
+			break
+		var r: Dictionary = po.get(rk, {}) as Dictionary
+		var hid: String = str(r.get("home_id", ""))
+		var aid: String = str(r.get("away_id", ""))
+		if hid == "" or aid == "":
+			break
+		if hid == "home" or aid == "home":
+			break
+		var sim_r: Dictionary = _sim_club_match_headless(state, hid, aid)
+		_advance_bracket_after_round(state, po, rk, str(sim_r["winner_id"]), int(sim_r["home_sets"]), int(sim_r["away_sets"]))
+	if bool(po.get("finished", false)):
+		finalize_season_awards(state)
+	return po
+
+
+func get_active_playoff_player_match(state: Dictionary) -> Dictionary:
+	var po: Dictionary = advance_playoff_ai_until_player_or_done(state)
+	if po.is_empty() or bool(po.get("finished", false)):
+		return {}
+	var rk: String = _current_playoff_stage_key(po)
+	if rk == "":
+		return {}
+	var r: Dictionary = po.get(rk, {}) as Dictionary
+	var hid: String = str(r.get("home_id", ""))
+	var aid: String = str(r.get("away_id", ""))
+	if hid != "home" and aid != "home":
+		return {}
+	return {
+		"round_key": rk,
+		"round_label": str(r.get("round_label", "포스트시즌")),
+		"home_id": hid,
+		"away_id": aid,
+		"opp_id": aid if hid == "home" else hid
+	}
+
+
+func record_playoff_player_result(state: Dictionary, player_won: bool, p_sets: int, o_sets: int) -> Dictionary:
+	var league: Dictionary = state.get("league_state", {}) as Dictionary
+	var po: Dictionary = league.get("playoffs", {}) as Dictionary
+	var rk: String = _current_playoff_stage_key(po)
+	if rk == "":
+		return po
+	var r: Dictionary = po.get(rk, {}) as Dictionary
+	var hid: String = str(r.get("home_id", ""))
+	var aid: String = str(r.get("away_id", ""))
+	var win_id: String = "home" if player_won else (aid if hid == "home" else hid)
+	var hs: int = p_sets if hid == "home" else o_sets
+	var as_val: int = o_sets if hid == "home" else p_sets
+	_advance_bracket_after_round(state, po, rk, win_id, hs, as_val)
+	return advance_playoff_ai_until_player_or_done(state)
+
+
+func resolve_remaining_playoffs(state: Dictionary) -> Dictionary:
+	var league: Dictionary = state.get("league_state", {}) as Dictionary
+	var po: Dictionary = league.get("playoffs", {}) as Dictionary
+	if po.is_empty():
+		init_playoff_bracket(state)
+		po = league.get("playoffs", {}) as Dictionary
+	while not bool(po.get("finished", false)):
+		var rk: String = _current_playoff_stage_key(po)
+		if rk == "":
+			po["finished"] = true
+			break
+		var r: Dictionary = po.get(rk, {}) as Dictionary
+		var hid: String = str(r.get("home_id", ""))
+		var aid: String = str(r.get("away_id", ""))
+		var sim_r: Dictionary = _sim_club_match_headless(state, hid, aid)
+		_advance_bracket_after_round(state, po, rk, str(sim_r["winner_id"]), int(sim_r["home_sets"]), int(sim_r["away_sets"]))
+	finalize_season_awards(state)
+	return po
+
+
+func _calc_player_ovr(p: Dictionary) -> float:
+	var st: Dictionary = p.get("stats", {}) as Dictionary
+	var sum_v: float = 0.0
+	for sk in ["pwr", "rcv", "set", "blk", "srv", "spd"]:
+		sum_v += float(st.get(sk, 70))
+	return sum_v / 6.0
+
+
+func finalize_season_awards(state: Dictionary) -> Dictionary:
+	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
+	var season_num: int = int(meta.get("season", 1))
+	var league: Dictionary = state.get("league_state", {}) as Dictionary
+	var existing: Dictionary = league.get("season_awards", {}) as Dictionary
+	if not existing.is_empty() and int(existing.get("season", 0)) == season_num:
+		meta["phase"] = "season_end"
+		return existing
+
+	_sort_standings(league)
+	var standings: Array = league.get("standings", []) as Array
+	var po: Dictionary = league.get("playoffs", {}) as Dictionary
+	var reg_first: String = str((standings[0] as Dictionary).get("club_id", "home")) if not standings.is_empty() else "home"
+	var champ_id: String = str(po.get("champion_id", reg_first))
+	if champ_id == "":
+		champ_id = reg_first
+	var champ_name: String = _get_club_display_name(state, champ_id)
+
+	var p_rank: int = standings.size()
+	var p_wins: int = 0
+	var p_losses: int = 0
+	for idx in range(standings.size()):
+		var row: Dictionary = standings[idx] as Dictionary
+		if str(row.get("club_id", "")) == "home":
+			p_rank = idx + 1
+			p_wins = int(row.get("wins", 0))
+			p_losses = int(row.get("losses", 0))
+			break
+
+	var narr: Dictionary = state.get("narrative_and_analytics", {}) as Dictionary
+	var sstats: Dictionary = narr.get("season_player_stats", {}) as Dictionary
+	var candidates: Array[Dictionary] = []
+
+	var roster: Dictionary = state.get("roster_management", {}) as Dictionary
+	var h_players: Dictionary = roster.get("players", {}) as Dictionary
+	var h_name: String = _get_club_display_name(state, "home")
+	for pid_var in h_players.keys():
+		var pid: String = str(pid_var)
+		var pd: Dictionary = h_players[pid_var] as Dictionary
+		var ovr: float = _calc_player_ovr(pd)
+		var ss: Dictionary = sstats.get(pid, {}) as Dictionary
+		var pts: int = int(ss.get("pts", roundi(ovr * 1.1)))
+		var blk_v: int = int(ss.get("blk", roundi(float((pd.get("stats", {}) as Dictionary).get("blk", 65)) * 0.12)))
+		var ace_v: int = int(ss.get("srv_ace", roundi(float((pd.get("stats", {}) as Dictionary).get("srv", 65)) * 0.10)))
+		candidates.append({
+			"id": pid,
+			"name": str(pd.get("name", pid)),
+			"pos": str(pd.get("pos", "OH")),
+			"club_id": "home",
+			"club_name": h_name,
+			"ovr": roundi(ovr),
+			"pts": pts,
+			"blk": blk_v,
+			"srv_ace": ace_v,
+			"score": ovr + float(pts) * 0.45 + float(blk_v) * 0.9 + float(ace_v) * 1.1,
+			"player_data": pd.duplicate(true)
+		})
+
+	var ai_clubs: Dictionary = league.get("ai_clubs", {}) as Dictionary
+	for cid_var in ai_clubs.keys():
+		var cid: String = str(cid_var)
+		var ac: Dictionary = ai_clubs[cid_var] as Dictionary
+		var cname: String = str(ac.get("name", cid))
+		var ap_dict: Dictionary = ac.get("players", {}) as Dictionary
+		for pid_var in ap_dict.keys():
+			var pid: String = str(pid_var)
+			var pd: Dictionary = ap_dict[pid_var] as Dictionary
+			var ovr: float = _calc_player_ovr(pd)
+			var pst: Dictionary = pd.get("stats", {}) as Dictionary
+			var pts: int = roundi(ovr * 1.15)
+			var blk_v: int = roundi(float(pst.get("blk", 65)) * 0.14)
+			var ace_v: int = roundi(float(pst.get("srv", 65)) * 0.12)
+			candidates.append({
+				"id": pid,
+				"name": str(pd.get("name", pid)),
+				"pos": str(pd.get("pos", "OH")),
+				"club_id": cid,
+				"club_name": cname,
+				"ovr": roundi(ovr),
+				"pts": pts,
+				"blk": blk_v,
+				"srv_ace": ace_v,
+				"score": ovr + float(pts) * 0.45 + float(blk_v) * 0.9 + float(ace_v) * 1.1,
+				"player_data": pd.duplicate(true)
+			})
+
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a.get("score", 0.0)) > float(b.get("score", 0.0))
+	)
+
+	var mvp: Dictionary = candidates[0] if not candidates.is_empty() else {}
+	for c in candidates:
+		if str(c.get("club_id", "")) == champ_id:
+			mvp = c
+			break
+
+	var best7: Array[Dictionary] = []
+	var used_ids: Dictionary = {}
+	var slots_req: Array[String] = ["OH", "OH", "MB", "MB", "OP", "S", "L"]
+	for req_pos in slots_req:
+		var picked: Dictionary = {}
+		for c in candidates:
+			var cid_p: String = str(c.get("id", ""))
+			if used_ids.has(cid_p):
+				continue
+			if str(c.get("pos", "")) == req_pos:
+				picked = c
+				break
+		if picked.is_empty():
+			for c in candidates:
+				var cid_p: String = str(c.get("id", ""))
+				if not used_ids.has(cid_p):
+					picked = c
+					break
+		if not picked.is_empty():
+			used_ids[str(picked["id"])] = true
+			best7.append(picked)
+
+	var club: Dictionary = state.get("club_status", {}) as Dictionary
+	var goal: Dictionary = club.get("season_goal", _make_season_goal(str(meta.get("scenario_id", "rebuild_dynasty")), season_num)) as Dictionary
+	var target_rank: int = int(goal.get("target_rank", 4))
+	var bonus_funds: int = int(goal.get("bonus_funds", 1200))
+	var goal_achieved: bool = (p_rank <= target_rank) or (champ_id == "home")
+	if goal_achieved:
+		club["funds"] = int(club.get("funds", 0)) + bonus_funds
+		club["owner_trust"] = clampi(int(club.get("owner_trust", 75)) + 10, 0, 100)
+	else:
+		club["owner_trust"] = clampi(int(club.get("owner_trust", 75)) - 5, 0, 100)
+
+	var awards: Dictionary = {
+		"season": season_num,
+		"champion_id": champ_id,
+		"champion_name": champ_name,
+		"player_won_championship": (champ_id == "home"),
+		"player_rank": p_rank,
+		"player_wins": p_wins,
+		"player_losses": p_losses,
+		"mvp": mvp,
+		"best7": best7,
+		"goal": goal,
+		"goal_achieved": goal_achieved,
+		"bonus_awarded": bonus_funds if goal_achieved else 0
+	}
+	league["season_awards"] = awards
+
+	var hof: Array = narr.get("hall_of_fame", []) as Array
+	hof.append({
+		"season": season_num,
+		"division": LeagueRosterDB.normalize_division(str(meta.get("league_division", "women"))),
+		"champion_id": champ_id,
+		"champion_name": champ_name,
+		"player_club": h_name,
+		"player_rank": p_rank,
+		"player_record": "%d승 %d패" % [p_wins, p_losses],
+		"mvp_name": str(mvp.get("name", "-")),
+		"mvp_club": str(mvp.get("club_name", "-")),
+		"goal_achieved": goal_achieved
+	})
+	narr["hall_of_fame"] = hof
+	state["narrative_and_analytics"] = narr
+	meta["phase"] = "season_end"
+	_append_news(state, "[챔피언 결정] %s 시즌%d 통합 우승! MVP: %s (%s)" % [champ_name, season_num, str(mvp.get("name", "-")), str(mvp.get("club_name", "-"))])
+	return awards
 
 
 ## 비시즌 핵심 이벤트 최대 3건 실행
@@ -757,6 +1174,13 @@ func start_next_season(state: Dictionary) -> Dictionary:
 
 	league["standings"] = new_standings
 	league["schedule"] = generate_round_robin_schedule(club_ids)
+	league["playoffs"] = {}
+	league["season_awards"] = {}
+	var narr: Dictionary = state.get("narrative_and_analytics", {}) as Dictionary
+	narr["season_player_stats"] = {}
+	state["narrative_and_analytics"] = narr
+	var club: Dictionary = state.get("club_status", {}) as Dictionary
+	club["season_goal"] = _make_season_goal(str(meta.get("scenario_id", "rebuild_dynasty")), next_season)
 	return {"season": next_season, "week": 1}
 
 

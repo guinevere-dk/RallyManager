@@ -21,6 +21,16 @@ var _event_desc_lbl: Label = Label.new()
 var _event_choices_vbox: VBoxContainer = VBoxContainer.new()
 var _confetti: _ConfettiCanvas = null
 
+var _tab_summary_btn: Button = Button.new()
+var _tab_box_btn: Button = Button.new()
+var _summary_cols: HBoxContainer = HBoxContainer.new()
+var _box_panel: PanelContainer = PanelContainer.new()
+var _mvp_portrait: SdPortrait = null
+var _mvp_info_lbl: Label = Label.new()
+var _box_rows_vbox: VBoxContainer = VBoxContainer.new()
+var _active_tab: String = "summary"
+var _last_match_res: Dictionary = {}
+
 var _settlement: Dictionary = {}
 
 
@@ -64,12 +74,28 @@ func _build_ui() -> void:
 	_set_scores_lbl.add_theme_color_override("font_color", Color("#38BDF8"))
 	tv.add_child(_set_scores_lbl)
 
-	# 본문 2컬럼 (y: 74..306)
-	var cols: HBoxContainer = HBoxContainer.new()
-	cols.position = Vector2(8, 74)
-	cols.size = Vector2(624, 232)
-	cols.add_theme_constant_override("separation", 8)
-	stage.add_child(cols)
+	# 탭 전환 바 (y: 72..92)
+	var tab_row: HBoxContainer = HBoxContainer.new()
+	tab_row.position = Vector2(8, 72)
+	tab_row.size = Vector2(624, 22)
+	tab_row.add_theme_constant_override("separation", 6)
+	stage.add_child(tab_row)
+
+	_tab_summary_btn.text = "경기 요약 & 정산"
+	_tab_box_btn.text = "박스스코어 & 경기 MVP"
+	for tb in [_tab_summary_btn, _tab_box_btn]:
+		InputHandler.ensure_touch_target(tb, 160.0, 22.0)
+		tb.add_theme_font_size_override("font_size", 9)
+		tab_row.add_child(tb)
+	_tab_summary_btn.pressed.connect(func() -> void: _switch_tab("summary"))
+	_tab_box_btn.pressed.connect(func() -> void: _switch_tab("boxscore"))
+
+	# 본문 2컬럼 (y: 96..308)
+	_summary_cols.position = Vector2(8, 96)
+	_summary_cols.size = Vector2(624, 212)
+	_summary_cols.add_theme_constant_override("separation", 8)
+	stage.add_child(_summary_cols)
+	var cols: HBoxContainer = _summary_cols
 
 	# 좌측: 수당·주급 정산 & 긴급 지원 알림
 	var left_vbox: VBoxContainer = VBoxContainer.new()
@@ -138,6 +164,71 @@ func _build_ui() -> void:
 	_ai_matches_lbl.add_theme_color_override("font_color", Color("#475569"))
 	rv.add_child(_ai_matches_lbl)
 
+	# 박스스코어 & MVP 패널 (y: 96..308)
+	_box_panel.position = Vector2(8, 96)
+	_box_panel.size = Vector2(624, 212)
+	_box_panel.visible = false
+	_box_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset))
+	stage.add_child(_box_panel)
+
+	var bv: VBoxContainer = VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 4)
+	_box_panel.add_child(bv)
+
+	var mvp_card: PanelContainer = PanelContainer.new()
+	mvp_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(true, Color("#0284C7")))
+	bv.add_child(mvp_card)
+
+	var mvp_row: HBoxContainer = HBoxContainer.new()
+	mvp_row.add_theme_constant_override("separation", 8)
+	mvp_card.add_child(mvp_row)
+
+	_mvp_portrait = SdPortrait.new(34.0)
+	mvp_row.add_child(_mvp_portrait)
+
+	_mvp_info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mvp_info_lbl.add_theme_font_override("font", _font_bold)
+	_mvp_info_lbl.add_theme_font_size_override("font_size", 9)
+	_mvp_info_lbl.add_theme_color_override("font_color", Color("#0F172A"))
+	mvp_row.add_child(_mvp_info_lbl)
+
+	var hdr_bar: PanelContainer = PanelContainer.new()
+	hdr_bar.add_theme_stylebox_override("panel", ThemePreset.make_ribbon_style(Color("#132038"), Color("#06B6D4")))
+	bv.add_child(hdr_bar)
+
+	var hdr_row: HBoxContainer = HBoxContainer.new()
+	hdr_row.add_theme_constant_override("separation", 6)
+	hdr_bar.add_child(hdr_row)
+	var col_specs: Array[Dictionary] = [
+		{"t": "선수", "w": 84.0, "a": HORIZONTAL_ALIGNMENT_LEFT},
+		{"t": "포지션", "w": 42.0, "a": HORIZONTAL_ALIGNMENT_CENTER},
+		{"t": "득점", "w": 46.0, "a": HORIZONTAL_ALIGNMENT_RIGHT},
+		{"t": "공격(성공/시도)", "w": 112.0, "a": HORIZONTAL_ALIGNMENT_CENTER},
+		{"t": "리시브(성공/시도)", "w": 112.0, "a": HORIZONTAL_ALIGNMENT_CENTER},
+		{"t": "블로킹", "w": 56.0, "a": HORIZONTAL_ALIGNMENT_RIGHT},
+		{"t": "서브에이스", "w": 64.0, "a": HORIZONTAL_ALIGNMENT_RIGHT}
+	]
+	for cs in col_specs:
+		var hl: Label = Label.new()
+		hl.text = str(cs["t"])
+		hl.custom_minimum_size = Vector2(float(cs["w"]), 0.0)
+		hl.horizontal_alignment = int(cs["a"]) as HorizontalAlignment
+		hl.add_theme_font_override("font", _font_bold)
+		hl.add_theme_font_size_override("font_size", 8)
+		hl.add_theme_color_override("font_color", Color("#F8FAFC"))
+		hdr_row.add_child(hl)
+
+	var box_scroll: ScrollContainer = ScrollContainer.new()
+	box_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	bv.add_child(box_scroll)
+
+	_box_rows_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_box_rows_vbox.add_theme_constant_override("separation", 2)
+	box_scroll.add_child(_box_rows_vbox)
+
+	_switch_tab("summary")
+
 	# 하단 다음 주차 CTA (y: 314..352)
 	_next_btn.position = Vector2(180, 314)
 	_next_btn.size = Vector2(280, 38)
@@ -197,15 +288,29 @@ func _process_settlement_and_render() -> void:
 		gs.set("last_match_result", last_res)
 
 	if not bool(last_res.get("settled", false)):
-		_settlement = sim.settle_week_matches_and_finances(state, last_res)
-		last_res["settled"] = true
-		gs.set("last_match_result", last_res)
-		gs.call("advance_ux_step", 2)
-		gs.call("advance_ux_step", 3)
+		sim.accumulate_match_stats(state, last_res)
+		if bool(last_res.get("is_playoff", false)):
+			sim.record_playoff_player_result(state, bool(last_res.get("player_won", false)), int(last_res.get("player_sets", 0)), int(last_res.get("opp_sets", 0)))
+			last_res["settled"] = true
+			gs.set("last_match_result", last_res)
+			gs.call("save_current")
+		else:
+			_settlement = sim.settle_week_matches_and_finances(state, last_res)
+			last_res["settled"] = true
+			gs.set("last_match_result", last_res)
+			gs.call("advance_ux_step", 2)
+			gs.call("advance_ux_step", 3)
 
-		var post_evt: Dictionary = sim.roll_season_event(state, 3, bool(last_res.get("was_five_set", false)), false)
-		if not post_evt.is_empty():
-			_show_post_event_modal(post_evt)
+			var post_evt: Dictionary = sim.roll_season_event(state, 3, bool(last_res.get("was_five_set", false)), false)
+			if not post_evt.is_empty():
+				_show_post_event_modal(post_evt)
+
+	_last_match_res = last_res
+	if bool(last_res.get("is_playoff", false)):
+		_next_btn.text = "포스트시즌 브래킷 & 결산으로 ▶"
+	else:
+		_next_btn.text = "다음 주차 진행 (Step 4)"
+	_render_boxscore_tab(last_res, str(club.get("club_name", "블루 스톰 VC")))
 
 	# 상단 결과 배너 렌더링
 	var won: bool = bool(last_res.get("player_won", false))
@@ -310,14 +415,95 @@ func _on_next_week_pressed() -> void:
 	var sim: SeasonSimulator = gs.get("simulator") as SeasonSimulator
 	gs.set("last_match_result", {})
 
-	var adv_res: Dictionary = sim.advance_to_next_week(state)
-	if bool(adv_res.get("season_ended", false)):
-		gs.set("market_initial_tab", "draft")
+	var adv_res: Dictionary = {"season_ended": false}
+	if bool(_last_match_res.get("is_playoff", false)):
 		gs.call("save_current")
-		get_tree().change_scene_to_file("res://ui/Views/MarketView.tscn")
+		get_tree().change_scene_to_file("res://ui/Views/SeasonEndView.tscn")
+		return
+
+	adv_res = sim.advance_to_next_week(state)
+	if bool(adv_res.get("season_ended", false)):
+		gs.call("save_current")
+		get_tree().change_scene_to_file("res://ui/Views/SeasonEndView.tscn")
 	else:
 		gs.call("advance_ux_step", 4)
 		get_tree().change_scene_to_file("res://ui/Views/HubView.tscn")
+
+
+func _switch_tab(tab_key: String) -> void:
+	_active_tab = tab_key
+	_summary_cols.visible = (tab_key == "summary")
+	_box_panel.visible = (tab_key == "boxscore")
+	ThemePreset.apply_button_theme(_tab_summary_btn, preset, tab_key == "summary")
+	ThemePreset.apply_button_theme(_tab_box_btn, preset, tab_key == "boxscore")
+
+
+func _render_boxscore_tab(last_res: Dictionary, home_name: String) -> void:
+	var mvp: Dictionary = last_res.get("mvp_player", {}) as Dictionary
+	if mvp.is_empty():
+		_mvp_info_lbl.text = "MATCH MVP: 경기 데이터 집계 중"
+	else:
+		var m_pd: Dictionary = mvp.get("player_data", {}) as Dictionary
+		if _mvp_portrait != null and not m_pd.is_empty():
+			_mvp_portrait.configure_player(m_pd, bool(mvp.get("is_away", false)), "idle")
+		_mvp_info_lbl.text = "★ MATCH MVP — [%s] %s (%s)\n득점 %d점 | 공격성공률 %d%% | 블로킹 %d | 서브에이스 %d" % [
+			str(mvp.get("pos", "OH")),
+			str(mvp.get("name", "-")),
+			str(last_res.get("opp_name", "상대")) if bool(mvp.get("is_away", false)) else home_name,
+			int(mvp.get("pts", 0)),
+			int(mvp.get("atk_pct", 0)),
+			int(mvp.get("blk", 0)),
+			int(mvp.get("srv_ace", 0))
+		]
+
+	for c in _box_rows_vbox.get_children():
+		c.queue_free()
+	var rows: Array = last_res.get("boxscore_home", []) as Array
+	if rows.is_empty():
+		var empty_l: Label = Label.new()
+		empty_l.text = "출전 선수 개인 기록 데이터가 없습니다."
+		empty_l.add_theme_font_override("font", _font_reg)
+		empty_l.add_theme_font_size_override("font_size", 9)
+		empty_l.add_theme_color_override("font_color", Color("#64748B"))
+		_box_rows_vbox.add_child(empty_l)
+		return
+	for idx in range(rows.size()):
+		var r: Dictionary = rows[idx] as Dictionary
+		var row_p: PanelContainer = PanelContainer.new()
+		var sb: StyleBoxFlat = StyleBoxFlat.new()
+		sb.bg_color = Color("#F1F5F9") if (idx % 2 == 1) else Color("#FFFFFF")
+		sb.content_margin_left = 6.0
+		sb.content_margin_right = 6.0
+		sb.content_margin_top = 2.0
+		sb.content_margin_bottom = 2.0
+		row_p.add_theme_stylebox_override("panel", sb)
+		_box_rows_vbox.add_child(row_p)
+
+		var row_h: HBoxContainer = HBoxContainer.new()
+		row_h.add_theme_constant_override("separation", 6)
+		row_p.add_child(row_h)
+
+		var atk_str: String = "%d%% (%d/%d)" % [int(r.get("atk_pct", 0)), int(r.get("atk_kill", 0)), int(r.get("atk_att", 0))] if int(r.get("atk_att", 0)) > 0 else "-"
+		var rcv_str: String = "%d%% (%d/%d)" % [int(r.get("rcv_pct", 0)), int(r.get("rcv_good", 0)), int(r.get("rcv_att", 0))] if int(r.get("rcv_att", 0)) > 0 else "-"
+		var cells: Array[Dictionary] = [
+			{"t": str(r.get("name", "")), "w": 84.0, "a": HORIZONTAL_ALIGNMENT_LEFT, "bold": true},
+			{"t": str(r.get("pos", "OH")), "w": 42.0, "a": HORIZONTAL_ALIGNMENT_CENTER, "bold": false},
+			{"t": "%d점" % int(r.get("pts", 0)), "w": 46.0, "a": HORIZONTAL_ALIGNMENT_RIGHT, "bold": true},
+			{"t": atk_str, "w": 112.0, "a": HORIZONTAL_ALIGNMENT_CENTER, "bold": false},
+			{"t": rcv_str, "w": 112.0, "a": HORIZONTAL_ALIGNMENT_CENTER, "bold": false},
+			{"t": "%d개" % int(r.get("blk", 0)), "w": 56.0, "a": HORIZONTAL_ALIGNMENT_RIGHT, "bold": false},
+			{"t": "%d개" % int(r.get("srv_ace", 0)), "w": 64.0, "a": HORIZONTAL_ALIGNMENT_RIGHT, "bold": false}
+		]
+		for cell in cells:
+			var cl: Label = Label.new()
+			cl.text = str(cell["t"])
+			cl.custom_minimum_size = Vector2(float(cell["w"]), 0.0)
+			cl.horizontal_alignment = int(cell["a"]) as HorizontalAlignment
+			cl.clip_text = true
+			cl.add_theme_font_override("font", _font_bold if bool(cell["bold"]) else _font_reg)
+			cl.add_theme_font_size_override("font_size", 8)
+			cl.add_theme_color_override("font_color", Color("#0F172A"))
+			row_h.add_child(cl)
 
 
 func _style_button(btn: Button, is_active: bool) -> void:

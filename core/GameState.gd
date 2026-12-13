@@ -143,7 +143,10 @@ func get_scene_path_for_current_state() -> String:
 	if current_state.is_empty():
 		return "res://ui/Views/TitleView.tscn"
 	var meta: Dictionary = current_state.get("save_meta", {}) as Dictionary
-	if str(meta.get("phase", "regular")) == "offseason":
+	var phase: String = str(meta.get("phase", "regular"))
+	if phase == "playoff" or phase == "season_end":
+		return "res://ui/Views/SeasonEndView.tscn"
+	if phase == "offseason":
 		return "res://ui/Views/DraftView.tscn"
 	var step: int = int(meta.get("ux_step", 4))
 	if step >= 1 and step <= 3:

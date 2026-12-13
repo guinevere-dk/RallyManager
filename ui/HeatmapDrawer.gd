@@ -11,6 +11,7 @@ var opponent_name: String = "상대 구단"
 var weak_zones: Array[Dictionary] = []
 var attack_vectors: Array[Dictionary] = []
 var briefing_lines: Array[String] = []
+var explain_banner: String = ""
 
 
 func _ready() -> void:
@@ -103,6 +104,9 @@ func set_opponent_club(opp_club: Dictionary) -> void:
 	briefing_lines.append("• 리시브 약점: %s (실패 위험 높음 → 목적타 서브 유효)" % worst_rcv_name)
 	briefing_lines.append("• 전위 블록 구멍: %s (블로킹 %d → 스트레이트 공략 유리)" % [weak_blk_name, min_blk])
 	briefing_lines.append("• 주 공격 패턴: OP 크로스(%d%%) 비중이 높아 좌측 후위 수비 대비 필요" % roundi(cross_ratio * 100.0))
+	explain_banner = "왜 약한가: 후위 %s 리시브 %d → 목적타 서브 · 전위 %s(블록 %d) 공략" % [
+		worst_rcv_name, worst_rcv_val, weak_blk_name, min_blk
+	]
 
 	queue_redraw()
 
@@ -123,7 +127,7 @@ func _draw() -> void:
 	var pad_x: float = 16.0
 	var top_y: float = 30.0
 	var court_w: float = w - pad_x * 2.0
-	var court_h: float = h - 62.0
+	var court_h: float = h - 78.0
 	var court_rect: Rect2 = Rect2(pad_x, top_y, court_w, court_h)
 
 	# 화사한 코랄 에이프런 & 밝은 우드 코트 바닥
@@ -187,8 +191,15 @@ func _draw() -> void:
 		draw_rect(Rect2(mid_pt.x - tw * 0.5, mid_pt.y - 7, tw, 14), col, false, 1.5)
 		draw_string(_font_bold, Vector2(mid_pt.x - tw * 0.5 + 4, mid_pt.y + 3), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#1E293B"))
 
-	# 하단 범례
-	draw_circle(Vector2(pad_x + 8, h - 14), 5.0, Color(0.94, 0.27, 0.27, 0.72))
-	draw_string(_font_bold, Vector2(pad_x + 17, h - 10), "리시브 취약 구역(실패율)", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#334155"))
-	draw_line(Vector2(pad_x + 150, h - 14), Vector2(pad_x + 168, h - 14), Color("#F59E0B"), 2.5)
-	draw_string(_font_bold, Vector2(pad_x + 173, h - 10), "주 공격 코스 화살표", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#334155"))
+	# 설명 가능한 전술 1줄 배너 + 하단 범례
+	if explain_banner != "":
+		var ban_r: Rect2 = Rect2(pad_x - 2.0, h - 41.0, court_w + 4.0, 17.0)
+		draw_rect(ban_r, Color("#FEF3C7"))
+		draw_rect(Rect2(ban_r.position.x, ban_r.position.y, 4.0, ban_r.size.y), Color("#D97706"))
+		draw_rect(ban_r, Color("#F59E0B"), false, 1.0)
+		draw_string(_font_bold, Vector2(ban_r.position.x + 8.0, ban_r.position.y + 12.0), explain_banner, HORIZONTAL_ALIGNMENT_LEFT, int(ban_r.size.x - 12.0), 8, Color("#0F172A"))
+
+	draw_circle(Vector2(pad_x + 8, h - 13), 5.0, Color(0.94, 0.27, 0.27, 0.72))
+	draw_string(_font_bold, Vector2(pad_x + 17, h - 9), "리시브 취약 구역(실패율)", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#334155"))
+	draw_line(Vector2(pad_x + 150, h - 13), Vector2(pad_x + 168, h - 13), Color("#F59E0B"), 2.5)
+	draw_string(_font_bold, Vector2(pad_x + 173, h - 9), "주 공격 코스 화살표", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#334155"))

@@ -32,6 +32,7 @@ var _intermission_panel: PanelContainer = PanelContainer.new()
 var _interm_title_lbl: Label = Label.new()
 var _interm_stats_lbl: Label = Label.new()
 var _interm_mvp_lbl: Label = Label.new()
+var _interm_tip_lbl: Label = Label.new()
 var _interm_serve_btn: Button = Button.new()
 var _interm_atk_btn: Button = Button.new()
 var _interm_blk_btn: Button = Button.new()
@@ -86,6 +87,9 @@ var _auto_pause_on_advice: bool = false
 var _was_paused_before_modal: bool = false
 
 var _is_career_mode: bool = false
+var _is_playoff_match: bool = false
+var _playoff_round_key: String = ""
+var _playoff_round_label: String = ""
 var _home_club_name: String = "서울 썬더킥스"
 var _away_club_name: String = "수원 스카이라인즈"
 var _schedule_match: Dictionary = {}
@@ -629,10 +633,10 @@ func _build_inspector_panel() -> void:
 
 func _build_intermission_panel() -> void:
 	_intermission_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_intermission_panel.offset_left = -236.0
-	_intermission_panel.offset_right = 236.0
-	_intermission_panel.offset_top = -118.0
-	_intermission_panel.offset_bottom = 114.0
+	_intermission_panel.offset_left = -246.0
+	_intermission_panel.offset_right = 246.0
+	_intermission_panel.offset_top = -126.0
+	_intermission_panel.offset_bottom = 122.0
 	_intermission_panel.visible = false
 	_intermission_panel.z_index = 40
 	_intermission_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(
@@ -666,6 +670,12 @@ func _build_intermission_panel() -> void:
 	_interm_mvp_lbl.add_theme_font_size_override("font_size", 9)
 	_interm_mvp_lbl.add_theme_color_override("font_color", Color("#EA580C"))
 	vbox.add_child(_interm_mvp_lbl)
+
+	_interm_tip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_interm_tip_lbl.add_theme_font_override("font", _font_bold)
+	_interm_tip_lbl.add_theme_font_size_override("font_size", 8)
+	_interm_tip_lbl.add_theme_color_override("font_color", Color("#0F766E"))
+	vbox.add_child(_interm_tip_lbl)
 
 	var tac_lbl: Label = Label.new()
 	tac_lbl.text = "다음 세트 기본 전술 기조 & 선수단 재정비"
@@ -1257,6 +1267,18 @@ func _open_set_intermission(finished_set_num: int, winner: String) -> void:
 		int(sum.get("home_blk", 0)), int(sum.get("away_blk", 0))
 	]
 	_interm_mvp_lbl.text = "★ 세트 수훈 선수(홈): %s (%d득점)" % [str(sum.get("mvp_name", "-")), int(sum.get("mvp_pts", 0))]
+	var a_rcv: int = int(sum.get("away_rcv_pct", 0))
+	var h_rcv: int = int(sum.get("home_rcv_pct", 0))
+	var a_blk: int = int(sum.get("away_blk", 0))
+	var h_blk: int = int(sum.get("home_blk", 0))
+	if a_rcv < 60:
+		_interm_tip_lbl.text = "💡 전술 팁: 상대 리시브(%d%%) 흔들림 → [강서브/목적타] 유지 유효" % a_rcv
+	elif h_rcv < 55:
+		_interm_tip_lbl.text = "💡 전술 팁: 아군 리시브(%d%%) 불안 → 수비형 교체·리시브 보강 권장" % h_rcv
+	elif a_blk >= h_blk + 2:
+		_interm_tip_lbl.text = "💡 전술 팁: 상대 블로킹(%d개) 우세 → 공격 코스 변경 권장" % a_blk
+	else:
+		_interm_tip_lbl.text = "💡 전술 팁: 접전 양상 → 주전 체력 확인 후 원포인트 서버/더블스위치 활용"
 	_interm_next_btn.text = "제 %d세트 시작 ▶" % (finished_set_num + 1)
 	_refresh_intermission_tactics()
 	_intermission_panel.visible = true
@@ -1391,8 +1413,19 @@ func _start_career_match(gs: Object) -> void:
 	var sim: SeasonSimulator = gs.get("simulator") as SeasonSimulator
 
 	_home_club_name = str(club.get("club_name", "블루 스톰 VC"))
-	_schedule_match = gs.call("get_current_week_match") as Dictionary
-	_opp_id = str(gs.call("get_current_week_opponent_id"))
+	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
+	if str(meta.get("phase", "regular")) == "playoff":
+		var po_m: Dictionary = sim.get_active_playoff_player_match(state)
+		if not po_m.is_empty():
+			_is_playoff_match = true
+			_playoff_round_key = str(po_m.get("round_key", ""))
+			_playoff_round_label = str(po_m.get("round_label", "포스트시즌"))
+			_schedule_match = po_m
+			_opp_id = str(po_m.get("opp_id", ""))
+			_ticker_label.text = "🏆 %s — 단판 승부!" % _playoff_round_label
+	if not _is_playoff_match:
+		_schedule_match = gs.call("get_current_week_match") as Dictionary
+		_opp_id = str(gs.call("get_current_week_opponent_id"))
 	var opp: Dictionary = gs.call("get_opponent_club_dict", _opp_id) as Dictionary
 	_away_club_name = str(opp.get("name", "상대 구단"))
 
@@ -1461,6 +1494,55 @@ func _record_career_match_result_and_exit(player_sets: int, opp_sets: int, playe
 	var h_sets_val: int = player_sets if sched_home == "home" else opp_sets
 	var a_sets_val: int = opp_sets if sched_home == "home" else player_sets
 
+	var e: MatchEngine = director.engine
+	var box_home: Array[Dictionary] = []
+	var best_away: Dictionary = {}
+	var best_away_score: float = -1.0
+	for pid_var in e.player_match_stats.keys():
+		var pid: String = str(pid_var)
+		var pd: Dictionary = e.players_db.get(pid, {}) as Dictionary
+		var row_raw: Dictionary = e.player_match_stats[pid_var] as Dictionary
+		var pts: int = int(row_raw.get("pts", 0))
+		var atk_att: int = int(row_raw.get("atk_att", 0))
+		var atk_kill: int = int(row_raw.get("atk_kill", 0))
+		var rcv_att: int = int(row_raw.get("rcv_att", 0))
+		var rcv_good: int = int(row_raw.get("rcv_good", 0))
+		var blk_v: int = int(row_raw.get("blk", 0))
+		var ace_v: int = int(row_raw.get("srv_ace", 0))
+		var dig_v: int = int(row_raw.get("dig_ok", 0))
+		var is_away_p: bool = not (e.home_rot.starter_ids.has(pid) or e.home_rot.libero_id == pid or e.home_rot.bench_ids.has(pid))
+		var entry: Dictionary = {
+			"id": pid,
+			"name": str(pd.get("name", pid)),
+			"pos": str(pd.get("pos", "OH")),
+			"pts": pts,
+			"atk_att": atk_att,
+			"atk_kill": atk_kill,
+			"atk_pct": roundi(float(atk_kill) / float(maxi(1, atk_att)) * 100.0) if atk_att > 0 else 0,
+			"rcv_att": rcv_att,
+			"rcv_good": rcv_good,
+			"rcv_pct": roundi(float(rcv_good) / float(maxi(1, rcv_att)) * 100.0) if rcv_att > 0 else 0,
+			"blk": blk_v,
+			"srv_ace": ace_v,
+			"dig_ok": dig_v,
+			"is_away": is_away_p,
+			"player_data": pd.duplicate(true)
+		}
+		if not is_away_p:
+			box_home.append(entry)
+		else:
+			var a_sc: float = float(pts) + float(blk_v + ace_v) * 0.5
+			if a_sc > best_away_score:
+				best_away_score = a_sc
+				best_away = entry
+
+	box_home.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var sa: int = int(a.get("pts", 0)) * 10 + int(a.get("blk", 0)) + int(a.get("srv_ace", 0)) + int(a.get("dig_ok", 0))
+		var sb: int = int(b.get("pts", 0)) * 10 + int(b.get("blk", 0)) + int(b.get("srv_ace", 0)) + int(b.get("dig_ok", 0))
+		return sa > sb
+	)
+	var mvp_p: Dictionary = box_home[0] if (player_won and not box_home.is_empty()) else (best_away if not best_away.is_empty() else (box_home[0] if not box_home.is_empty() else {}))
+
 	gs.set("last_match_result", {
 		"ok": true,
 		"round": int(gs.call("get_week")),
@@ -1475,6 +1557,11 @@ func _record_career_match_result_and_exit(player_sets: int, opp_sets: int, playe
 		"player_won": player_won,
 		"was_five_set": (player_sets + opp_sets == 5),
 		"set_history": director.engine.set_history.duplicate(true),
+		"boxscore_home": box_home,
+		"mvp_player": mvp_p,
+		"is_playoff": _is_playoff_match,
+		"playoff_round_key": _playoff_round_key,
+		"playoff_round_label": _playoff_round_label,
 		"settled": false
 	})
 	gs.call("advance_ux_step", 1)
