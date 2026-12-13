@@ -230,6 +230,9 @@ func simulate_single_rally() -> Dictionary:
 	var def_team: String = "away" if atk_team == "home" else "home"
 	var atk_court: Array[String] = _get_court(atk_team)
 	var def_court: Array[String] = _get_court(def_team)
+	if atk_court.is_empty() or def_court.is_empty():
+		is_match_over = true
+		return {}
 	var action_counts: Dictionary = {}
 	var shaken_this_rally: Dictionary = {}
 

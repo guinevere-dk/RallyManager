@@ -394,10 +394,14 @@ func settle_week_matches_and_finances(state: Dictionary, player_result: Dictiona
 		var m: Dictionary = m_var as Dictionary
 		if int(m.get("round", 0)) != week or bool(m.get("completed", false)):
 			continue
-		var h_id: String = str(m["home_id"])
-		var a_id: String = str(m["away_id"])
+		var h_id: String = str(m.get("home_id", ""))
+		var a_id: String = str(m.get("away_id", ""))
+		if h_id == "home" or a_id == "home":
+			continue
 		var h_club: Dictionary = ai_clubs.get(h_id, {}) as Dictionary
 		var a_club: Dictionary = ai_clubs.get(a_id, {}) as Dictionary
+		if h_club.is_empty() or a_club.is_empty():
+			continue
 
 		var combined_db: Dictionary = {}
 		var hp: Dictionary = h_club.get("players", {}) as Dictionary

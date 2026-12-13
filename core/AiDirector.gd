@@ -372,7 +372,7 @@ func generate_draft_class(season: int, count: int = 16, bonus_tickets: int = 0, 
 	var prospects: Array[Dictionary] = []
 	var div: String = LeagueRosterDB.normalize_division(league_division)
 	var draft_entries: Array[Dictionary] = LeagueRosterDB.get_draft_pool(div)
-	var actual_cnt: int = mini(count, draft_entries.size()) if not draft_entries.is_empty() else count
+	var actual_cnt: int = draft_entries.size() if (count <= 0 and not draft_entries.is_empty()) else (mini(count, draft_entries.size()) if not draft_entries.is_empty() else count)
 	for i in range(actual_cnt):
 		var arch: Dictionary = draft_entries[(i + (season - 1) * 3) % draft_entries.size()] if not draft_entries.is_empty() else {}
 		var pot: String = str(arch.get("potential", "B"))

@@ -206,7 +206,7 @@ func get_or_create_fa_pool() -> Array[Dictionary]:
 func get_or_create_draft_state() -> Dictionary:
 	var season: int = maxi(1, get_season())
 	if active_draft_state.is_empty() or int(active_draft_state.get("season", 0)) != season:
-		active_draft_state = ai_director.generate_draft_class(season, 16, 0, get_league_division())
+		active_draft_state = ai_director.generate_draft_class(season, 0, 0, get_league_division())
 	return active_draft_state
 
 

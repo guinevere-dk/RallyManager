@@ -259,8 +259,10 @@ func _process_settlement_and_render() -> void:
 	var ai_lines: Array[String] = ["[타 구장 경기 결과]"]
 	for ar_var in (_settlement.get("ai_results", []) as Array):
 		var ar: Dictionary = ar_var as Dictionary
-		var hn: String = str((ai_clubs.get(str(ar["home_id"]), {}) as Dictionary).get("name", ar["home_id"]))
-		var an: String = str((ai_clubs.get(str(ar["away_id"]), {}) as Dictionary).get("name", ar["away_id"]))
+		var hid: String = str(ar["home_id"])
+		var aid: String = str(ar["away_id"])
+		var hn: String = str(club.get("club_name", "홈 구단")) if hid == "home" else str((ai_clubs.get(hid, {}) as Dictionary).get("name", hid))
+		var an: String = str(club.get("club_name", "홈 구단")) if aid == "home" else str((ai_clubs.get(aid, {}) as Dictionary).get("name", aid))
 		ai_lines.append("• %s %d : %d %s" % [hn, int(ar["home_sets"]), int(ar["away_sets"]), an])
 	_ai_matches_lbl.text = "\n".join(ai_lines)
 

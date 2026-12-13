@@ -1029,7 +1029,7 @@ func _open_set_intermission(finished_set_num: int, winner: String) -> void:
 		int(sum.get("home_blk", 0)), int(sum.get("away_blk", 0))
 	]
 	_interm_mvp_lbl.text = "★ 세트 수훈 선수(홈): %s (%d득점)" % [str(sum.get("mvp_name", "-")), int(sum.get("mvp_pts", 0))]
-	_interm_next_btn.text = "제 %d세트 시작 ▶" % director.engine.set_num
+	_interm_next_btn.text = "제 %d세트 시작 ▶" % (finished_set_num + 1)
 	_refresh_intermission_tactics()
 	_intermission_panel.visible = true
 
