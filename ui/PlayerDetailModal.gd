@@ -39,8 +39,7 @@ func _init() -> void:
 	var head: HBoxContainer = HBoxContainer.new()
 	root.add_child(head)
 	_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
-	_title_lbl.add_theme_font_size_override("font_size", 12)
+	ThemePreset.apply_font_token(_title_lbl, "heading", 11)
 	_title_lbl.add_theme_color_override("font_color", Color("#1E293B"))
 	head.add_child(_title_lbl)
 	var x_btn: Button = Button.new()
@@ -136,8 +135,7 @@ func open_player(p: Dictionary, is_away: bool = false, effective_stats: Dictiona
 			bio_lbl.text = bio_short
 			bio_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			bio_lbl.custom_minimum_size = Vector2(124, 0)
-			bio_lbl.add_theme_font_override("font", _font_reg)
-			bio_lbl.add_theme_font_size_override("font_size", 7)
+			ThemePreset.apply_font_token(bio_lbl, "body", 8)
 			bio_lbl.add_theme_color_override("font_color", Color("#475569"))
 			_info_vbox.add_child(bio_lbl)
 
@@ -195,8 +193,7 @@ func _eff_avg(eff: Dictionary, keys: Array) -> float:
 func _add_info(txt: String, col: Color) -> void:
 	var l: Label = Label.new()
 	l.text = txt
-	l.add_theme_font_override("font", _font_bold)
-	l.add_theme_font_size_override("font_size", 9)
+	ThemePreset.apply_font_token(l, "stat", 8)
 	l.add_theme_color_override("font_color", col)
 	_info_vbox.add_child(l)
 
@@ -209,8 +206,7 @@ func _add_gauge(label_txt: String, value: float, eff: float, col: Color, unknown
 	var name_lbl: Label = Label.new()
 	name_lbl.text = label_txt
 	name_lbl.custom_minimum_size = Vector2(52, 0) if not unknown else Vector2(190, 0)
-	name_lbl.add_theme_font_override("font", _font_bold)
-	name_lbl.add_theme_font_size_override("font_size", 9)
+	ThemePreset.apply_font_token(name_lbl, "stat", 9)
 	name_lbl.add_theme_color_override("font_color", Color("#1E293B") if not unknown else Color("#64748B"))
 	row.add_child(name_lbl)
 
@@ -247,7 +243,6 @@ func _add_gauge(label_txt: String, value: float, eff: float, col: Color, unknown
 		val_lbl.text = "%d (%d)" % [roundi(eff), roundi(value)]
 	else:
 		val_lbl.text = "%d" % roundi(value)
-	val_lbl.add_theme_font_override("font", _font_bold)
-	val_lbl.add_theme_font_size_override("font_size", 9)
+	ThemePreset.apply_font_token(val_lbl, "stat", 9)
 	val_lbl.add_theme_color_override("font_color", Color("#1E293B"))
 	row.add_child(val_lbl)

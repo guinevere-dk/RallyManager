@@ -73,7 +73,7 @@ func _build_ui() -> void:
 	var title_lbl: Label = Label.new()
 	title_lbl.text = "전력 분석실 & 주간 맞춤 훈련 (Step 5~7)"
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
+	title_lbl.add_theme_font_override("font", _font_bold)
 	title_lbl.add_theme_font_size_override("font_size", 11)
 	title_lbl.add_theme_color_override("font_color", Color("#F8FAFC"))
 	top_hbox.add_child(title_lbl)
@@ -110,7 +110,7 @@ func _build_ui() -> void:
 
 	var b_title: Label = Label.new()
 	b_title.text = "수석코치 3줄 전력 브리핑"
-	b_title.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
+	b_title.add_theme_font_override("font", _font_bold)
 	b_title.add_theme_font_size_override("font_size", 10)
 	b_title.add_theme_color_override("font_color", Color("#B45309"))
 	bv.add_child(b_title)
@@ -123,7 +123,7 @@ func _build_ui() -> void:
 
 	var train_title: Label = Label.new()
 	train_title.text = "맞춤 훈련 선택 (스탯 성장 + 다음 경기 버프)"
-	train_title.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
+	train_title.add_theme_font_override("font", _font_bold)
 	train_title.add_theme_font_size_override("font_size", 9)
 	train_title.add_theme_color_override("font_color", Color("#0284C7"))
 	right_vbox.add_child(train_title)
@@ -225,7 +225,7 @@ func _refresh_training_selection() -> void:
 	var has_sel: bool = (_selected_focus != "")
 	_btn_confirm_training.disabled = not has_sel
 	_btn_confirm_training.text = "선택 완료 / 맞춤 훈련 시작" if has_sel else "훈련을 먼저 선택하세요"
-	ThemePreset.apply_button_theme(_btn_confirm_training, preset, has_sel, true)
+	ThemePreset.apply_button_theme(_btn_confirm_training, preset, has_sel, true, true)
 
 
 func _start_training_animation(focus_key: String) -> void:
@@ -272,14 +272,7 @@ func _on_confirm_training_result() -> void:
 
 
 func _style_button(btn: Button, is_active: bool) -> void:
-	btn.add_theme_stylebox_override("normal", ThemePreset.make_button_style(preset, is_active, false))
-	btn.add_theme_stylebox_override("hover", ThemePreset.make_button_style(preset, is_active, true))
-	btn.add_theme_stylebox_override("pressed", ThemePreset.make_button_style(preset, true, false))
-	var col: Color = (preset["btn_active_text"] as Color) if is_active else (preset["hud_text"] as Color)
-	btn.add_theme_color_override("font_color", col)
-	btn.add_theme_color_override("font_hover_color", col)
-	btn.add_theme_stylebox_override("disabled", ThemePreset.make_disabled_button_style(preset))
-	btn.add_theme_color_override("font_disabled_color", preset["hud_text_muted"] as Color)
+	ThemePreset.apply_button_theme(btn, preset, is_active, false, false)
 
 
 class _TrainingAnimCanvas extends Control:

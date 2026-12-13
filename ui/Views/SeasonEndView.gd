@@ -94,7 +94,7 @@ func _build_ui() -> void:
 
 	var po_title: Label = Label.new()
 	po_title.text = "스텝래더 포스트시즌 토너먼트 (단판 승부)"
-	po_title.add_theme_font_override("font", _font_pixel)
+	po_title.add_theme_font_override("font", _font_bold)
 	po_title.add_theme_font_size_override("font_size", 10)
 	po_title.add_theme_color_override("font_color", Color("#0284C7"))
 	plv.add_child(po_title)
@@ -114,7 +114,7 @@ func _build_ui() -> void:
 
 	var pr_title: Label = Label.new()
 	pr_title.text = "정규리그 최종 순위 (상위 4팀 PO 진출)"
-	pr_title.add_theme_font_override("font", _font_pixel)
+	pr_title.add_theme_font_override("font", _font_bold)
 	pr_title.add_theme_font_size_override("font_size", 9)
 	pr_title.add_theme_color_override("font_color", Color("#B45309"))
 	prv.add_child(pr_title)
@@ -150,7 +150,7 @@ func _build_ui() -> void:
 
 	var mvp_head: Label = Label.new()
 	mvp_head.text = "SEASON MVP & BEST 7 (초상화 터치 시 스탯)"
-	mvp_head.add_theme_font_override("font", _font_pixel)
+	mvp_head.add_theme_font_override("font", _font_bold)
 	mvp_head.add_theme_font_size_override("font_size", 9)
 	mvp_head.add_theme_color_override("font_color", Color("#EA580C"))
 	arv.add_child(mvp_head)
@@ -195,7 +195,7 @@ func _build_ui() -> void:
 	_btn_play_po.text = "플레이오프 경기 직접 출전 ▶"
 	InputHandler.ensure_touch_target(_btn_play_po, 210.0, 34.0)
 	_btn_play_po.add_theme_font_size_override("font_size", 10)
-	ThemePreset.apply_button_theme(_btn_play_po, preset, true, true)
+	ThemePreset.apply_button_theme(_btn_play_po, preset, true, true, true)
 	_btn_play_po.pressed.connect(_on_play_playoff_match)
 	bot_row.add_child(_btn_play_po)
 
@@ -209,7 +209,7 @@ func _build_ui() -> void:
 	_btn_offseason.text = "비시즌 드래프트 & 이적시장 진입 ▶"
 	InputHandler.ensure_touch_target(_btn_offseason, 300.0, 34.0)
 	_btn_offseason.add_theme_font_size_override("font_size", 11)
-	ThemePreset.apply_button_theme(_btn_offseason, preset, true, true)
+	ThemePreset.apply_button_theme(_btn_offseason, preset, true, true, true)
 	_btn_offseason.pressed.connect(_on_enter_offseason)
 	bot_row.add_child(_btn_offseason)
 
@@ -316,7 +316,7 @@ func _render_season_end_mode(state: Dictionary, _sim: SeasonSimulator, season_nu
 
 	var g_title: Label = Label.new()
 	g_title.text = "구단주 목표 & 시즌 최종 순위"
-	g_title.add_theme_font_override("font", _font_pixel)
+	g_title.add_theme_font_override("font", _font_bold)
 	g_title.add_theme_font_size_override("font_size", 9)
 	g_title.add_theme_color_override("font_color", Color("#0284C7"))
 	_aw_left_vbox.add_child(g_title)
@@ -412,7 +412,7 @@ func _fill_standings_vbox(state: Dictionary, target_vbox: VBoxContainer) -> void
 			int(r.get("losses", 0)),
 			int(r.get("points", 0))
 		]
-		lbl.add_theme_font_override("font", _font_bold if is_home else _font_reg)
+		lbl.add_theme_font_override("font", ThemePreset.create_stat_font(is_home))
 		lbl.add_theme_font_size_override("font_size", 8)
 		lbl.add_theme_color_override("font_color", Color("#0284C7") if is_home else Color("#1E293B"))
 		target_vbox.add_child(lbl)

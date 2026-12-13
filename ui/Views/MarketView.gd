@@ -64,7 +64,7 @@ func _build_ui() -> void:
 	top_panel.add_child(top_hbox)
 
 	_top_info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_top_info_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
+	_top_info_lbl.add_theme_font_override("font", ThemePreset.create_stat_font(true))
 	_top_info_lbl.add_theme_font_size_override("font_size", 9)
 	_top_info_lbl.add_theme_color_override("font_color", Color("#F8FAFC"))
 	top_hbox.add_child(_top_info_lbl)
@@ -122,7 +122,7 @@ func _build_ui() -> void:
 	left_panel.add_child(left_vbox)
 
 	_left_head_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_left_head_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
+	_left_head_lbl.add_theme_font_override("font", _font_bold)
 	_left_head_lbl.add_theme_font_size_override("font_size", 9)
 	_left_head_lbl.add_theme_color_override("font_color", Color("#0284C7"))
 	left_vbox.add_child(_left_head_lbl)
@@ -521,7 +521,7 @@ func _build_draft_tab(gs: Object, state: Dictionary, ai: AiDirector) -> void:
 		var has_pick: bool = (_selected_prospect_id != "")
 		_draft_action_btn.disabled = not has_pick
 		_draft_action_btn.text = "선택 완료 / 역순 드래프트 실행" if has_pick else "지명할 유망주를 먼저 선택하세요"
-		ThemePreset.apply_button_theme(_draft_action_btn, preset, has_pick, true)
+		ThemePreset.apply_button_theme(_draft_action_btn, preset, has_pick, true, true)
 
 
 func _build_reserve_tab(gs: Object, state: Dictionary, ai: AiDirector) -> void:

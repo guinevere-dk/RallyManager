@@ -74,17 +74,15 @@ func _build_ui() -> void:
 
 	_btn_continue.text = "이어하기"
 	InputHandler.ensure_touch_target(_btn_continue, 280.0, 34.0)
-	_btn_continue.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	_btn_continue.add_theme_font_size_override("font_size", 11)
-	_style_button(_btn_continue, true)
+	ThemePreset.apply_button_theme(_btn_continue, preset, true, false, true)
 	_btn_continue.pressed.connect(_on_continue_pressed)
 	_main_menu_box.add_child(_btn_continue)
 
 	_btn_new_career.text = "새 커리어 시작 (구단 창단)"
 	InputHandler.ensure_touch_target(_btn_new_career, 280.0, 34.0)
-	_btn_new_career.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	_btn_new_career.add_theme_font_size_override("font_size", 11)
-	_style_button(_btn_new_career, false)
+	ThemePreset.apply_button_theme(_btn_new_career, preset, false, false, true)
 	_btn_new_career.pressed.connect(_open_scenario_selector)
 	_main_menu_box.add_child(_btn_new_career)
 
@@ -112,8 +110,7 @@ func _build_scenario_panel(stage: Control) -> void:
 	var h_lbl: Label = Label.new()
 	h_lbl.text = "구단 창단"
 	h_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
-	h_lbl.add_theme_font_size_override("font_size", 11)
+	ThemePreset.apply_font_token(h_lbl, "heading", 11)
 	h_lbl.add_theme_color_override("font_color", Color("#132038"))
 	top_r.add_child(h_lbl)
 
@@ -193,8 +190,7 @@ func _build_scenario_panel(stage: Control) -> void:
 
 		var n_lbl: Label = Label.new()
 		n_lbl.text = str(sc.get("name", sid))
-		n_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
-		n_lbl.add_theme_font_size_override("font_size", 12)
+		ThemePreset.apply_font_token(n_lbl, "heading", 11)
 		n_lbl.add_theme_color_override("font_color", Color("#1E293B"))
 		cv.add_child(n_lbl)
 
@@ -205,8 +201,7 @@ func _build_scenario_panel(stage: Control) -> void:
 			int(sc.get("avg_age", 24)),
 			int(sc.get("s_potential_rookies", 0))
 		]
-		stat_lbl.add_theme_font_override("font", _font_bold)
-		stat_lbl.add_theme_font_size_override("font_size", 9)
+		ThemePreset.apply_font_token(stat_lbl, "stat", 8)
 		stat_lbl.add_theme_color_override("font_color", Color("#0284C7"))
 		cv.add_child(stat_lbl)
 
@@ -214,8 +209,7 @@ func _build_scenario_panel(stage: Control) -> void:
 		desc_lbl.text = str(sc.get("description", ""))
 		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		desc_lbl.add_theme_font_override("font", _font_reg)
-		desc_lbl.add_theme_font_size_override("font_size", 8)
+		ThemePreset.apply_font_token(desc_lbl, "body", 8)
 		desc_lbl.add_theme_color_override("font_color", Color("#475569"))
 		cv.add_child(desc_lbl)
 
@@ -287,7 +281,7 @@ func _refresh_scenario_cards() -> void:
 	var div_lbl: String = LeagueRosterDB.get_division_label(_selected_division)
 	_confirm_start_btn.disabled = not has_sel
 	_confirm_start_btn.text = "%s · 구단 창단 시작" % div_lbl if has_sel else "시나리오를 먼저 선택하세요"
-	ThemePreset.apply_button_theme(_confirm_start_btn, preset, has_sel, true)
+	ThemePreset.apply_button_theme(_confirm_start_btn, preset, has_sel, true, true)
 
 
 func _refresh_continue_button() -> void:

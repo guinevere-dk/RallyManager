@@ -47,7 +47,7 @@ func _build_ui() -> void:
 	top_panel.add_child(top_hbox)
 
 	_top_info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_top_info_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
+	_top_info_lbl.add_theme_font_override("font", ThemePreset.create_stat_font(true))
 	_top_info_lbl.add_theme_font_size_override("font_size", 10)
 	_top_info_lbl.add_theme_color_override("font_color", Color("#F8FAFC"))
 	top_hbox.add_child(_top_info_lbl)
@@ -251,7 +251,7 @@ func _refresh_draft() -> void:
 		var has_pick: bool = (_selected_prospect_id != "")
 		_action_btn.disabled = not has_pick
 		_action_btn.text = "선택 완료 / 역순 드래프트 실행" if has_pick else "지명할 유망주를 먼저 선택하세요"
-		ThemePreset.apply_button_theme(_action_btn, preset, has_pick, true)
+		ThemePreset.apply_button_theme(_action_btn, preset, has_pick, true, true)
 		if _status_lbl.text == "":
 			_status_lbl.text = "스카우팅 조사권(5회)으로 유망주 잠재력(?)을 확인한 뒤 지명 대상을 선택하세요."
 

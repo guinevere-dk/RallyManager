@@ -109,7 +109,7 @@ func _build_ui() -> void:
 	_matchup_hint_lbl.position = Vector2(8, 44)
 	_matchup_hint_lbl.size = Vector2(624, 20)
 	_matchup_hint_lbl.add_theme_font_override("font", _font_bold)
-	_matchup_hint_lbl.add_theme_font_size_override("font_size", 9)
+	_matchup_hint_lbl.add_theme_font_size_override("font_size", 8)
 	_matchup_hint_lbl.add_theme_color_override("font_color", Color("#B45309"))
 	stage.add_child(_matchup_hint_lbl)
 
@@ -229,7 +229,7 @@ func _refresh_locker() -> void:
 	var can_play: bool = (str(meta.get("phase", "regular")) == "regular" and int(meta.get("ux_step", 4)) >= 8)
 	_start_btn.disabled = not can_play
 	_start_btn.text = "경기 출전 — 매치 인트로 (Step 10)" if can_play else "주간 분석·훈련 완료 후 경기 출전 가능 (선수단 열람 모드)"
-	ThemePreset.apply_button_theme(_start_btn, preset, can_play, true)
+	ThemePreset.apply_button_theme(_start_btn, preset, can_play, true, true)
 
 	for c in _home_grid.get_children():
 		c.queue_free()
@@ -300,7 +300,7 @@ func _refresh_locker() -> void:
 		var lbl: Label = Label.new()
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		lbl.add_theme_font_override("font", _font_reg)
+		lbl.add_theme_font_override("font", ThemePreset.create_stat_font(false))
 		lbl.add_theme_font_size_override("font_size", 8)
 		lbl.add_theme_color_override("font_color", Color("#1E293B"))
 		if a_idx < opp_starters.size():
@@ -472,14 +472,7 @@ func _short_name(full_name: String) -> String:
 
 
 func _style_button(btn: Button, is_active: bool) -> void:
-	btn.add_theme_stylebox_override("normal", ThemePreset.make_button_style(preset, is_active, false))
-	btn.add_theme_stylebox_override("hover", ThemePreset.make_button_style(preset, is_active, true))
-	btn.add_theme_stylebox_override("pressed", ThemePreset.make_button_style(preset, true, false))
-	var col: Color = (preset["btn_active_text"] as Color) if is_active else (preset["hud_text"] as Color)
-	btn.add_theme_color_override("font_color", col)
-	btn.add_theme_color_override("font_hover_color", col)
-	btn.add_theme_stylebox_override("disabled", ThemePreset.make_disabled_button_style(preset))
-	btn.add_theme_color_override("font_disabled_color", preset["hud_text_muted"] as Color)
+	ThemePreset.apply_button_theme(btn, preset, is_active, false, false)
 
 
 class _MatchIntroCanvas extends Control:

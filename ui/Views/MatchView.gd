@@ -10,6 +10,7 @@ var input_handler: InputHandler = InputHandler.new()
 var preset: Dictionary = ThemePreset.get_preset("hybrid_final")
 var _font_reg: Font = ThemePreset.create_korean_font(false)
 var _font_bold: Font = ThemePreset.create_korean_font(true)
+var _font_stat: Font = ThemePreset.create_stat_font(false)
 var _font_broadcast: Font = ThemePreset.create_broadcast_font()
 var _font_pixel: Font = ThemePreset.create_pixel_font(true)
 
@@ -176,7 +177,7 @@ func _build_ui_layout() -> void:
 
 	_home_name_lbl.text = _home_club_name
 	_home_name_lbl.clip_text = true
-	_home_name_lbl.add_theme_font_override("font", _font_pixel)
+	_home_name_lbl.add_theme_font_override("font", _font_bold)
 	_home_name_lbl.add_theme_font_size_override("font_size", 9)
 	_home_name_lbl.add_theme_color_override("font_color", Color("#F8FAFC"))
 	h_vbox.add_child(_home_name_lbl)
@@ -239,7 +240,7 @@ func _build_ui_layout() -> void:
 	_away_name_lbl.text = _away_club_name
 	_away_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_away_name_lbl.clip_text = true
-	_away_name_lbl.add_theme_font_override("font", _font_pixel)
+	_away_name_lbl.add_theme_font_override("font", _font_bold)
 	_away_name_lbl.add_theme_font_size_override("font_size", 9)
 	_away_name_lbl.add_theme_color_override("font_color", Color("#F8FAFC"))
 	a_vbox.add_child(_away_name_lbl)
@@ -451,7 +452,7 @@ func _build_timeout_popup() -> void:
 	var title: Label = Label.new()
 	title.text = "⏱ 작전타임 — 팀 흔들림 즉시 초기화 & 4대 긴급 작전 선택 (5랠리)"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_override("font", _font_pixel)
+	title.add_theme_font_override("font", _font_bold)
 	title.add_theme_font_size_override("font_size", 10)
 	title.add_theme_color_override("font_color", preset["hud_accent"] as Color)
 	vbox.add_child(title)
@@ -505,7 +506,7 @@ func _build_sub_drawer() -> void:
 
 	_sub_header_label.text = "1:1 벤치 선수 교체 (0 / 6회)"
 	_sub_header_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_sub_header_label.add_theme_font_override("font", _font_pixel)
+	_sub_header_label.add_theme_font_override("font", _font_bold)
 	_sub_header_label.add_theme_font_size_override("font_size", 10)
 	_sub_header_label.add_theme_color_override("font_color", preset["hud_accent"] as Color)
 	head_row.add_child(_sub_header_label)
@@ -513,7 +514,6 @@ func _build_sub_drawer() -> void:
 	var close_btn: Button = Button.new()
 	close_btn.text = "닫기 [Esc]"
 	InputHandler.ensure_touch_target(close_btn, 64.0, 22.0)
-	close_btn.add_theme_font_override("font", _font_pixel)
 	close_btn.add_theme_font_size_override("font_size", 8)
 	_style_button(close_btn, false)
 	close_btn.pressed.connect(_close_overlays)
@@ -654,13 +654,13 @@ func _build_intermission_panel() -> void:
 
 	_interm_title_lbl.text = "제 1세트 종료 — 세트 사이 작전 조정"
 	_interm_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_interm_title_lbl.add_theme_font_override("font", _font_pixel)
+	_interm_title_lbl.add_theme_font_override("font", _font_bold)
 	_interm_title_lbl.add_theme_font_size_override("font_size", 11)
 	_interm_title_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
 	hdr.add_child(_interm_title_lbl)
 
 	_interm_stats_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_interm_stats_lbl.add_theme_font_override("font", _font_bold)
+	_interm_stats_lbl.add_theme_font_override("font", _font_stat)
 	_interm_stats_lbl.add_theme_font_size_override("font_size", 9)
 	_interm_stats_lbl.add_theme_color_override("font_color", Color("#0F172A"))
 	vbox.add_child(_interm_stats_lbl)
@@ -727,9 +727,8 @@ func _build_intermission_panel() -> void:
 
 	_interm_next_btn.text = "제 2세트 시작 ▶"
 	InputHandler.ensure_touch_target(_interm_next_btn, 210.0, 30.0)
-	_interm_next_btn.add_theme_font_override("font", _font_bold)
 	_interm_next_btn.add_theme_font_size_override("font_size", 10)
-	ThemePreset.apply_button_theme(_interm_next_btn, preset, true, true)
+	ThemePreset.apply_button_theme(_interm_next_btn, preset, true, true, true)
 	_interm_next_btn.pressed.connect(_on_intermission_resume)
 	bot_row.add_child(_interm_next_btn)
 
@@ -1060,7 +1059,7 @@ func _refresh_sub_drawer() -> void:
 		var zone_col: Color = Color("#D97706") if i == 0 else (Color("#0284C7") if i in [1, 2, 3] else Color("#475569"))
 		var z_lbl: Label = Label.new()
 		z_lbl.text = "[%s%d·%s]" % [zone_name, i + 1, str(p.get("pos", "OH"))]
-		z_lbl.add_theme_font_override("font", _font_bold)
+		z_lbl.add_theme_font_override("font", _font_stat)
 		z_lbl.add_theme_font_size_override("font_size", 8)
 		z_lbl.add_theme_color_override("font_color", zone_col)
 		top_r.add_child(z_lbl)
@@ -1077,17 +1076,17 @@ func _refresh_sub_drawer() -> void:
 		if shake_v >= 50:
 			var w_lbl: Label = Label.new()
 			w_lbl.text = "⚠흔들림%d" % shake_v
-			w_lbl.add_theme_font_override("font", _font_bold)
-			w_lbl.add_theme_font_size_override("font_size", 7)
+			w_lbl.add_theme_font_override("font", _font_stat)
+			w_lbl.add_theme_font_size_override("font_size", 8)
 			w_lbl.add_theme_color_override("font_color", Color("#DC2626"))
 			top_r.add_child(w_lbl)
 
 		var info_lbl: Label = Label.new()
 		info_lbl.text = "%s · 체%.0f%%" % [live_line, stam]
 		info_lbl.clip_text = true
-		info_lbl.add_theme_font_override("font", _font_reg)
+		info_lbl.add_theme_font_override("font", _font_stat)
 		info_lbl.add_theme_font_size_override("font_size", 8)
-		info_lbl.add_theme_color_override("font_color", Color("#334155"))
+		info_lbl.add_theme_color_override("font_color", Color("#475569"))
 		mid_v.add_child(info_lbl)
 
 		mid_v.add_child(_make_stamina_bar(stam))
@@ -1203,9 +1202,9 @@ func _refresh_sub_drawer() -> void:
 		var cmp_lbl: Label = Label.new()
 		cmp_lbl.text = cmp_txt
 		cmp_lbl.clip_text = true
-		cmp_lbl.add_theme_font_override("font", _font_reg)
+		cmp_lbl.add_theme_font_override("font", _font_stat)
 		cmp_lbl.add_theme_font_size_override("font_size", 8)
-		cmp_lbl.add_theme_color_override("font_color", Color("#334155"))
+		cmp_lbl.add_theme_color_override("font_color", Color("#475569"))
 		mid_v.add_child(cmp_lbl)
 
 		mid_v.add_child(_make_stamina_bar(b_stam))
@@ -1598,7 +1597,7 @@ func _refresh_speed_buttons() -> void:
 		_style_button(_speed_buttons[k] as Button, k == active_key)
 
 
-func _style_button(btn: Button, is_active: bool, use_pixel: bool = true) -> void:
+func _style_button(btn: Button, is_active: bool, use_pixel: bool = false) -> void:
 	ThemePreset.apply_button_theme(btn, preset, is_active, false, use_pixel)
 
 

@@ -7,9 +7,15 @@ extends RefCounted
 const FONT_GALMURI_REG_PATH: String = "res://assets/fonts/Galmuri11.ttf"
 const FONT_GALMURI_BOLD_PATH: String = "res://assets/fonts/Galmuri11-Bold.ttf"
 const FONT_NEODGM_PATH: String = "res://assets/fonts/neodgm.ttf"
+const FONT_GOTHIC_REG_PATH: String = "res://assets/fonts/PretendardJP-Regular.ttf"
+const FONT_GOTHIC_MED_PATH: String = "res://assets/fonts/PretendardJP-Medium.ttf"
+const FONT_GOTHIC_BOLD_PATH: String = "res://assets/fonts/PretendardJP-Bold.ttf"
 
 static var _cached_font_reg: Font = null
+static var _cached_font_med: Font = null
 static var _cached_font_bold: Font = null
+static var _cached_font_stat: Font = null
+static var _cached_font_stat_bold: Font = null
 static var _cached_font_broadcast: Font = null
 static var _cached_pixel_reg: Font = null
 static var _cached_pixel_bold: Font = null
@@ -320,10 +326,22 @@ static func get_preset(theme_id: String) -> Dictionary:
 
 
 static func create_korean_font(bold: bool = false) -> Font:
-	if bold and _cached_font_bold != null:
-		return _cached_font_bold
-	if not bold and _cached_font_reg != null:
-		return _cached_font_reg
+	if bold:
+		if _cached_font_bold != null:
+			return _cached_font_bold
+		if ResourceLoader.exists(FONT_GOTHIC_BOLD_PATH):
+			var fb: Resource = ResourceLoader.load(FONT_GOTHIC_BOLD_PATH)
+			if fb is Font:
+				_cached_font_bold = fb as Font
+				return _cached_font_bold
+	else:
+		if _cached_font_reg != null:
+			return _cached_font_reg
+		if ResourceLoader.exists(FONT_GOTHIC_REG_PATH):
+			var fr: Resource = ResourceLoader.load(FONT_GOTHIC_REG_PATH)
+			if fr is Font:
+				_cached_font_reg = fr as Font
+				return _cached_font_reg
 
 	var sf: SystemFont = SystemFont.new()
 	sf.font_names = PackedStringArray(["Malgun Gothic", "Noto Sans KR", "Apple SD Gothic Neo", "NanumGothic", "Roboto", "sans-serif"])
@@ -336,6 +354,78 @@ static func create_korean_font(bold: bool = false) -> Font:
 	else:
 		_cached_font_reg = sf
 	return sf
+
+
+static func create_medium_font() -> Font:
+	if _cached_font_med != null:
+		return _cached_font_med
+	if ResourceLoader.exists(FONT_GOTHIC_MED_PATH):
+		var fm: Resource = ResourceLoader.load(FONT_GOTHIC_MED_PATH)
+		if fm is Font:
+			_cached_font_med = fm as Font
+			return _cached_font_med
+	return create_korean_font(false)
+
+
+static func create_stat_font(bold: bool = false) -> Font:
+	if bold and _cached_font_stat_bold != null:
+		return _cached_font_stat_bold
+	if not bold and _cached_font_stat != null:
+		return _cached_font_stat
+	var base_f: Font = create_korean_font(true) if bold else create_medium_font()
+	var fv: FontVariation = FontVariation.new()
+	fv.base_font = base_f
+	fv.opentype_features = {"tnum": 1}
+	if bold:
+		_cached_font_stat_bold = fv
+	else:
+		_cached_font_stat = fv
+	return fv
+
+
+static func get_token_font(token: String) -> Font:
+	match token:
+		"display_pixel":
+			return create_broadcast_font()
+		"title_pixel", "cta_pixel":
+			return create_pixel_font(true)
+		"heading", "section", "player_name":
+			return create_korean_font(true)
+		"stat":
+			return create_stat_font(false)
+		"body", "caption":
+			return create_korean_font(false)
+	return create_korean_font(false)
+
+
+static func get_token_size(token: String) -> int:
+	match token:
+		"display_pixel":
+			return 20
+		"title_pixel":
+			return 14
+		"cta_pixel":
+			return 11
+		"heading":
+			return 10
+		"section", "player_name":
+			return 9
+		"body", "stat":
+			return 8
+		"caption":
+			return 7
+	return 8
+
+
+static func apply_font_token(ctrl: Control, token: String, size_override: int = -1) -> void:
+	if ctrl == null:
+		return
+	var f: Font = get_token_font(token)
+	var sz: int = size_override if size_override > 0 else get_token_size(token)
+	ctrl.add_theme_font_override("font", f)
+	ctrl.add_theme_font_size_override("font_size", sz)
+	if ctrl is Label and token == "body":
+		ctrl.add_theme_constant_override("line_spacing", 3)
 
 
 static func create_pixel_font(bold: bool = true) -> Font:
@@ -477,9 +567,11 @@ static func make_card_style(is_selected: bool = false, border_override: Color = 
 	return sb
 
 
-static func apply_button_theme(btn: Button, preset: Dictionary, is_active: bool, is_coral: bool = false, use_pixel_font: bool = true) -> void:
+static func apply_button_theme(btn: Button, preset: Dictionary, is_active: bool, is_coral: bool = false, use_pixel_font: bool = false) -> void:
 	if use_pixel_font:
 		btn.add_theme_font_override("font", create_pixel_font(true))
+	else:
+		btn.add_theme_font_override("font", create_korean_font(true))
 	if is_coral and is_active:
 		var sb_n: StyleBoxFlat = make_button_style(preset, true, false, false)
 		sb_n.bg_color = Color("#EA580C")

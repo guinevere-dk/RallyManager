@@ -114,7 +114,7 @@ func _build_ui() -> void:
 
 	var f_title: Label = Label.new()
 	f_title.text = "구단 재정 및 주급 정산 (Step 2)"
-	f_title.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
+	f_title.add_theme_font_override("font", _font_bold)
 	f_title.add_theme_font_size_override("font_size", 10)
 	f_title.add_theme_color_override("font_color", Color("#0284C7"))
 	fv.add_child(f_title)
@@ -147,7 +147,7 @@ func _build_ui() -> void:
 
 	var n_title: Label = Label.new()
 	n_title.text = "1줄 스포츠 뉴스 & 타 구장 결과 (Step 3)"
-	n_title.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
+	n_title.add_theme_font_override("font", _font_bold)
 	n_title.add_theme_font_size_override("font_size", 10)
 	n_title.add_theme_color_override("font_color", Color("#B45309"))
 	rv.add_child(n_title)
@@ -234,9 +234,8 @@ func _build_ui() -> void:
 	_next_btn.size = Vector2(280, 38)
 	_next_btn.text = "다음 주차 진행 (Step 4)"
 	InputHandler.ensure_touch_target(_next_btn, 280.0, 34.0)
-	_next_btn.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	_next_btn.add_theme_font_size_override("font_size", 11)
-	_style_button(_next_btn, true)
+	ThemePreset.apply_button_theme(_next_btn, preset, true, false, true)
 	_next_btn.pressed.connect(_on_next_week_pressed)
 	stage.add_child(_next_btn)
 
@@ -500,21 +499,14 @@ func _render_boxscore_tab(last_res: Dictionary, home_name: String) -> void:
 			cl.custom_minimum_size = Vector2(float(cell["w"]), 0.0)
 			cl.horizontal_alignment = int(cell["a"]) as HorizontalAlignment
 			cl.clip_text = true
-			cl.add_theme_font_override("font", _font_bold if bool(cell["bold"]) else _font_reg)
+			cl.add_theme_font_override("font", ThemePreset.create_stat_font(bool(cell["bold"])))
 			cl.add_theme_font_size_override("font_size", 8)
 			cl.add_theme_color_override("font_color", Color("#0F172A"))
 			row_h.add_child(cl)
 
 
 func _style_button(btn: Button, is_active: bool) -> void:
-	btn.add_theme_stylebox_override("normal", ThemePreset.make_button_style(preset, is_active, false))
-	btn.add_theme_stylebox_override("hover", ThemePreset.make_button_style(preset, is_active, true))
-	btn.add_theme_stylebox_override("pressed", ThemePreset.make_button_style(preset, true, false))
-	var col: Color = (preset["btn_active_text"] as Color) if is_active else (preset["hud_text"] as Color)
-	btn.add_theme_color_override("font_color", col)
-	btn.add_theme_color_override("font_hover_color", col)
-	btn.add_theme_stylebox_override("disabled", ThemePreset.make_disabled_button_style(preset))
-	btn.add_theme_color_override("font_disabled_color", preset["hud_text_muted"] as Color)
+	ThemePreset.apply_button_theme(btn, preset, is_active, false, false)
 
 
 class _ConfettiCanvas extends Control:
