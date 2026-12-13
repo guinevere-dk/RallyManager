@@ -12,6 +12,9 @@ var _finance_lbl: Label = Label.new()
 var _bailout_panel: PanelContainer = PanelContainer.new()
 var _bailout_lbl: Label = Label.new()
 var _news_lbl: Label = Label.new()
+var _news_head_lbl: Label = Label.new()
+var _news_byline_lbl: Label = Label.new()
+var _news_mvp_photo: SdPortrait = null
 var _ai_matches_lbl: Label = Label.new()
 var _next_btn: Button = Button.new()
 
@@ -135,33 +138,99 @@ func _build_ui() -> void:
 	_bailout_lbl.add_theme_color_override("font_color", Color("#9A3412"))
 	_bailout_panel.add_child(_bailout_lbl)
 
-	# 우측: 1줄 스포츠 뉴스 + 타 구장 3경기 결과
+	# 우측: 정통 신문 스크랩 카드 (경기 후 3줄 스포츠 기사 + 타 구장 3경기 결과)
 	var right_panel: PanelContainer = PanelContainer.new()
 	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset))
+	var clip_sb: StyleBoxFlat = StyleBoxFlat.new()
+	clip_sb.bg_color = Color("#F5EFE0")
+	clip_sb.border_color = Color("#1C1917")
+	clip_sb.set_border_width_all(2)
+	clip_sb.set_corner_radius_all(2)
+	clip_sb.content_margin_left = 8.0
+	clip_sb.content_margin_right = 8.0
+	clip_sb.content_margin_top = 6.0
+	clip_sb.content_margin_bottom = 6.0
+	right_panel.add_theme_stylebox_override("panel", clip_sb)
 	cols.add_child(right_panel)
 
 	var rv: VBoxContainer = VBoxContainer.new()
-	rv.add_theme_constant_override("separation", 6)
+	rv.add_theme_constant_override("separation", 3)
 	right_panel.add_child(rv)
 
-	var n_title: Label = Label.new()
-	n_title.text = "스포츠 신문 리포트 & 타 구장 결과 (Step 3)"
-	n_title.add_theme_font_override("font", _font_bold)
-	n_title.add_theme_font_size_override("font_size", 10)
-	n_title.add_theme_color_override("font_color", Color("#B45309"))
-	rv.add_child(n_title)
+	var mast_row: HBoxContainer = HBoxContainer.new()
+	mast_row.add_theme_constant_override("separation", 4)
+	rv.add_child(mast_row)
+
+	var n_mast: Label = Label.new()
+	n_mast.text = "V-LEAGUE SPORTS DAILY"
+	n_mast.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ThemePreset.apply_font_token(n_mast, "title_pixel", 8)
+	n_mast.add_theme_color_override("font_color", Color("#1C1917"))
+	mast_row.add_child(n_mast)
+
+	var n_tag: Label = Label.new()
+	n_tag.text = "MATCH REPORT"
+	ThemePreset.apply_font_token(n_tag, "stat", 7)
+	n_tag.add_theme_color_override("font_color", Color("#B91C1C"))
+	mast_row.add_child(n_tag)
+
+	var r_top_thick: ColorRect = ColorRect.new()
+	r_top_thick.color = Color("#1C1917")
+	r_top_thick.custom_minimum_size = Vector2(0.0, 2.0)
+	rv.add_child(r_top_thick)
+
+	var r_top_thin: ColorRect = ColorRect.new()
+	r_top_thin.color = Color("#57534E")
+	r_top_thin.custom_minimum_size = Vector2(0.0, 1.0)
+	rv.add_child(r_top_thin)
+
+	var clip_top: HBoxContainer = HBoxContainer.new()
+	clip_top.add_theme_constant_override("separation", 6)
+	rv.add_child(clip_top)
+
+	var photo_frame: PanelContainer = PanelContainer.new()
+	var pf_sb: StyleBoxFlat = StyleBoxFlat.new()
+	pf_sb.bg_color = Color("#EAE2CE")
+	pf_sb.border_color = Color("#1C1917")
+	pf_sb.set_border_width_all(1)
+	pf_sb.content_margin_left = 2.0
+	pf_sb.content_margin_right = 2.0
+	pf_sb.content_margin_top = 2.0
+	pf_sb.content_margin_bottom = 2.0
+	photo_frame.add_theme_stylebox_override("panel", pf_sb)
+	clip_top.add_child(photo_frame)
+
+	_news_mvp_photo = SdPortrait.new(34.0)
+	photo_frame.add_child(_news_mvp_photo)
+
+	var clip_hv: VBoxContainer = VBoxContainer.new()
+	clip_hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	clip_hv.add_theme_constant_override("separation", 1)
+	clip_top.add_child(clip_hv)
+
+	_news_head_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ThemePreset.apply_font_token(_news_head_lbl, "heading", 9)
+	_news_head_lbl.add_theme_color_override("font_color", Color("#1C1917"))
+	clip_hv.add_child(_news_head_lbl)
+
+	ThemePreset.apply_font_token(_news_byline_lbl, "caption", 7)
+	_news_byline_lbl.add_theme_color_override("font_color", Color("#57534E"))
+	clip_hv.add_child(_news_byline_lbl)
 
 	_news_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_news_lbl.add_theme_font_override("font", _font_bold)
-	_news_lbl.add_theme_font_size_override("font_size", 9)
-	_news_lbl.add_theme_color_override("font_color", Color("#1E293B"))
+	ThemePreset.apply_font_token(_news_lbl, "body", 8)
+	_news_lbl.add_theme_color_override("font_color", Color("#292524"))
 	rv.add_child(_news_lbl)
 
+	var r_mid: ColorRect = ColorRect.new()
+	r_mid.color = Color("#A8A29E")
+	r_mid.custom_minimum_size = Vector2(0.0, 1.0)
+	rv.add_child(r_mid)
+
 	_ai_matches_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_ai_matches_lbl.add_theme_font_override("font", _font_reg)
-	_ai_matches_lbl.add_theme_font_size_override("font_size", 8)
-	_ai_matches_lbl.add_theme_color_override("font_color", Color("#475569"))
+	_ai_matches_lbl.add_theme_font_override("font", ThemePreset.create_stat_font(false))
+	_ai_matches_lbl.add_theme_font_size_override("font_size", 7)
+	_ai_matches_lbl.add_theme_color_override("font_color", Color("#44403C"))
 	rv.add_child(_ai_matches_lbl)
 
 	# 박스스코어 & MVP 패널 (y: 96..308)
@@ -352,10 +421,24 @@ func _process_settlement_and_render() -> void:
 			int(club.get("owner_trust", 75))
 		]
 
-	# 장면 2: 경기 후 3줄 스포츠 기사 생성 & 렌더링
+	# 장면 2: 경기 후 3줄 스포츠 기사 생성 & 신문 스크랩 카드 렌더링
 	var post_article: Dictionary = NewsService.generate_postmatch_article(state, last_res)
-	_news_lbl.text = "%s\n%s" % [str(post_article.get("headline", "")), str(post_article.get("lead_body", ""))]
-	ThemePreset.apply_font_token(_news_lbl, "body", 8)
+	_news_head_lbl.text = str(post_article.get("headline", ""))
+	_news_byline_lbl.text = "%s · %s" % [
+		str(post_article.get("badge", "경기 리포트")),
+		str(post_article.get("byline", "박지훈 배구전문기자"))
+	]
+	_news_lbl.text = str(post_article.get("lead_body", ""))
+	if _news_mvp_photo != null:
+		var mvp_pd: Dictionary = post_article.get("photo_player", {}) as Dictionary
+		if mvp_pd.is_empty():
+			mvp_pd = (last_res.get("mvp_player", {}) as Dictionary).get("player_data", {}) as Dictionary
+		if mvp_pd.is_empty():
+			var hp: Dictionary = (state.get("roster_management", {}) as Dictionary).get("players", {}) as Dictionary
+			if not hp.is_empty():
+				mvp_pd = hp.values()[0] as Dictionary
+		if not mvp_pd.is_empty():
+			_news_mvp_photo.configure_player(mvp_pd, false, "idle")
 
 	var ai_clubs: Dictionary = (state.get("league_state", {}) as Dictionary).get("ai_clubs", {}) as Dictionary
 	var ai_lines: Array[String] = ["[타 구장 경기 결과]"]

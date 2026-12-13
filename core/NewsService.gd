@@ -6,6 +6,12 @@ extends RefCounted
 
 const ARCHIVE_LIMIT: int = 40
 
+const BYLINES: Array[String] = [
+	"박지훈 배구전문기자",
+	"김서윤 스포츠부 기자",
+	"이도현 현장취재기자"
+]
+
 const TPL_WEEKLY_TOP: Array[String] = [
 	"{club}, 선두권 질주… '{opp}'전서 1위 굳히기 도전",
 	"\"빈틈없는 전력\" {club} ({wins}승 {losses}패), {week}주차 빅매치 출격",
@@ -39,7 +45,7 @@ const TPL_MATCH_WIN: Array[String] = [
 ]
 
 const TPL_MATCH_COMEBACK: Array[String] = [
-	"[5세트 혈투] {club}, {opp}과 풀세트 끝 극적 승리({score})!",
+	"[5세트 혈투] {club}, {opp} 상대로 풀세트 끝 극적 승리({score})!",
 	"손에 땀을 쥔 명승부! {club}, {score} 대역전 드라마 완성",
 	"끝날 때까지 끝나지 않았다… {club}, {mvp} 앞세워 {opp} 격침({score})",
 	"배구 묘미 폭발한 {week}R! {club}, 5세트 집중력으로 {opp} 제압",
@@ -266,15 +272,28 @@ static func generate_weekly_issue(state: Dictionary) -> Dictionary:
 			"is_home": str(sr.get("club_id", "")) == "home"
 		})
 
+	var issue_no: int = maxi(1, (season - 1) * 10 + week)
+	var byline: String = _pick_tpl(BYLINES, seed_base + 1)
+	var photo_caption: String = (
+		"▲ %dR %s전 출격을 앞둔 [%s] %s (사진=V-LEAGUE SPORTS DAILY)" % [week, opp_name, str(star_p.get("pos", "OH")), str(star_p.get("name", ""))]
+		if not star_p.is_empty() else
+		"▲ %d라운드 출격을 준비하는 %s 선수단 (사진=V-LEAGUE SPORTS DAILY)" % [week, club_name]
+	)
+
 	var issue: Dictionary = {
 		"archive_key": issue_key,
 		"kind": "weekly",
 		"season": season,
 		"week": week,
+		"issue_no": issue_no,
+		"byline": byline,
+		"club_name": club_name,
 		"date_tag": "SEASON %d · WEEK %d" % [season, week],
 		"badge": "S%d·W%d 주간호" % [season, week],
 		"headline": headline,
 		"lead_body": lead_body,
+		"photo_player": star_p.duplicate(true) if not star_p.is_empty() else {},
+		"photo_caption": photo_caption,
 		"articles": [art_team, art_league] + ([art_interview] if not art_interview.is_empty() else []),
 		"mini_standings": mini_st,
 		"next_match_preview": "다음 경기: %s vs %s (%d라운드)" % [club_name, opp_name, week]
@@ -366,15 +385,21 @@ static func generate_postmatch_article(state: Dictionary, match_result: Dictiona
 	else:
 		line3 = "패배 속에서도 %s(%d득점)을 중심으로 한 %s의 투지는 다음 라운드 희망을 남겼습니다." % [top_home_name, maxi(0, top_home_pts), club_name]
 
+	var mvp_pd: Dictionary = mvp.get("player_data", {}) as Dictionary
 	var article: Dictionary = {
 		"archive_key": art_key,
 		"kind": "postmatch",
 		"season": season,
 		"week": week,
+		"issue_no": maxi(1, (season - 1) * 10 + week),
+		"byline": _pick_tpl(BYLINES, seed_v + 2),
+		"club_name": club_name,
 		"badge": ("S%d·PO 리포트" % season) if is_po else ("S%d·%dR 리포트" % [season, week]),
 		"headline": hl,
 		"lead_body": "%s\n%s\n%s" % [line1, line2, line3],
-		"mvp_player": mvp.duplicate(true)
+		"mvp_player": mvp.duplicate(true),
+		"photo_player": mvp_pd.duplicate(true),
+		"photo_caption": "▲ %s전 수훈 선수 %s (%d득점) (사진=V-LEAGUE SPORTS DAILY)" % [opp_name, mvp_name, mvp_pts]
 	}
 	_archive_push(state, article)
 	return article
@@ -415,10 +440,16 @@ static func generate_transfer_breaking(state: Dictionary, action_type: String, p
 		"kind": "breaking",
 		"season": season,
 		"week": week,
+		"issue_no": maxi(1, (season - 1) * 10 + week),
+		"byline": _pick_tpl(BYLINES, seed_v + 1),
+		"club_name": club_name,
+		"action_type": action_type,
 		"badge": "긴급 속보",
 		"headline": hl,
 		"lead_body": body_txt,
 		"player_data": player_data.duplicate(true),
+		"photo_player": player_data.duplicate(true),
+		"photo_caption": "▲ %s 입단·이적 기자회견 현장 — [%s] %s (사진=V-LEAGUE SPORTS DAILY)" % [club_name, pos_s, pname],
 		"answered": false,
 		"answer_feedback": "",
 		"choices": [
@@ -461,9 +492,13 @@ static func generate_season_special_issue(state: Dictionary) -> Dictionary:
 		"kind": "special",
 		"season": season,
 		"week": 8,
+		"issue_no": season * 10 + 9,
+		"byline": "배구부 특별취재팀",
+		"club_name": _club_display_name(state, "home"),
 		"badge": "S%d 특집호" % season,
 		"headline": hl,
-		"lead_body": body_txt
+		"lead_body": body_txt,
+		"photo_caption": "▲ 시즌 %d 우승 트로피를 들어 올린 %s (사진=V-LEAGUE SPORTS DAILY)" % [season, champ_name]
 	}
 	_archive_push(state, special)
 	return special
