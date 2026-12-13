@@ -85,8 +85,8 @@ var _auto_pause_on_advice: bool = false
 var _was_paused_before_modal: bool = false
 
 var _is_career_mode: bool = false
-var _home_club_name: String = "블루 스톰 VC"
-var _away_club_name: String = "레드 피닉스"
+var _home_club_name: String = "서울 썬더킥스"
+var _away_club_name: String = "수원 스카이라인즈"
 var _schedule_match: Dictionary = {}
 var _opp_id: String = ""
 var _skip_match_btn: Button = Button.new()
@@ -1312,8 +1312,8 @@ func _run_matchview_capture(capture_dir: String) -> void:
 	court_renderer.setup_showcase_freeze_frame(true)
 	_refresh_scoreboard()
 	_refresh_tactic_buttons()
-	_ticker_label.text = "김여제 고공 스파이크! (V-리그 프로 중계 × 1.5등신 SD)"
-	_show_coach_advice("🛡️ 블로킹 약점", "상대 전위에 김다인서(단신)가 진입했습니다! [스트레이트]로 전환할까요?", "attack_straight")
+	_ticker_label.text = "카밀라·나리사 쌍포 스파이크! (서울 썬더킥스 vs 수원 스카이라인즈)"
+	_show_coach_advice("🛡️ 블로킹 약점", "상대 전위에 윤다인 세터가 진입했습니다! [스트레이트]로 전환할까요?", "attack_straight")
 
 	await get_tree().process_frame
 	await get_tree().process_frame

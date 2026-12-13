@@ -167,12 +167,11 @@ func _draw() -> void:
 	var shake_x: float = roundf(sin(_timer * 65.0) * 3.0) if not _revealed else 0.0
 	var pos: Vector2 = Vector2(cx + shake_x, cy)
 
-	var app: Dictionary = (_player_data.get("appearance", {}) as Dictionary) if typeof(_player_data.get("appearance", {})) == TYPE_DICTIONARY else {}
-	var pid: String = str(_player_data.get("id", str(_player_data.get("name", "r"))))
-	var h: int = absi(pid.hash())
-	var hair_idx: int = maxi(0, int(app.get("hair", 1)) - 1)
-	var skin_col: Color = CourtRenderer.SKIN_TONES[(int(app.get("skin", h)) + h) % CourtRenderer.SKIN_TONES.size()]
-	var hair_col: Color = CourtRenderer.HAIR_TONES[(h / 3) % CourtRenderer.HAIR_TONES.size()]
+	var vis: Dictionary = CourtRenderer.resolve_player_visual(_player_data)
+	var hair_idx: int = int(vis["hair_style"])
+	var skin_col: Color = vis["skin_col"] as Color
+	var hair_col: Color = vis["hair_col"] as Color
+	var acc_idx: int = int(vis["accessory"])
 	var role: String = str(_player_data.get("pos", "OH"))
 	var j_col: Color = Color("#10B981") if role == "L" else Color("#2563EB")
 
@@ -181,7 +180,7 @@ func _draw() -> void:
 		draw_rect(Rect2(cx - 52.0, cy - 100.0, 104.0, 104.0), Color("#091122"))
 		draw_rect(Rect2(cx - 52.0, cy - 100.0, 104.0, 104.0), Color("#FACC15"), false, 2.0)
 		if CourtRenderer._ensure_modular_sheets_loaded():
-			var sil_tex: Texture2D = _get_gold_silhouette_tex(0, hair_idx)
+			var sil_tex: Texture2D = _get_gold_silhouette_tex(0, 4 if acc_idx == 1 else (5 if acc_idx == 2 else hair_idx))
 			var dest_r: Rect2 = Rect2(floorf(pos.x) - 48.0, floorf(pos.y) - 96.0 + 4.0, 96.0, 96.0)
 			draw_texture_rect(sil_tex, dest_r, false)
 		else:
@@ -191,7 +190,7 @@ func _draw() -> void:
 		draw_rect(Rect2(cx - 52.0, cy - 100.0, 104.0, 104.0), Color("#38BDF8"), false, 2.0)
 		CourtRenderer.draw_sd_character_sprite(
 			self, pos, j_col, j_col.darkened(0.3), Color.WHITE, CourtRenderer.DUNGREED_OUTLINE,
-			skin_col, hair_col, 1.0, "idle", 4.0, hair_idx, 0, _timer, false
+			skin_col, hair_col, 1.0, "idle", 4.0, hair_idx, acc_idx, _timer, false
 		)
 
 	for pt_var in _particles:

@@ -57,6 +57,11 @@ func create_new_save_state(scenario_id: String = "rebuild_dynasty", club_name: S
 
 	var used_names: Dictionary = {}
 	var player_roster: Dictionary = _build_club_roster("home", base_ovr, avg_age, s_rookies, div, used_names)
+	var real_clubs: Array[Dictionary] = LeagueRosterDB.get_clubs_for_division(div)
+	var real_club_map: Dictionary = {}
+	for rc in real_clubs:
+		real_club_map[str(rc.get("id", ""))] = rc
+
 	var clubs_list: Array[Dictionary] = _get_clubs_list()
 	var club_ids: Array[String] = []
 	var standings: Array[Dictionary] = []
@@ -64,7 +69,8 @@ func create_new_save_state(scenario_id: String = "rebuild_dynasty", club_name: S
 
 	for c_dict in clubs_list:
 		var cid: String = str(c_dict.get("id", ""))
-		var cname: String = club_name if cid == "home" else str(c_dict.get("name", cid))
+		var rc: Dictionary = real_club_map.get(cid, {}) as Dictionary
+		var cname: String = club_name if cid == "home" else (str(rc.get("name", c_dict.get("name", cid))) if not rc.is_empty() else str(c_dict.get("name", cid)))
 		club_ids.append(cid)
 		standings.append({
 			"club_id": cid,
@@ -76,13 +82,16 @@ func create_new_save_state(scenario_id: String = "rebuild_dynasty", club_name: S
 			"points": 0
 		})
 		if cid != "home":
-			var ai_ovr: int = int(c_dict.get("base_ovr", 74))
-			var ai_roster: Dictionary = _build_club_roster(cid, ai_ovr, 25, 0, div, used_names)
+			var ai_ovr: int = int(rc.get("base_ovr", c_dict.get("base_ovr", 74)))
+			var ai_tier: String = str(rc.get("ai_tier", c_dict.get("ai_tier", "mid")))
+			var ai_roster: Dictionary = _build_real_ai_club_roster(cid, rc, ai_ovr, div, used_names) if not rc.is_empty() else _build_club_roster(cid, ai_ovr, 25, 0, div, used_names)
 			ai_clubs[cid] = {
 				"name": cname,
-				"ai_tier": str(c_dict.get("ai_tier", "mid")),
+				"ai_tier": ai_tier,
 				"base_ovr": ai_ovr,
 				"funds": int(c_dict.get("funds", 14000)),
+				"primary_color": str(rc.get("primary_color", c_dict.get("primary_color", "#DC2626"))),
+				"secondary_color": str(rc.get("secondary_color", c_dict.get("secondary_color", "#FCA5A5"))),
 				"starter_ids": ai_roster["starter_ids"],
 				"libero_id": ai_roster["libero_id"],
 				"bench_ids": ai_roster["bench_ids"],
@@ -846,6 +855,70 @@ func _sort_standings(league: Dictionary) -> void:
 	league["standings"] = standings
 
 
+func _build_real_ai_club_roster(cid: String, club_data: Dictionary, club_ovr: int, division: String, used_names: Dictionary) -> Dictionary:
+	var raw_players: Array = club_data.get("players", []) as Array
+	var players: Dictionary = {}
+	var built_list: Array[Dictionary] = []
+	for i in range(raw_players.size()):
+		var entry: Dictionary = raw_players[i] as Dictionary
+		var pid: String = "%s_%d" % [cid, i + 1]
+		var grade: String = str(entry.get("grade", "B"))
+		var g_ovr: int = LeagueRosterDB.grade_to_base_ovr(grade)
+		var eff_ovr: int = clampi(roundi(float(club_ovr) * 0.45 + float(g_ovr) * 0.55), 64, 84)
+		var built: Dictionary = LeagueRosterDB.build_player_from_entry(pid, i + 1, entry, division, eff_ovr)
+		players[pid] = built
+		used_names[str(built.get("name", ""))] = true
+		built_list.append(built)
+
+	# 코트 포지션 슬롯 [S, OP, MB, OH, OH, MB] + 리베로 L 선정
+	var desired: Array[String] = ["S", "OP", "MB", "OH", "OH", "MB"]
+	var starter_ids: Array[String] = []
+	var assigned: Dictionary = {}
+	for req_pos in desired:
+		var pick_id: String = ""
+		for p in built_list:
+			var p_id: String = str(p["id"])
+			if not assigned.has(p_id) and str(p["pos"]) == req_pos:
+				pick_id = p_id
+				break
+		if pick_id == "" and req_pos == "OP":
+			for p in built_list:
+				var p_id: String = str(p["id"])
+				if not assigned.has(p_id) and str(p["pos"]) == "OH":
+					pick_id = p_id
+					break
+		if pick_id == "":
+			for p in built_list:
+				var p_id: String = str(p["id"])
+				if not assigned.has(p_id) and str(p["pos"]) != "L":
+					pick_id = p_id
+					break
+		if pick_id != "":
+			assigned[pick_id] = true
+			starter_ids.append(pick_id)
+
+	var libero_id: String = ""
+	for p in built_list:
+		var p_id: String = str(p["id"])
+		if not assigned.has(p_id) and str(p["pos"]) == "L":
+			libero_id = p_id
+			assigned[p_id] = true
+			break
+
+	var bench_ids: Array[String] = []
+	for p in built_list:
+		var p_id: String = str(p["id"])
+		if not assigned.has(p_id):
+			bench_ids.append(p_id)
+
+	return {
+		"starter_ids": starter_ids,
+		"libero_id": libero_id,
+		"bench_ids": bench_ids,
+		"players": players
+	}
+
+
 func _build_club_roster(prefix: String, base_ovr: int, avg_age: int, s_rookies: int, division: String = "women", used_names: Dictionary = {}) -> Dictionary:
 	var specs: Array[Dictionary] = [
 		{"key": "1", "num": 1, "pos": "S", "name": "세터", "traits": []},
@@ -860,20 +933,34 @@ func _build_club_roster(prefix: String, base_ovr: int, avg_age: int, s_rookies: 
 		{"key": "BOH", "num": 12, "pos": "OH", "name": "백업레프트", "traits": []}
 	]
 
+	var home_pool: Array[Dictionary] = LeagueRosterDB.get_home_extra_pool(division)
+	var used_home_idx: Dictionary = {}
 	var players: Dictionary = {}
 	var starter_ids: Array[String] = []
 	var libero_id: String = ""
 	var bench_ids: Array[String] = []
 	var rookies_left: int = s_rookies
-	var club_seed: int = absi(prefix.hash())
 
 	for i in range(specs.size()):
 		var sp: Dictionary = specs[i]
 		var pid: String = "%s_%s" % [prefix, str(sp["key"])]
 		var pos: String = str(sp["pos"])
 		var pot: String = "B"
-		var age: int = clampi(avg_age + (i % 5) - 2, 19, 34)
 		var ovr: int = base_ovr - (3 if i >= 7 else 0)
+		var arch: Dictionary = {}
+		for hi in range(home_pool.size()):
+			if not used_home_idx.has(hi) and str((home_pool[hi] as Dictionary).get("pos", "")) == pos:
+				arch = (home_pool[hi] as Dictionary).duplicate(true)
+				used_home_idx[hi] = true
+				break
+		if arch.is_empty():
+			for hi in range(home_pool.size()):
+				if not used_home_idx.has(hi):
+					arch = (home_pool[hi] as Dictionary).duplicate(true)
+					used_home_idx[hi] = true
+					break
+
+		var age: int = clampi(int(arch.get("age", avg_age + (i % 5) - 2)), 19, 34)
 		if rookies_left > 0 and (pos == "OH" or pos == "OP") and i < 6:
 			pot = "S"
 			age = 19
@@ -882,9 +969,11 @@ func _build_club_roster(prefix: String, base_ovr: int, avg_age: int, s_rookies: 
 			pot = "A"
 
 		var wage: int = maxi(15, ovr - 45)
-		var arch: Dictionary = LeagueRosterDB.pick_archetype(division, pos, club_seed + i, used_names)
-		var pname: String = str(arch.get("name", sp["name"]))
-		players[pid] = _make_player_dict(pid, int(sp["num"]), pname, pos, age, pot, wage, ovr, sp["traits"] as Array, arch, division)
+		var p_built: Dictionary = LeagueRosterDB.build_player_from_entry(pid, int(sp["num"]), arch, division, ovr, pot, wage)
+		p_built["pos"] = pos
+		p_built["age"] = age
+		used_names[str(p_built.get("name", ""))] = true
+		players[pid] = p_built
 		if i < 6:
 			starter_ids.append(pid)
 		elif pos == "L":
@@ -896,30 +985,17 @@ func _build_club_roster(prefix: String, base_ovr: int, avg_age: int, s_rookies: 
 	var reserve_ids: Array[String] = []
 	if prefix == "home":
 		var res_specs: Array[Dictionary] = [
-			{"pos": "S", "pot": "B", "ovr": 62, "age": 19},
-			{"pos": "OH", "pot": "A", "ovr": 63, "age": 18},
-			{"pos": "OP", "pot": "B", "ovr": 61, "age": 19},
-			{"pos": "MB", "pot": "C", "ovr": 60, "age": 20},
-			{"pos": "L", "pot": "B", "ovr": 61, "age": 19}
+			{"pos": "S", "name": "고태현" if division == "men" else "고예은", "pot": "B", "ovr": 62, "age": 19, "bio": "2군에서 패스 정확도를 다듬는 세터 유망주"},
+			{"pos": "OH", "name": "성시우" if division == "men" else "성시연", "pot": "A", "ovr": 63, "age": 18, "bio": "높은 성장 잠재력을 지닌 2군 날개 기대주"},
+			{"pos": "OP", "name": "임도혁" if division == "men" else "임도희", "pot": "B", "ovr": 61, "age": 19, "bio": "백어택 파워를 키우고 있는 2군 아포짓"},
+			{"pos": "MB", "name": "주현민" if division == "men" else "주하민", "pot": "C", "ovr": 60, "age": 20, "bio": "블로킹 타이밍을 연마 중인 2군 미들"},
+			{"pos": "L", "name": "연지훈" if division == "men" else "연지아", "pot": "B", "ovr": 61, "age": 19, "bio": "디그 반응 속도를 끌어올리는 2군 리베로"}
 		]
 		for r_i in range(res_specs.size()):
 			var rs: Dictionary = res_specs[r_i]
 			var rpos: String = str(rs["pos"])
-			var r_arch: Dictionary = LeagueRosterDB.pick_archetype(division, rpos, club_seed + 50 + r_i, used_names)
 			var rpid: String = "home_res_%d" % (r_i + 1)
-			var rp: Dictionary = _make_player_dict(
-				rpid,
-				51 + r_i,
-				str(r_arch.get("name", "연습생%d" % (r_i + 1))),
-				rpos,
-				int(rs["age"]),
-				str(rs["pot"]),
-				14,
-				int(rs["ovr"]),
-				[],
-				r_arch,
-				division
-			)
+			var rp: Dictionary = LeagueRosterDB.build_player_from_entry(rpid, 51 + r_i, rs, division, int(rs["ovr"]), str(rs["pot"]), 14)
 			reserves[rpid] = rp
 			reserve_ids.append(rpid)
 

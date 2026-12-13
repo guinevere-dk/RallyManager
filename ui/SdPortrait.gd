@@ -55,23 +55,11 @@ func configure_player(p: Dictionary, is_away: bool = false, p_pose: String = "id
 		jersey_primary = Color("#10B981") if is_lib else Color("#2563EB")
 		jersey_shadow = Color("#1E3A8A")
 		jersey_trim = Color("#FFFFFF")
-	var pid: String = str(p.get("id", str(p.get("name", "x"))))
-	var h: int = absi(pid.hash())
-	var app_val: Variant = p.get("appearance", {})
-	var app: Dictionary = (app_val as Dictionary) if typeof(app_val) == TYPE_DICTIONARY else {}
-	var skin_idx: int = (int(app.get("skin", h)) + h) % CourtRenderer.SKIN_TONES.size()
-	skin_col = CourtRenderer.SKIN_TONES[skin_idx]
-	hair_col = CourtRenderer.HAIR_TONES[(h / 3) % CourtRenderer.HAIR_TONES.size()]
-	var raw_hair: int = int(app.get("hair", (h % 7) + 1))
-	hair_style = absi(raw_hair - 1 + (h % 3)) % 7
-	var age_val: int = int(p.get("age", 22))
-	accessory = 0
-	if age_val >= 27 and (h % 3) == 0:
-		accessory = 1
-	elif (role == "S" or role == "L") and (h % 3) == 1:
-		accessory = 2
-	elif (role == "OH" or role == "OP") and (h % 4) == 1:
-		accessory = 1
+	var vis: Dictionary = CourtRenderer.resolve_player_visual(p)
+	skin_col = vis["skin_col"] as Color
+	hair_col = vis["hair_col"] as Color
+	hair_style = int(vis["hair_style"])
+	accessory = int(vis["accessory"])
 	queue_redraw()
 
 

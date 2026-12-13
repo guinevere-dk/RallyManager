@@ -21,10 +21,10 @@ const HOME_SLOT_COORDS: Array[Vector2] = [
 ]
 
 const SKIN_TONES: Array[Color] = [
-	Color("#F6C9A5"),
-	Color("#EAB38A"),
-	Color("#F9D7BA"),
-	Color("#D99B72")
+	Color("#F9D7BA"), # 0: 밝은 피부톤
+	Color("#F6C9A5"), # 1: 기본 피부톤
+	Color("#D99B72"), # 2: 동남아/구릿빛 톤
+	Color("#A5693B")  # 3: 짙은 피부톤 (눈동자 #1E1624 시인성 확보)
 ]
 
 const DUNGREED_OUTLINE: Color = Color("#1E1624")
@@ -671,19 +671,15 @@ func _draw_cutin_banner() -> void:
 		# 도트 규칙 + 등장 연출 #3-6: 사선 컷인 좌측 선수 확대 초상화(1x = 48px)
 		var port_x: float = x0 + 36.0
 		var port_y: float = y_bot + 2.0
-		var app_c: Dictionary = (_cutin_player.get("appearance", {}) as Dictionary) if typeof(_cutin_player.get("appearance", {})) == TYPE_DICTIONARY else {}
-		var pid_c: String = str(_cutin_player.get("id", str(_cutin_player.get("name", "c"))))
-		var h_c: int = absi(pid_c.hash())
+		var vis_c: Dictionary = CourtRenderer.resolve_player_visual(_cutin_player)
 		var role_c: String = str(_cutin_player.get("pos", "OH"))
 		var j_col: Color = Color("#E11D48") if _cutin_away else Color("#2563EB")
 		if role_c == "L":
 			j_col = Color("#F59E0B") if _cutin_away else Color("#10B981")
-		var sk_col: Color = SKIN_TONES[(int(app_c.get("skin", h_c)) + h_c) % SKIN_TONES.size()]
-		var hr_col: Color = HAIR_TONES[(h_c / 3) % HAIR_TONES.size()]
-		var hr_sty: int = int(app_c.get("hair", 1)) - 1
 		draw_sd_character_sprite(
 			self, Vector2(port_x, port_y), j_col, j_col.darkened(0.3), Color.WHITE, DUNGREED_OUTLINE,
-			sk_col, hr_col, (-1.0 if _cutin_away else 1.0), "spike", 2.0, hr_sty, 0, _anim_time, false
+			vis_c["skin_col"] as Color, vis_c["hair_col"] as Color, (-1.0 if _cutin_away else 1.0), "spike", 2.0,
+			int(vis_c["hair_style"]), int(vis_c["accessory"]), _anim_time, false
 		)
 		draw_string(_broadcast_font, Vector2(x0 + 66.0, y_top + 14.0), _cutin_title, HORIZONTAL_ALIGNMENT_LEFT, 290, 12, Color(ac.r, ac.g, ac.b, alpha))
 		if _cutin_sub != "":
@@ -930,22 +926,12 @@ func _draw_single_player(
 		outline_col = (preset["away_libero_outline"] as Color) if is_libero else (preset["away_outline"] as Color)
 
 	var pid_hash: int = abs(pid.hash())
-	var app_val: Variant = pdata.get("appearance", {})
-	var app: Dictionary = (app_val as Dictionary) if typeof(app_val) == TYPE_DICTIONARY else {}
-	var skin_idx: int = (int(app.get("skin", pid_hash)) + pid_hash) % SKIN_TONES.size()
-	var skin_col: Color = SKIN_TONES[skin_idx]
-	var hair_col: Color = HAIR_TONES[(pid_hash / 3) % HAIR_TONES.size()]
-	var raw_hair: int = int(app.get("hair", (pid_hash % 7) + 1))
-	var hair_style: int = abs(raw_hair - 1 + (pid_hash % 3)) % 7
-	var age_val: int = int(pdata.get("age", 22))
-	var accessory: int = 0
-	if age_val >= 27 and (pid_hash % 3) == 0:
-		accessory = 1
-	elif (role == "S" or role == "L") and (pid_hash % 3) == 1:
-		accessory = 2
-	elif (role == "OH" or role == "OP") and (pid_hash % 4) == 1:
-		accessory = 1
-	var j_num: String = str((pid_hash % 18) + 1)
+	var vis: Dictionary = CourtRenderer.resolve_player_visual(pdata)
+	var skin_col: Color = vis["skin_col"] as Color
+	var hair_col: Color = vis["hair_col"] as Color
+	var hair_style: int = int(vis["hair_style"])
+	var accessory: int = int(vis["accessory"])
+	var j_num: String = str(int(pdata.get("num", (pid_hash % 18) + 1)))
 
 	var jump_h: float = float(_player_jumps.get(pid, 0.0))
 	var pose: String = str(_player_poses.get(pid, "idle"))
@@ -1633,8 +1619,25 @@ static func _ensure_modular_sheets_loaded() -> bool:
 	return _mannequin_base_img != null and _hair_base_img != null
 
 
-static func _get_tinted_body_texture(team_color: Color) -> Texture2D:
-	var key: String = team_color.to_html(false)
+static func resolve_player_visual(p: Dictionary) -> Dictionary:
+	var pid: String = str(p.get("id", str(p.get("name", "x"))))
+	var h: int = absi(pid.hash())
+	var app_val: Variant = p.get("appearance", {})
+	var app: Dictionary = (app_val as Dictionary) if typeof(app_val) == TYPE_DICTIONARY else {}
+	var skin_idx: int = clampi(int(app.get("skin", h % SKIN_TONES.size())), 0, SKIN_TONES.size() - 1)
+	var hc_idx: int = clampi(int(app.get("hair_color", (h / 3) % HAIR_TONES.size())), 0, HAIR_TONES.size() - 1)
+	var hair_sty: int = posmod(int(app.get("hair", h % 4)), 4)
+	var acc: int = clampi(int(app.get("accessory", 0)), 0, 2)
+	return {
+		"skin_col": SKIN_TONES[skin_idx],
+		"hair_col": HAIR_TONES[hc_idx],
+		"hair_style": hair_sty,
+		"accessory": acc
+	}
+
+
+static func _get_tinted_body_texture(team_color: Color, skin_color: Color = Color("#F6C9A5")) -> Texture2D:
+	var key: String = "%s_%s" % [team_color.to_html(false), skin_color.to_html(false)]
 	if _tinted_body_cache.has(key):
 		return _tinted_body_cache[key] as Texture2D
 
@@ -1645,18 +1648,25 @@ static func _get_tinted_body_texture(team_color: Color) -> Texture2D:
 
 	for y in range(h):
 		for x in range(w):
+			var px: Color = out_img.get_pixel(x, y)
+			if px.a < 0.1:
+				continue
+			# 1. 마네킹 피부톤 픽셀(#ffe0c4 하이라이트 / #e8b898 섀도우)을 선수 실제 피부톤으로 치환
+			if px.r > px.b + 0.10 and px.r >= 0.75 and px.g >= 0.58:
+				var rep_skin: Color = skin_color if px.r >= 0.95 else skin_color.darkened(0.20)
+				rep_skin.a = px.a
+				out_img.set_pixel(x, y, rep_skin)
+				continue
+
 			var frame_c: int = x / cell_w
 			var in_uniform_y: bool = (y >= 24 and y <= 36) if frame_c == 3 else (y >= 31 and y <= 41)
 			if not in_uniform_y:
-				continue
-			var px: Color = out_img.get_pixel(x, y)
-			if px.a < 0.1:
 				continue
 			var max_c: float = maxf(px.r, maxf(px.g, px.b))
 			var min_c: float = minf(px.r, minf(px.g, px.b))
 			var sat: float = max_c - min_c
 			var lum: float = (px.r + px.g + px.b) / 3.0
-			# 흰색/연회색 유니폼 영역만 팀 컬러로 틴트 (#1E1624 외곽선·피부색·하얀 신발 보존)
+			# 2. 흰색/연회색 유니폼 영역만 팀 컬러로 틴트 (#1E1624 외곽선·하얀 신발 보존)
 			if sat <= 0.16 and lum >= 0.42:
 				var shade: float = clampf(lum * 1.06, 0.38, 1.10)
 				var tinted: Color = Color(
@@ -1792,7 +1802,7 @@ static func draw_sd_character_sprite(
 		var hair_off: Vector2 = Vector2(0.0, -4.0) if pose_idx == 3 else Vector2.ZERO
 		var body_rect: Rect2 = Rect2(snap_x - draw_size * 0.5, snap_y - draw_size + foot_pad + idle_hop, dest_w, draw_size)
 		var body_src: Rect2 = Rect2(float(pose_idx) * fw, 0.0, fw, fh)
-		var body_tex: Texture2D = _get_tinted_body_texture(jersey_col)
+		var body_tex: Texture2D = _get_tinted_body_texture(jersey_col, skin_col)
 		canvas.draw_texture_rect_region(body_tex, body_rect, body_src, Color.WHITE)
 
 		var ox: float = roundf(hair_off.x * (draw_size / fw) * (1.0 if dir_x >= 0.0 else -1.0))

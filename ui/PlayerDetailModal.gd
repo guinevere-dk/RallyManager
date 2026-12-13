@@ -114,16 +114,32 @@ func open_player(p: Dictionary, is_away: bool = false, effective_stats: Dictiona
 	if _live_bar.visible:
 		_live_bar.text = "오늘 경기 기록: %s" % live_stat_text
 	if not hide_unscouted:
-		var dm: Node = get_node_or_null("/root/DataManager")
 		var names: Array[String] = []
-		for t_var in (p.get("traits", []) as Array):
-			var tid: String = str(t_var)
-			var tn: String = tid
-			if dm != null:
-				var td: Dictionary = dm.call("get_trait", tid) as Dictionary
-				tn = str(td.get("name", tid))
-			names.append(tn)
+		var disp_val: Variant = p.get("display_traits", [])
+		if typeof(disp_val) == TYPE_ARRAY and not (disp_val as Array).is_empty():
+			for dv in (disp_val as Array):
+				names.append(str(dv))
+		else:
+			var dm: Node = get_node_or_null("/root/DataManager")
+			for t_var in (p.get("traits", []) as Array):
+				var tid: String = str(t_var)
+				var tn: String = tid
+				if dm != null:
+					var td: Dictionary = dm.call("get_trait", tid) as Dictionary
+					tn = str(td.get("name", tid))
+				names.append(tn)
 		_add_info("특성: %s" % (", ".join(names) if not names.is_empty() else "없음"), Color("#B45309"))
+		var bio_txt: String = str(p.get("bio", ""))
+		if bio_txt != "":
+			var bio_short: String = bio_txt.substr(0, 44) + ("..." if bio_txt.length() > 44 else "")
+			var bio_lbl: Label = Label.new()
+			bio_lbl.text = bio_short
+			bio_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			bio_lbl.custom_minimum_size = Vector2(124, 0)
+			bio_lbl.add_theme_font_override("font", _font_reg)
+			bio_lbl.add_theme_font_size_override("font_size", 7)
+			bio_lbl.add_theme_color_override("font_color", Color("#475569"))
+			_info_vbox.add_child(bio_lbl)
 
 	for c in _gauge_vbox.get_children():
 		c.queue_free()

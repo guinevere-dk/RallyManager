@@ -58,27 +58,48 @@ func _evaluate_touchline_advice() -> void:
 			emit_signal("coach_advice_triggered", "🔄 교체 타이밍", msg, "double_switch")
 
 
-## 첫 실행 검증용 데모 매치 구동기
+## 첫 실행 검증용 데모 매치 구동기 (여자 1부 서울 썬더킥스 vs 수원 스카이라인즈)
 func start_demo_match(speed: float = 1.0) -> void:
 	randomize()
-	var demo_db: Dictionary = {
-		"h1": {"name": "이다솜", "nickname": "왼손마술사", "pos": "S", "stamina": 100.0, "shake_gauge": 0, "traits": [], "appearance": {"hair": 4, "skin": 2}, "stats": {"srv": 74, "pwr": 58, "tec": 78, "set": 88, "rcv": 60, "blk": 56, "dig": 70, "jmp": 65, "spd": 76, "sta": 80, "vis": 87, "foc": 80, "clt": 78, "cmp": 82}},
-		"h2": {"name": "김여제", "nickname": "식빵여제", "pos": "OH", "stamina": 100.0, "shake_gauge": 0, "traits": ["clutch_heart", "mood_maker"], "appearance": {"hair": 4, "skin": 1}, "stats": {"srv": 83, "pwr": 89, "tec": 86, "set": 58, "rcv": 78, "blk": 74, "dig": 74, "jmp": 85, "spd": 80, "sta": 84, "vis": 82, "foc": 82, "clt": 90, "cmp": 84}},
-		"h3": {"name": "양거탑", "nickname": "거미손", "pos": "MB", "stamina": 100.0, "shake_gauge": 0, "traits": ["block_killer"], "appearance": {"hair": 4, "skin": 3}, "stats": {"srv": 70, "pwr": 80, "tec": 76, "set": 52, "rcv": 48, "blk": 90, "dig": 54, "jmp": 83, "spd": 70, "sta": 78, "vis": 78, "foc": 76, "clt": 74, "cmp": 76}},
-		"h4": {"name": "메가트론", "nickname": "아시아특급", "pos": "OP", "stamina": 100.0, "shake_gauge": 0, "traits": ["clutch_heart"], "appearance": {"hair": 5, "skin": 2}, "stats": {"srv": 85, "pwr": 90, "tec": 75, "set": 52, "rcv": 55, "blk": 78, "dig": 60, "jmp": 88, "spd": 77, "sta": 79, "vis": 72, "foc": 75, "clt": 84, "cmp": 72}},
-		"h5": {"name": "표승주아", "nickname": "살림꾼", "pos": "OH", "stamina": 100.0, "shake_gauge": 0, "traits": ["glass_mental"], "appearance": {"hair": 2, "skin": 1}, "stats": {"srv": 75, "pwr": 76, "tec": 82, "set": 62, "rcv": 83, "blk": 68, "dig": 78, "jmp": 77, "spd": 81, "sta": 84, "vis": 78, "foc": 76, "clt": 64, "cmp": 58}},
-		"h6": {"name": "이다현서", "nickname": "이동공격수", "pos": "MB", "stamina": 100.0, "shake_gauge": 0, "traits": ["mood_maker"], "appearance": {"hair": 4, "skin": 2}, "stats": {"srv": 70, "pwr": 77, "tec": 74, "set": 52, "rcv": 50, "blk": 82, "dig": 56, "jmp": 84, "spd": 84, "sta": 82, "vis": 74, "foc": 76, "clt": 72, "cmp": 75}},
-		"hL": {"name": "임명옥희", "nickname": "철벽수비", "pos": "L", "stamina": 100.0, "shake_gauge": 0, "traits": ["clutch_heart"], "appearance": {"hair": 3, "skin": 3}, "stats": {"srv": 40, "pwr": 40, "tec": 82, "set": 76, "rcv": 91, "blk": 30, "dig": 92, "jmp": 55, "spd": 89, "sta": 90, "vis": 85, "foc": 88, "clt": 84, "cmp": 88}},
-		"hBS": {"name": "김지원연", "nickname": "돌파세터", "pos": "S", "stamina": 100.0, "shake_gauge": 0, "traits": [], "appearance": {"hair": 5, "skin": 1}, "stats": {"srv": 76, "pwr": 62, "tec": 72, "set": 78, "rcv": 62, "blk": 62, "dig": 66, "jmp": 68, "spd": 79, "sta": 88, "vis": 77, "foc": 76, "clt": 72, "cmp": 74}},
-		"hBOP": {"name": "문정원서", "nickname": "서브여왕", "pos": "OP", "stamina": 100.0, "shake_gauge": 0, "traits": ["onepoint_server"], "appearance": {"hair": 4, "skin": 2}, "stats": {"srv": 89, "pwr": 80, "tec": 74, "set": 52, "rcv": 74, "blk": 72, "dig": 70, "jmp": 79, "spd": 78, "sta": 90, "vis": 72, "foc": 78, "clt": 80, "cmp": 75}},
-		"a1": {"name": "김다인서(단신)", "nickname": "현대야전", "pos": "S", "stamina": 100.0, "shake_gauge": 0, "traits": ["clutch_heart"], "appearance": {"hair": 4, "skin": 1}, "stats": {"srv": 74, "pwr": 52, "tec": 84, "set": 87, "rcv": 64, "blk": 42, "dig": 72, "jmp": 58, "spd": 82, "sta": 82, "vis": 86, "foc": 82, "clt": 76, "cmp": 80}},
-		"a2": {"name": "강소라", "nickname": "소라포", "pos": "OH", "stamina": 100.0, "shake_gauge": 0, "traits": ["block_killer"], "appearance": {"hair": 2, "skin": 2}, "stats": {"srv": 84, "pwr": 88, "tec": 74, "set": 50, "rcv": 68, "blk": 75, "dig": 65, "jmp": 85, "spd": 78, "sta": 80, "vis": 70, "foc": 74, "clt": 82, "cmp": 70}},
-		"a3": {"name": "정호영란", "nickname": "하이타워", "pos": "MB", "stamina": 100.0, "shake_gauge": 0, "traits": ["block_killer"], "appearance": {"hair": 4, "skin": 3}, "stats": {"srv": 69, "pwr": 79, "tec": 68, "set": 48, "rcv": 46, "blk": 88, "dig": 50, "jmp": 86, "spd": 72, "sta": 78, "vis": 66, "foc": 75, "clt": 73, "cmp": 75}},
-		"a4": {"name": "야스민하", "nickname": "대포알", "pos": "OP", "stamina": 100.0, "shake_gauge": 0, "traits": ["block_killer"], "appearance": {"hair": 4, "skin": 4}, "stats": {"srv": 87, "pwr": 91, "tec": 75, "set": 50, "rcv": 52, "blk": 80, "dig": 56, "jmp": 86, "spd": 75, "sta": 76, "vis": 73, "foc": 74, "clt": 85, "cmp": 71}},
-		"a5": {"name": "권민지혜", "nickname": "강타루키", "pos": "OH", "stamina": 100.0, "shake_gauge": 0, "traits": ["glass_mental"], "appearance": {"hair": 1, "skin": 1}, "stats": {"srv": 74, "pwr": 79, "tec": 76, "set": 58, "rcv": 58, "blk": 70, "dig": 68, "jmp": 82, "spd": 80, "sta": 82, "vis": 74, "foc": 70, "clt": 68, "cmp": 62}},
-		"a6": {"name": "박은진솔", "nickname": "빠른속공", "pos": "MB", "stamina": 100.0, "shake_gauge": 0, "traits": [], "appearance": {"hair": 5, "skin": 2}, "stats": {"srv": 68, "pwr": 76, "tec": 72, "set": 50, "rcv": 48, "blk": 81, "dig": 52, "jmp": 82, "spd": 79, "sta": 80, "vis": 70, "foc": 74, "clt": 70, "cmp": 72}},
-		"aL": {"name": "김연견서", "nickname": "거미줄디그", "pos": "L", "stamina": 100.0, "shake_gauge": 0, "traits": ["mood_maker"], "appearance": {"hair": 4, "skin": 2}, "stats": {"srv": 40, "pwr": 42, "tec": 80, "set": 74, "rcv": 87, "blk": 30, "dig": 90, "jmp": 56, "spd": 89, "sta": 88, "vis": 82, "foc": 86, "clt": 80, "cmp": 84}}
-	}
+	var w_clubs: Array[Dictionary] = LeagueRosterDB.get_clubs_for_division("women")
+	var demo_db: Dictionary = {}
+	if w_clubs.size() >= 2:
+		var h_list: Array = (w_clubs[0] as Dictionary).get("players", []) as Array
+		var a_list: Array = (w_clubs[1] as Dictionary).get("players", []) as Array
+		# 서울 썬더킥스 (0:카밀라OP, 1:나리사OH, 2:오하윤OH, 3:신나래OH, 4:지원아S, 5:한가온MB, 6:윤세라MB, 7:진수아L, 11:노사랑S)
+		var h_map: Dictionary = {"h1": 4, "h4": 0, "h3": 5, "h2": 1, "h5": 2, "h6": 6, "hL": 7, "hBS": 11, "hBOP": 3}
+		for k_var in h_map.keys():
+			var idx: int = int(h_map[k_var])
+			if idx < h_list.size():
+				demo_db[str(k_var)] = LeagueRosterDB.build_player_from_entry(str(k_var), idx + 1, h_list[idx] as Dictionary, "women", 76)
+		# 수원 스카이라인즈 (0:테일러OH, 1:사리나OP, 2:채수아OH, 3:윤다인S, 4:유나린MB, 5:연견아L, 8:윤희수MB)
+		var a_map: Dictionary = {"a1": 3, "a4": 1, "a3": 4, "a2": 0, "a5": 2, "a6": 8, "aL": 5}
+		for ak_var in a_map.keys():
+			var a_idx: int = int(a_map[ak_var])
+			if a_idx < a_list.size():
+				var ap: Dictionary = LeagueRosterDB.build_player_from_entry(str(ak_var), a_idx + 1, a_list[a_idx] as Dictionary, "women", 75)
+				if str(ak_var) == "a1":
+					(ap["stats"] as Dictionary)["blk"] = 44
+				demo_db[str(ak_var)] = ap
+	else:
+		demo_db = {
+			"h1": {"name": "지원아", "nickname": "안정야전", "pos": "S", "stamina": 100.0, "shake_gauge": 0, "traits": [], "appearance": {"skin": 1, "hair": 3, "hair_color": 0, "accessory": 0}, "stats": {"srv": 74, "pwr": 58, "tec": 78, "set": 88, "rcv": 60, "blk": 56, "dig": 70, "jmp": 65, "spd": 76, "sta": 80, "vis": 87, "foc": 80, "clt": 78, "cmp": 82}},
+			"h2": {"name": "나리사", "nickname": "방콕날개", "pos": "OH", "stamina": 100.0, "shake_gauge": 0, "traits": ["mood_maker"], "appearance": {"skin": 2, "hair": 3, "hair_color": 0, "accessory": 0}, "stats": {"srv": 80, "pwr": 84, "tec": 84, "set": 58, "rcv": 82, "blk": 72, "dig": 78, "jmp": 83, "spd": 82, "sta": 84, "vis": 80, "foc": 82, "clt": 84, "cmp": 82}},
+			"h3": {"name": "한가온", "nickname": "속공여제", "pos": "MB", "stamina": 100.0, "shake_gauge": 0, "traits": ["block_killer"], "appearance": {"skin": 1, "hair": 1, "hair_color": 1, "accessory": 0}, "stats": {"srv": 76, "pwr": 82, "tec": 78, "set": 52, "rcv": 48, "blk": 86, "dig": 54, "jmp": 84, "spd": 78, "sta": 80, "vis": 76, "foc": 78, "clt": 76, "cmp": 76}},
+			"h4": {"name": "카밀라", "nickname": "천점여제", "pos": "OP", "stamina": 100.0, "shake_gauge": 0, "traits": ["clutch_heart", "onepoint_server"], "appearance": {"skin": 3, "hair": 3, "hair_color": 0, "accessory": 0}, "stats": {"srv": 88, "pwr": 92, "tec": 82, "set": 54, "rcv": 50, "blk": 78, "dig": 60, "jmp": 88, "spd": 76, "sta": 82, "vis": 76, "foc": 80, "clt": 90, "cmp": 82}},
+			"h5": {"name": "오하윤", "nickname": "상승날개", "pos": "OH", "stamina": 100.0, "shake_gauge": 0, "traits": [], "appearance": {"skin": 0, "hair": 3, "hair_color": 0, "accessory": 0}, "stats": {"srv": 75, "pwr": 80, "tec": 78, "set": 60, "rcv": 79, "blk": 76, "dig": 76, "jmp": 79, "spd": 79, "sta": 82, "vis": 76, "foc": 78, "clt": 76, "cmp": 74}},
+			"h6": {"name": "윤세라", "nickname": "블로킹벽", "pos": "MB", "stamina": 100.0, "shake_gauge": 0, "traits": ["block_killer"], "appearance": {"skin": 1, "hair": 1, "hair_color": 0, "accessory": 0}, "stats": {"srv": 70, "pwr": 77, "tec": 74, "set": 52, "rcv": 50, "blk": 89, "dig": 56, "jmp": 84, "spd": 78, "sta": 82, "vis": 74, "foc": 80, "clt": 78, "cmp": 76}},
+			"hL": {"name": "진수아", "nickname": "의리리베로", "pos": "L", "stamina": 100.0, "shake_gauge": 0, "traits": ["mood_maker"], "appearance": {"skin": 1, "hair": 3, "hair_color": 0, "accessory": 0}, "stats": {"srv": 40, "pwr": 40, "tec": 82, "set": 76, "rcv": 90, "blk": 30, "dig": 92, "jmp": 55, "spd": 89, "sta": 90, "vis": 85, "foc": 88, "clt": 82, "cmp": 86}},
+			"hBS": {"name": "노사랑", "nickname": "더블스위치", "pos": "S", "stamina": 100.0, "shake_gauge": 0, "traits": [], "appearance": {"skin": 1, "hair": 3, "hair_color": 0, "accessory": 0}, "stats": {"srv": 76, "pwr": 62, "tec": 74, "set": 78, "rcv": 62, "blk": 66, "dig": 66, "jmp": 68, "spd": 76, "sta": 86, "vis": 77, "foc": 76, "clt": 72, "cmp": 74}},
+			"hBOP": {"name": "신나래", "nickname": "슈퍼조커", "pos": "OH", "stamina": 100.0, "shake_gauge": 0, "traits": ["onepoint_server", "mood_maker"], "appearance": {"skin": 1, "hair": 3, "hair_color": 0, "accessory": 0}, "stats": {"srv": 84, "pwr": 78, "tec": 80, "set": 56, "rcv": 82, "blk": 66, "dig": 84, "jmp": 82, "spd": 86, "sta": 88, "vis": 78, "foc": 80, "clt": 84, "cmp": 82}},
+			"a1": {"name": "윤다인", "nickname": "현대야전", "pos": "S", "stamina": 100.0, "shake_gauge": 0, "traits": ["clutch_heart"], "appearance": {"skin": 1, "hair": 3, "hair_color": 0, "accessory": 0}, "stats": {"srv": 74, "pwr": 52, "tec": 84, "set": 87, "rcv": 64, "blk": 44, "dig": 72, "jmp": 58, "spd": 82, "sta": 82, "vis": 86, "foc": 82, "clt": 76, "cmp": 80}},
+			"a2": {"name": "테일러", "nickname": "코비윙", "pos": "OH", "stamina": 100.0, "shake_gauge": 0, "traits": ["clutch_heart"], "appearance": {"skin": 3, "hair": 3, "hair_color": 0, "accessory": 1}, "stats": {"srv": 86, "pwr": 89, "tec": 82, "set": 52, "rcv": 74, "blk": 78, "dig": 74, "jmp": 88, "spd": 84, "sta": 84, "vis": 76, "foc": 78, "clt": 84, "cmp": 78}},
+			"a3": {"name": "유나린", "nickname": "베테랑미들", "pos": "MB", "stamina": 100.0, "shake_gauge": 0, "traits": ["block_killer"], "appearance": {"skin": 1, "hair": 2, "hair_color": 0, "accessory": 0}, "stats": {"srv": 69, "pwr": 79, "tec": 76, "set": 50, "rcv": 46, "blk": 88, "dig": 52, "jmp": 84, "spd": 72, "sta": 76, "vis": 72, "foc": 78, "clt": 78, "cmp": 80}},
+			"a4": {"name": "사리나", "nickname": "인니특급", "pos": "OP", "stamina": 100.0, "shake_gauge": 0, "traits": ["clutch_heart"], "appearance": {"skin": 2, "hair": 3, "hair_color": 0, "accessory": 1}, "stats": {"srv": 85, "pwr": 89, "tec": 77, "set": 52, "rcv": 54, "blk": 80, "dig": 60, "jmp": 88, "spd": 78, "sta": 80, "vis": 74, "foc": 76, "clt": 86, "cmp": 78}},
+			"a5": {"name": "채수아", "nickname": "고공폭격", "pos": "OH", "stamina": 100.0, "shake_gauge": 0, "traits": [], "appearance": {"skin": 1, "hair": 3, "hair_color": 1, "accessory": 0}, "stats": {"srv": 76, "pwr": 84, "tec": 78, "set": 58, "rcv": 72, "blk": 74, "dig": 72, "jmp": 84, "spd": 80, "sta": 82, "vis": 74, "foc": 74, "clt": 78, "cmp": 72}},
+			"a6": {"name": "윤희수", "nickname": "올라운드포", "pos": "MB", "stamina": 100.0, "shake_gauge": 0, "traits": [], "appearance": {"skin": 1, "hair": 1, "hair_color": 0, "accessory": 0}, "stats": {"srv": 72, "pwr": 78, "tec": 74, "set": 52, "rcv": 52, "blk": 80, "dig": 56, "jmp": 80, "spd": 74, "sta": 78, "vis": 72, "foc": 76, "clt": 74, "cmp": 76}},
+			"aL": {"name": "연견아", "nickname": "거미줄디그", "pos": "L", "stamina": 100.0, "shake_gauge": 0, "traits": ["mood_maker"], "appearance": {"skin": 1, "hair": 3, "hair_color": 0, "accessory": 0}, "stats": {"srv": 40, "pwr": 42, "tec": 80, "set": 74, "rcv": 86, "blk": 30, "dig": 90, "jmp": 56, "spd": 86, "sta": 86, "vis": 82, "foc": 86, "clt": 80, "cmp": 84}}
+		}
 
 	engine.setup_match(demo_db, ["h1", "h4", "h3", "h2", "h5", "h6"], "hL", ["hBS", "hBOP"], ["a1", "a4", "a3", "a2", "a5", "a6"], "aL")
 	print("\n🏐 [MatchDirector] Godot 4 실전 매치 엔진 가동! (배속: %.1fx)\n" % speed)

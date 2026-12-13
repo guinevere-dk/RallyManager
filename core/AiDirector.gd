@@ -44,19 +44,41 @@ func generate_fa_pool(season: int, count: int = 8, league_division: String = "wo
 	var pots: Array[String] = ["A", "B", "B", "C", "A", "B", "C", "S"]
 	var used_names: Dictionary = exclude_names.duplicate()
 	var div: String = LeagueRosterDB.normalize_division(league_division)
+	var fa_entries: Array[Dictionary] = LeagueRosterDB.get_fa_candidate_entries(div)
 	for i in range(count):
-		var pos: String = positions[i % positions.size()]
 		var pot: String = pots[i % pots.size()]
+		var req_pos: String = positions[i % positions.size()]
+		var arch: Dictionary = {}
+		var start_idx: int = absi(season * 7 + i * 5) % maxi(1, fa_entries.size())
+		for off in range(fa_entries.size()):
+			var cand: Dictionary = fa_entries[(start_idx + off) % fa_entries.size()]
+			var cname: String = str(cand.get("name", ""))
+			if not used_names.has(cname) and str(cand.get("pos", "")) == req_pos:
+				arch = cand
+				used_names[cname] = true
+				break
+		if arch.is_empty() and not fa_entries.is_empty():
+			for off2 in range(fa_entries.size()):
+				var cand2: Dictionary = fa_entries[(start_idx + off2) % fa_entries.size()]
+				var cn2: String = str(cand2.get("name", ""))
+				if not used_names.has(cn2):
+					arch = cand2
+					used_names[cn2] = true
+					break
+		if arch.is_empty() and not fa_entries.is_empty():
+			arch = fa_entries[start_idx]
+
+		var pos: String = str(arch.get("pos", req_pos))
 		var base: int = 70
 		var fee: int = 400
 		var wage: int = 25
-		var age: int = randi_range(22, 31)
+		var age: int = int(arch.get("age", randi_range(22, 31)))
 		var req_trust: int = 0
 		if pot == "S":
 			base = randi_range(62, 65)
 			fee = randi_range(1600, 1900)
 			wage = 35
-			age = randi_range(19, 21)
+			age = mini(age, 21)
 			req_trust = 80
 		elif pot == "A":
 			base = randi_range(74, 76)
@@ -71,9 +93,9 @@ func generate_fa_pool(season: int, count: int = 8, league_division: String = "wo
 			fee = randi_range(260, 400)
 			wage = maxi(16, base - 50)
 		var pid: String = "fa_s%d_%d" % [season, i + 1]
-		var arch: Dictionary = LeagueRosterDB.pick_archetype(div, pos, season * 17 + i * 3, used_names)
-		var pname: String = str(arch.get("name", "선수"))
-		var player: Dictionary = _build_prospect_or_fa(pid, 30 + i, pname, pos, age, pot, wage, base, arch, div)
+		var player: Dictionary = LeagueRosterDB.build_player_from_entry(pid, 30 + i, arch, div, base, pot, wage)
+		player["pos"] = pos
+		player["age"] = age
 		player["signing_fee"] = fee
 		player["req_owner_trust"] = req_trust
 		pool.append(player)
@@ -345,27 +367,25 @@ func fire_coach(state: Dictionary, role: String) -> Dictionary:
 	return {"ok": true, "role": role}
 
 
-## 비시즌 신인 트라이아웃 풀 생성 (기본 피지컬만 공개, 잠재력·특성은 비공개)
+## 비시즌 신인 트라이아웃 풀 생성 (전체 합본 명단 드래프트 풀 기반 · 기본 피지컬만 공개, 잠재력·특성은 비공개)
 func generate_draft_class(season: int, count: int = 16, bonus_tickets: int = 0, league_division: String = "women") -> Dictionary:
 	var prospects: Array[Dictionary] = []
-	var positions: Array[String] = ["OH", "OP", "MB", "S", "L"]
-	var pots: Array[String] = ["S", "A", "A", "B", "B", "B", "C", "C"]
-	var used_names: Dictionary = {}
 	var div: String = LeagueRosterDB.normalize_division(league_division)
-	for i in range(count):
-		var pos: String = positions[i % positions.size()]
-		var pot: String = pots[i % pots.size()]
+	var draft_entries: Array[Dictionary] = LeagueRosterDB.get_draft_pool(div)
+	var actual_cnt: int = mini(count, draft_entries.size()) if not draft_entries.is_empty() else count
+	for i in range(actual_cnt):
+		var arch: Dictionary = draft_entries[(i + (season - 1) * 3) % draft_entries.size()] if not draft_entries.is_empty() else {}
+		var pot: String = str(arch.get("potential", "B"))
+		var grade: String = str(arch.get("grade", "B"))
 		var base_ovr: int = randi_range(66, 70)
 		if pot == "S":
 			base_ovr = randi_range(62, 65)
-		elif pot == "A":
-			base_ovr = randi_range(74, 76)
+		elif grade == "A" or pot == "A":
+			base_ovr = randi_range(73, 76)
 		elif pot == "B":
-			base_ovr = randi_range(72, 74)
+			base_ovr = randi_range(70, 73)
 		var pid: String = "rookie_s%d_%02d" % [season, i + 1]
-		var arch: Dictionary = LeagueRosterDB.pick_archetype(div, pos, season * 23 + i * 5, used_names)
-		var pname: String = str(arch.get("name", "신인%d" % (i + 1)))
-		var p: Dictionary = _build_prospect_or_fa(pid, 40 + i, pname, pos, randi_range(18, 19), pot, 15, base_ovr, arch, div)
+		var p: Dictionary = LeagueRosterDB.build_player_from_entry(pid, 40 + i, arch, div, base_ovr, pot, 15)
 		var st: Dictionary = p["stats"] as Dictionary
 		var pub_avg: float = float(int(st["jmp"]) + int(st["spd"]) + int(st["sta"])) / 3.0
 		p["public_stats"] = {
