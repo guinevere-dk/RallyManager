@@ -71,7 +71,7 @@ func _build_ui() -> void:
 	top_panel.add_child(top_hbox)
 
 	var title_lbl: Label = Label.new()
-	title_lbl.text = "라커룸 — 6:6 로테이션 & 선발 라인업 (Step 9)"
+	title_lbl.text = "라커룸 — 6:6 로테이션 & 선발 라인업"
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	title_lbl.add_theme_font_size_override("font_size", 11)
@@ -192,7 +192,7 @@ func _build_ui() -> void:
 	# 5. 하단 경기 출전 CTA (y: 316..352)
 	_start_btn.position = Vector2(150, 316)
 	_start_btn.size = Vector2(340, 36)
-	_start_btn.text = "경기 출전 — 매치 인트로 (Step 10)"
+	_start_btn.text = "경기 출전 ▶"
 	InputHandler.ensure_touch_target(_start_btn, 340.0, 34.0)
 	_start_btn.add_theme_font_override("font", _font_bold)
 	_start_btn.add_theme_font_size_override("font_size", 10)
@@ -228,7 +228,7 @@ func _refresh_locker() -> void:
 	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
 	var can_play: bool = (str(meta.get("phase", "regular")) == "regular" and int(meta.get("ux_step", 4)) >= 8)
 	_start_btn.disabled = not can_play
-	_start_btn.text = "경기 출전 — 매치 인트로 (Step 10)" if can_play else "주간 분석·훈련 완료 후 경기 출전 가능 (선수단 열람 모드)"
+	_start_btn.text = "경기 출전 ▶" if can_play else "주간 분석·훈련 완료 후 경기 출전 가능 (선수단 열람 모드)"
 	ThemePreset.apply_button_theme(_start_btn, preset, can_play, true, true)
 
 	for c in _home_grid.get_children():

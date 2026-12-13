@@ -20,12 +20,13 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_CENTER)
 	offset_left = -244.0
 	offset_right = 244.0
-	offset_top = -132.0
-	offset_bottom = 132.0
+	offset_top = -110.0
+	offset_bottom = 110.0
 	visible = false
 	z_index = 70
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#132038")))
+	ThemePreset.attach_modal_dimmer(self, 0.74)
 
 	var root_v: VBoxContainer = VBoxContainer.new()
 	root_v.add_theme_constant_override("separation", 6)

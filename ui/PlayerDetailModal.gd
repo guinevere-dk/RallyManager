@@ -24,13 +24,14 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_CENTER)
 	offset_left = -215.0
 	offset_right = 215.0
-	offset_top = -125.0
-	offset_bottom = 125.0
-	custom_minimum_size = Vector2(430, 250)
+	offset_top = -132.0
+	offset_bottom = 132.0
+	custom_minimum_size = Vector2(430, 264)
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 50
 	add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#0EA5E9")))
+	ThemePreset.attach_modal_dimmer(self, 0.65)
 
 	var root: VBoxContainer = VBoxContainer.new()
 	root.add_theme_constant_override("separation", 6)
@@ -64,7 +65,7 @@ func _init() -> void:
 	_portrait.animate = true
 	_portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	left.add_child(_portrait)
-	_info_vbox.add_theme_constant_override("separation", 1)
+	_info_vbox.add_theme_constant_override("separation", 3)
 	left.add_child(_info_vbox)
 
 	_gauge_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -131,13 +132,16 @@ func open_player(p: Dictionary, is_away: bool = false, effective_stats: Dictiona
 		var bio_txt: String = str(p.get("bio", ""))
 		if bio_txt != "":
 			var bio_short: String = bio_txt.substr(0, 44) + ("..." if bio_txt.length() > 44 else "")
+			var bio_card: PanelContainer = PanelContainer.new()
+			bio_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(false, Color("#CBD5E1")))
+			_info_vbox.add_child(bio_card)
 			var bio_lbl: Label = Label.new()
 			bio_lbl.text = bio_short
 			bio_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			bio_lbl.custom_minimum_size = Vector2(124, 0)
+			bio_lbl.custom_minimum_size = Vector2(110, 0)
 			ThemePreset.apply_font_token(bio_lbl, "body", 8)
 			bio_lbl.add_theme_color_override("font_color", Color("#475569"))
-			_info_vbox.add_child(bio_lbl)
+			bio_card.add_child(bio_lbl)
 
 	for c in _gauge_vbox.get_children():
 		c.queue_free()

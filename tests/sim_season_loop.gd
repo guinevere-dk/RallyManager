@@ -37,7 +37,7 @@ func _run_all_tests() -> void:
 	print("------------------------------------------------------------")
 	print("1. '재건의 명가(하드)' 1시즌 완주 & ux_step 1~11 세이브/로드:")
 	print("   - 초기 자금 %d만 원 / S급 19세 유망주 %d명 확인" % [int(t1_report["init_funds"]), int(t1_report["s_rookies_found"])])
-	print("   - 정규리그 7주차(28경기: 플레이어 %d + AI %d) 완주 | 크래시 0건" % [int(t1_report["player_matches"]), int(t1_report["ai_matches"])])
+	print("   - 정규리그 %d주차(56경기: 플레이어 %d + AI %d) 완주 | 크래시 0건" % [SeasonSimulator.REGULAR_SEASON_WEEKS, int(t1_report["player_matches"]), int(t1_report["ai_matches"])])
 	print("   - 최종 순위표 승/패 합계: %d승 %d패 | 시즌 이벤트 발동: %d회(상한 5회)" % [int(t1_report["total_wins"]), int(t1_report["total_losses"]), int(t1_report["season_events"])])
 	print("   - ux_step 1~11 전 구간 세이브/로드 왕복 검증: %d/%d회 무결성 PASS" % [int(t1_report["save_roundtrips"]), int(t1_report["save_roundtrips"])])
 	print("   - 비시즌 이벤트 %d건 + 스카우팅 5회(6회차 차단) + 역순 드래프트 8픽 + 차기 시즌(S%d) 진입 완료" % [
@@ -89,7 +89,7 @@ func _test_rebuild_dynasty_full_season(sm: Object, gs: Object) -> Dictionary:
 	var player_matches: int = 0
 	var ai_matches: int = 0
 
-	for w in range(1, 8):
+	for w in range(1, SeasonSimulator.REGULAR_SEASON_WEEKS + 1):
 		_assert(int((state["save_meta"] as Dictionary)["week"]) == w, "주차 불일치: 기대 %d" % w)
 
 		# 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> 10 -> 11 -> 1 -> 2 -> 3 -> 4 전체 ux_step 순환
@@ -152,12 +152,12 @@ func _test_rebuild_dynasty_full_season(sm: Object, gs: Object) -> Dictionary:
 
 		# 다음 주차 전진
 		var adv_res: Dictionary = sim.advance_to_next_week(state)
-		if w < 7:
+		if w < SeasonSimulator.REGULAR_SEASON_WEEKS:
 			_assert(not bool(adv_res.get("season_ended", true)), "%d주차 후 시즌이 조기 종료되면 안 됩니다." % w)
 		else:
-			_assert(bool(adv_res.get("season_ended", false)), "7주차 종료 후 비시즌으로 전환되어야 합니다.")
+			_assert(bool(adv_res.get("season_ended", false)), "14주차 종료 후 비시즌으로 전환되어야 합니다.")
 
-	# 리그 28경기 완료 및 순위표 정합성 검증
+	# 리그 56경기 완료 및 순위표 정합성 검증
 	var league: Dictionary = state["league_state"] as Dictionary
 	var standings: Array = league["standings"] as Array
 	var total_wins: int = 0
@@ -166,7 +166,7 @@ func _test_rebuild_dynasty_full_season(sm: Object, gs: Object) -> Dictionary:
 		var row: Dictionary = row_var as Dictionary
 		total_wins += int(row["wins"])
 		total_losses += int(row["losses"])
-	_assert(total_wins == 28 and total_losses == 28, "8구단 7라운드 총 승/패는 각각 28이어야 합니다. (승:%d, 패:%d)" % [total_wins, total_losses])
+	_assert(total_wins == 56 and total_losses == 56, "8구단 14라운드 총 승/패는 각각 56이어야 합니다. (승:%d, 패:%d)" % [total_wins, total_losses])
 
 	var season_events: int = int((state["save_meta"] as Dictionary)["events_triggered_this_season"])
 	_assert(season_events <= 5, "시즌 이벤트 상한(5회) 초과: %d" % season_events)

@@ -122,10 +122,49 @@ static func _club_display_name(state: Dictionary, cid: String) -> String:
 	return str((ai_clubs.get(cid, {}) as Dictionary).get("name", cid))
 
 
+static func _sorted_standings_copy(state: Dictionary) -> Array[Dictionary]:
+	var raw: Array = (state.get("league_state", {}) as Dictionary).get("standings", []) as Array
+	var out: Array[Dictionary] = []
+	for r_var in raw:
+		if typeof(r_var) == TYPE_DICTIONARY:
+			out.append((r_var as Dictionary).duplicate(true))
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ap: int = int(a.get("points", 0))
+		var bp: int = int(b.get("points", 0))
+		if ap != bp:
+			return ap > bp
+		var aw: int = int(a.get("wins", 0))
+		var bw: int = int(b.get("wins", 0))
+		if aw != bw:
+			return aw > bw
+		var a_ratio: float = float(a.get("sets_won", 0)) / float(maxi(1, int(a.get("sets_lost", 0))))
+		var b_ratio: float = float(b.get("sets_won", 0)) / float(maxi(1, int(b.get("sets_lost", 0))))
+		if not is_equal_approx(a_ratio, b_ratio):
+			return a_ratio > b_ratio
+		return int(a.get("sets_won", 0)) > int(b.get("sets_won", 0))
+	)
+	return out
+
+
+static func _build_mini_standings(standings: Array[Dictionary]) -> Array[Dictionary]:
+	var mini_st: Array[Dictionary] = []
+	for i in range(mini(5, standings.size())):
+		var sr: Dictionary = standings[i]
+		mini_st.append({
+			"rank": i + 1,
+			"name": str(sr.get("name", "")),
+			"wins": int(sr.get("wins", 0)),
+			"losses": int(sr.get("losses", 0)),
+			"points": int(sr.get("points", 0)),
+			"is_home": str(sr.get("club_id", "")) == "home"
+		})
+	return mini_st
+
+
 static func _find_player_rank_row(state: Dictionary) -> Dictionary:
-	var standings: Array = (state.get("league_state", {}) as Dictionary).get("standings", []) as Array
+	var standings: Array[Dictionary] = _sorted_standings_copy(state)
 	for idx in range(standings.size()):
-		var r: Dictionary = standings[idx] as Dictionary
+		var r: Dictionary = standings[idx]
 		if str(r.get("club_id", "")) == "home":
 			return {"rank": idx + 1, "row": r}
 	return {"rank": 4, "row": {"wins": 0, "losses": 0, "points": 0}}
@@ -152,24 +191,29 @@ static func generate_weekly_issue(state: Dictionary) -> Dictionary:
 	var week: int = int(meta.get("week", 1))
 	var issue_key: String = "s%d_w%d" % [season, week]
 
+	var standings: Array[Dictionary] = _sorted_standings_copy(state)
+	var opp_name: String = _find_next_opponent_name(state, week)
+	var club: Dictionary = state.get("club_status", {}) as Dictionary
+	var club_name: String = str(club.get("club_name", "블루 스톰 VC"))
+
 	var narr: Dictionary = state.get("narrative_and_analytics", {}) as Dictionary
 	var archive: Array = narr.get("newspaper_archive", []) as Array
 	for item_var in archive:
 		var item: Dictionary = item_var as Dictionary
 		if str(item.get("archive_key", "")) == issue_key:
+			# 최신 실제 순위표 & 다음 경기 정보 동기화
+			item["mini_standings"] = _build_mini_standings(standings)
+			item["next_match_preview"] = "다음 경기: %s vs %s (%d라운드)" % [club_name, opp_name, week]
 			narr["last_newspaper_key"] = issue_key
 			state["narrative_and_analytics"] = narr
 			return item
 
-	var club: Dictionary = state.get("club_status", {}) as Dictionary
-	var club_name: String = str(club.get("club_name", "블루 스톰 VC"))
 	var rank_info: Dictionary = _find_player_rank_row(state)
 	var rank_v: int = int(rank_info["rank"])
 	var p_row: Dictionary = rank_info["row"] as Dictionary
 	var p_wins: int = int(p_row.get("wins", 0))
 	var p_losses: int = int(p_row.get("losses", 0))
 	var p_pts: int = int(p_row.get("points", 0))
-	var opp_name: String = _find_next_opponent_name(state, week)
 
 	var lead_pool: Array[String] = TPL_WEEKLY_MID
 	if rank_v <= 2:
@@ -195,18 +239,16 @@ static func generate_weekly_issue(state: Dictionary) -> Dictionary:
 	}
 
 	# 기사 2: 장면 5 — 리그 동향 & 타이틀·PO 경우의 수
-	var league: Dictionary = state.get("league_state", {}) as Dictionary
-	var standings: Array = league.get("standings", []) as Array
-	var leader_name: String = str((standings[0] as Dictionary).get("name", club_name)) if not standings.is_empty() else club_name
-	var l_w: int = int((standings[0] as Dictionary).get("wins", 0)) if not standings.is_empty() else 0
-	var l_l: int = int((standings[0] as Dictionary).get("losses", 0)) if not standings.is_empty() else 0
+	var leader_name: String = str(standings[0].get("name", club_name)) if not standings.is_empty() else club_name
+	var l_w: int = int(standings[0].get("wins", 0)) if not standings.is_empty() else 0
+	var l_l: int = int(standings[0].get("losses", 0)) if not standings.is_empty() else 0
 	var gap_pts: int = 0
 	if standings.size() >= 4:
-		gap_pts = maxi(0, int((standings[0] as Dictionary).get("points", 0)) - int((standings[3] as Dictionary).get("points", 0)))
+		gap_pts = maxi(0, int(standings[0].get("points", 0)) - int(standings[3].get("points", 0)))
 	var po_note: String = ""
-	if week >= 5:
-		var fourth_pts: int = int((standings[3] as Dictionary).get("points", 0)) if standings.size() >= 4 else 0
-		var rem_games: int = maxi(0, 7 - week + 1)
+	if week >= 10:
+		var fourth_pts: int = int(standings[3].get("points", 0)) if standings.size() >= 4 else 0
+		var rem_games: int = maxi(0, SeasonSimulator.REGULAR_SEASON_WEEKS - week + 1)
 		if rank_v <= 4:
 			po_note = " 잔여 %d경기 중 승점 추가 시 4강 PO 자력 진출이 유력합니다." % rem_games
 		else:
@@ -260,24 +302,14 @@ static func generate_weekly_issue(state: Dictionary) -> Dictionary:
 			}
 		}
 
-	var mini_st: Array[Dictionary] = []
-	for i in range(mini(5, standings.size())):
-		var sr: Dictionary = standings[i] as Dictionary
-		mini_st.append({
-			"rank": i + 1,
-			"name": str(sr.get("name", "")),
-			"wins": int(sr.get("wins", 0)),
-			"losses": int(sr.get("losses", 0)),
-			"points": int(sr.get("points", 0)),
-			"is_home": str(sr.get("club_id", "")) == "home"
-		})
+	var mini_st: Array[Dictionary] = _build_mini_standings(standings)
 
-	var issue_no: int = maxi(1, (season - 1) * 10 + week)
+	var issue_no: int = maxi(1, (season - 1) * 16 + week)
 	var byline: String = _pick_tpl(BYLINES, seed_base + 1)
 	var photo_caption: String = (
-		"▲ %dR %s전 출격을 앞둔 [%s] %s (사진=V-LEAGUE SPORTS DAILY)" % [week, opp_name, str(star_p.get("pos", "OH")), str(star_p.get("name", ""))]
+		"▲ [%s] %s · %dR 출격 대기" % [str(star_p.get("pos", "OH")), str(star_p.get("name", "")), week]
 		if not star_p.is_empty() else
-		"▲ %d라운드 출격을 준비하는 %s 선수단 (사진=V-LEAGUE SPORTS DAILY)" % [week, club_name]
+		"▲ %s 선수단 · %dR 출격 준비" % [club_name, week]
 	)
 
 	var issue: Dictionary = {
@@ -399,7 +431,7 @@ static func generate_postmatch_article(state: Dictionary, match_result: Dictiona
 		"lead_body": "%s\n%s\n%s" % [line1, line2, line3],
 		"mvp_player": mvp.duplicate(true),
 		"photo_player": mvp_pd.duplicate(true),
-		"photo_caption": "▲ %s전 수훈 선수 %s (%d득점) (사진=V-LEAGUE SPORTS DAILY)" % [opp_name, mvp_name, mvp_pts]
+		"photo_caption": "▲ %s전 수훈 %s (%d득점)" % [opp_name, mvp_name, mvp_pts]
 	}
 	_archive_push(state, article)
 	return article
@@ -449,7 +481,7 @@ static func generate_transfer_breaking(state: Dictionary, action_type: String, p
 		"lead_body": body_txt,
 		"player_data": player_data.duplicate(true),
 		"photo_player": player_data.duplicate(true),
-		"photo_caption": "▲ %s 입단·이적 기자회견 현장 — [%s] %s (사진=V-LEAGUE SPORTS DAILY)" % [club_name, pos_s, pname],
+		"photo_caption": "▲ [%s] %s · %s 입단 기자회견" % [pos_s, pname, club_name],
 		"answered": false,
 		"answer_feedback": "",
 		"choices": [
@@ -498,7 +530,7 @@ static func generate_season_special_issue(state: Dictionary) -> Dictionary:
 		"badge": "S%d 특집호" % season,
 		"headline": hl,
 		"lead_body": body_txt,
-		"photo_caption": "▲ 시즌 %d 우승 트로피를 들어 올린 %s (사진=V-LEAGUE SPORTS DAILY)" % [season, champ_name]
+		"photo_caption": "▲ 시즌 %d 우승 %s" % [season, champ_name]
 	}
 	_archive_push(state, special)
 	return special

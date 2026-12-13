@@ -5,7 +5,7 @@ extends Node
 signal locale_changed(new_locale: String)
 
 const TEXTS: Dictionary = {
-	"app_subtitle": {"ko": "V-리그 프로 중계 에디션 · 8개 구단 남녀 배구 매니지먼트 시뮬레이션", "en": "V-LEAGUE PRO BROADCAST · 8-CLUB VOLLEYBALL MANAGEMENT SIM"},
+	"app_subtitle": {"ko": "랠리 리그 프로 중계 에디션 · 8개 구단 남녀 배구 매니지먼트 시뮬레이션", "en": "RALLY LEAGUE PRO BROADCAST · 8-CLUB VOLLEYBALL MANAGEMENT SIM"},
 	"new_career": {"ko": "새 커리어 시작 (구단 창단)", "en": "NEW CAREER (FOUND CLUB)"},
 	"continue_none": {"ko": "이어하기 (저장된 커리어 없음)", "en": "CONTINUE (NO SAVED CAREER)"},
 	"continue_slots": {"ko": "이어하기", "en": "CONTINUE"},

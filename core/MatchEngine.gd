@@ -124,14 +124,16 @@ func call_timeout(team: String, instruction: String = "mental_care") -> bool:
 		if home_timeouts <= 0:
 			return false
 		home_timeouts -= 1
-		home_timeout_buff = {"type": instruction, "rallies_left": 5}
+		away_streak = 0
+		home_timeout_buff = {"type": instruction, "rallies_left": 6}
 		_apply_timeout_reset(home_rot, instruction == "mental_care")
 		return true
 	if team == "away":
 		if away_timeouts <= 0:
 			return false
 		away_timeouts -= 1
-		away_timeout_buff = {"type": instruction, "rallies_left": 5}
+		home_streak = 0
+		away_timeout_buff = {"type": instruction, "rallies_left": 6}
 		_apply_timeout_reset(away_rot, instruction == "mental_care")
 		return true
 	return false
@@ -190,17 +192,27 @@ func get_effective_stat(pid: String, stat_key: String) -> float:
 			var trait_data: Dictionary = _get_trait_data("clutch_heart")
 			combined_mult *= float(trait_data.get("clutch_stat_mult", 1.06))
 
-	var team_buff: Dictionary = home_timeout_buff if _is_player_on_team(pid, "home") else away_timeout_buff
+	var is_home_p: bool = _is_player_on_team(pid, "home")
+	var team_buff: Dictionary = home_timeout_buff if is_home_p else away_timeout_buff
 	if int(team_buff.get("rallies_left", 0)) > 0:
 		var b_type: String = str(team_buff.get("type", ""))
 		if b_type == "receive_defense" and (stat_key == "rcv" or stat_key == "dig"):
-			combined_mult *= 1.15
-		elif b_type == "wing_ace" and (stat_key == "pwr" or stat_key == "tec"):
-			combined_mult *= 1.14
-		elif b_type == "block_wall" and stat_key == "blk":
 			combined_mult *= 1.18
+		elif b_type == "wing_ace" and (stat_key == "pwr" or stat_key == "tec"):
+			combined_mult *= 1.17
+		elif b_type == "block_wall" and stat_key == "blk":
+			combined_mult *= 1.22
 		elif b_type == "mental_care" and (stat_key == "cmp" or stat_key == "foc"):
-			combined_mult *= 1.15
+			combined_mult *= 1.18
+
+	# 체력이 충만한 교체 선수(>= 88)는 지친 상대 코트(평균 < 80) 상대로 탄력 보너스
+	var opp_court: Array[String] = _get_court("away" if is_home_p else "home")
+	if stam >= 88.0 and not opp_court.is_empty():
+		var opp_stam_sum: float = 0.0
+		for op_id in opp_court:
+			opp_stam_sum += float((players_db.get(op_id, {}) as Dictionary).get("stamina", 100.0))
+		if (opp_stam_sum / float(opp_court.size())) < 80.0:
+			combined_mult *= 1.05
 
 	return base * combined_mult
 
@@ -291,22 +303,22 @@ func simulate_single_rally() -> Dictionary:
 		get_effective_stat(receiver_id, "rcv") * 0.75
 		+ get_effective_stat(receiver_id, "spd") * 0.15
 		+ get_effective_stat(receiver_id, "cmp") * 0.10
-	) - eff_srv + _rand_norm(6.0)
+	) - eff_srv + _rand_norm(11.0)
 
-	if r_val <= -26.0:
+	if r_val <= -24.0:
 		_stat_inc(receiver_id, "rcv_err")
 		_stat_inc(server_id, "srv_ace")
 		_stat_inc(server_id, "pts")
 		_emit_callout(def_team, "defense", receiver_id, "리시브 튕김!!", "bad")
-		_add_shake(def_team, receiver_id, 40, shaken_this_rally)
+		_add_shake(def_team, receiver_id, 38, shaken_this_rally)
 		return _finish_rally(atk_team, "%s 서브 에이스!!" % str(server.get("name", server_id)), action_counts, shaken_this_rally)
 
 	var pass_grade: String = "A"
-	if r_val <= -8.0:
+	if r_val <= 2.0 or randf() < 0.14:
 		pass_grade = "C"
 		_emit_callout(def_team, "defense", receiver_id, "리시브 흔들림!", "warn")
 		_add_shake(def_team, receiver_id, 14, shaken_this_rally)
-	elif r_val <= 12.0:
+	elif r_val <= 15.0:
 		pass_grade = "B"
 		_stat_inc(receiver_id, "rcv_good")
 		_emit_callout(def_team, "defense", receiver_id, "리시브 연결", "routine")
@@ -373,13 +385,14 @@ func simulate_single_rally() -> Dictionary:
 			+ get_effective_stat(spiker_id, "tec") * 0.25
 			+ get_effective_stat(spiker_id, "jmp") * 0.15
 			+ get_effective_stat(spiker_id, "vis") * 0.10
-		) + ((8.0 + pb_atk_bonus) if tactic_ok else -10.0) + trait_atk_bonus + _rand_norm(6.0)
+		) + ((5.0 + pb_atk_bonus * 0.65) if tactic_ok else -6.0) + trait_atk_bonus + _rand_norm(6.5)
 
 		var is_straight: bool = (cur_off_team == "home" and str(tactics.get("attack", "auto")) == "straight" and spiker_pos != "MB")
-		var err_angle: float = 0.035 if is_straight else 0.0
-		var atk_err_prob: float = maxf(
-			0.02,
-			0.07 - (get_effective_stat(spiker_id, "tec") + get_effective_stat(spiker_id, "foc")) / 450.0 + err_angle
+		var err_angle: float = 0.030 if is_straight else 0.0
+		var atk_err_prob: float = clampf(
+			0.095 - (get_effective_stat(spiker_id, "tec") + get_effective_stat(spiker_id, "foc")) / 550.0 + err_angle,
+			0.045,
+			0.14
 		)
 
 		if randf() < atk_err_prob:
@@ -416,7 +429,7 @@ func simulate_single_rally() -> Dictionary:
 			_add_shake(cur_off_team, spiker_id, 35, shaken_this_rally)
 			return _finish_rally(cur_def_team, "%s 셧아웃 블로킹!!" % lead_blocker_name, action_counts, shaken_this_rally)
 
-		var touch_mult: float = 0.55 if delta_net <= 0.0 else (1.20 if delta_net > 20.0 else 1.00)
+		var touch_mult: float = 0.76 if delta_net <= 0.0 else (1.04 if delta_net > 20.0 else 0.92)
 
 		# --- [5단계: 디그 및 반격 전환 (Dig)] ---
 		var digger_id: String = def_court_now[back_indices[randi() % back_indices.size()]]
@@ -424,13 +437,15 @@ func simulate_single_rally() -> Dictionary:
 
 		var incoming_pwr: float = maxf(10.0, atk_val * touch_mult)
 		var delay_bonus: float = 12.0 if (cur_def_team == "home" and str(tactics.get("block", "auto")) == "delay") else 0.0
-		var d_val: float = (
+		var dig_pwr: float = (
 			get_effective_stat(digger_id, "dig") * 0.65
 			+ get_effective_stat(digger_id, "spd") * 0.20
 			+ get_effective_stat(digger_id, "vis") * 0.15
-		) - incoming_pwr + delay_bonus + _rand_norm(6.0)
+		) + delay_bonus
+		var kill_prob: float = clampf(0.43 + (incoming_pwr - dig_pwr) * 0.0065, 0.26, 0.58)
+		var d_val: float = dig_pwr - incoming_pwr + _rand_norm(6.0)
 
-		if d_val >= 0.0:
+		if randf() >= kill_prob:
 			_stat_inc(digger_id, "dig_ok")
 			var dig_txt: String = "발 디그!! 슈퍼 세이브!" if d_val <= 3.5 else "디그 성공! 반격!"
 			var dig_sty: String = "super" if d_val <= 3.5 else "good"

@@ -244,9 +244,9 @@ func _refresh_draft() -> void:
 
 	if phase != "offseason":
 		_action_btn.disabled = true
-		_action_btn.text = "정규시즌 진행 중 (7R 종료 후 개방)"
+		_action_btn.text = "정규시즌 진행 중 (14R 종료 후 개방)"
 		ThemePreset.apply_button_theme(_action_btn, preset, false)
-		_status_lbl.text = "정규시즌 7주차 종료 후 드래프트가 개막합니다. (현재 조사권 미리 사용 가능)"
+		_status_lbl.text = "정규시즌 14주차 종료 후 드래프트가 개막합니다. (현재 조사권 미리 사용 가능)"
 	else:
 		var has_pick: bool = (_selected_prospect_id != "")
 		_action_btn.disabled = not has_pick

@@ -26,6 +26,7 @@ func _init() -> void:
 	z_index = 68
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#132038")))
+	ThemePreset.attach_modal_dimmer(self, 0.68)
 
 	var root_v: VBoxContainer = VBoxContainer.new()
 	root_v.add_theme_constant_override("separation", 6)
@@ -146,10 +147,9 @@ func _render_slots() -> void:
 				int(s_info.get("losses", 0))
 			]
 			var dt_s: String = str(s_info.get("last_saved_utc", "")).left(16).replace("T", " ")
-			sub_l.text = "시즌 %d · %d주차 (Step %d) · 자금 %d만 원%s" % [
+			sub_l.text = "시즌 %d · %d주차 · 자금 %d만 원%s" % [
 				int(s_info.get("season", 1)),
 				int(s_info.get("week", 1)),
-				int(s_info.get("ux_step", 4)),
 				int(s_info.get("funds", 0)),
 				(" · " + dt_s) if dt_s != "" else ""
 			]

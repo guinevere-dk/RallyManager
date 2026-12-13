@@ -27,7 +27,7 @@ func _run() -> void:
 	var state: Dictionary = gs.call("new_career", "rebuild_dynasty", 1, "테스트 챔피언스", "women") as Dictionary
 	var sim: SeasonSimulator = gs.get("simulator") as SeasonSimulator
 	var meta: Dictionary = state["save_meta"] as Dictionary
-	meta["week"] = 7
+	meta["week"] = SeasonSimulator.REGULAR_SEASON_WEEKS
 
 	# 순위 조작: home=1위(21점), opp1=2위(18점), opp2=3위(15점), opp3=4위(12점)
 	var league: Dictionary = state["league_state"] as Dictionary
@@ -59,7 +59,7 @@ func _run() -> void:
 	})
 
 	var adv: Dictionary = sim.advance_to_next_week(state)
-	_assert(bool(adv.get("season_ended", false)), "7주차 후 season_ended=true 반환")
+	_assert(bool(adv.get("season_ended", false)), "14주차 후 season_ended=true 반환")
 	_assert(bool(adv.get("in_playoffs", false)), "1위 시드는 플레이오프 진출")
 	_assert(str(meta["phase"]) == "playoff", "phase가 playoff여야 함")
 	_assert(str(gs.call("get_scene_path_for_current_state")) == "res://ui/Views/SeasonEndView.tscn", "playoff 라우팅 오류")
@@ -99,7 +99,7 @@ func _run() -> void:
 
 	# Case 3: 5위 탈락 시 자동 season_end 전환
 	var st2: Dictionary = gs.call("new_career", "rebuild_dynasty", 2, "하위권 테스트", "men") as Dictionary
-	(st2["save_meta"] as Dictionary)["week"] = 7
+	(st2["save_meta"] as Dictionary)["week"] = SeasonSimulator.REGULAR_SEASON_WEEKS
 	var lg2: Dictionary = st2["league_state"] as Dictionary
 	var sd2: Array = lg2["standings"] as Array
 	for i in range(sd2.size()):

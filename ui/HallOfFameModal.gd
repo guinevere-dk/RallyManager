@@ -14,12 +14,13 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_CENTER)
 	offset_left = -260.0
 	offset_right = 260.0
-	offset_top = -134.0
-	offset_bottom = 134.0
+	offset_top = -114.0
+	offset_bottom = 114.0
 	visible = false
 	z_index = 68
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#132038")))
+	ThemePreset.attach_modal_dimmer(self, 0.68)
 
 	var root_v: VBoxContainer = VBoxContainer.new()
 	root_v.add_theme_constant_override("separation", 6)
@@ -102,12 +103,18 @@ func _render(state: Dictionary) -> void:
 		var empty_card: PanelContainer = PanelContainer.new()
 		empty_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(false))
 		_records_vbox.add_child(empty_card)
+		var emp_row: HBoxContainer = HBoxContainer.new()
+		emp_row.add_theme_constant_override("separation", 10)
+		empty_card.add_child(emp_row)
+		var trophy_art: _TrophySilhouette = _TrophySilhouette.new()
+		emp_row.add_child(trophy_art)
 		var el: Label = Label.new()
-		el.text = "아직 완료된 시즌 기록이 없습니다.\n정규시즌 7라운드와 포스트시즌 결산을 마치면 구단의 역사가 이곳에 등재됩니다."
+		el.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		el.text = "아직 완료된 시즌 기록이 없습니다.\n정규시즌 14라운드와 포스트시즌 결산을 마치면 구단의 역사가 이곳에 등재됩니다."
 		el.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		ThemePreset.apply_font_token(el, "body", 9)
 		el.add_theme_color_override("font_color", Color("#64748B"))
-		empty_card.add_child(el)
+		emp_row.add_child(el)
 		return
 
 	for idx in range(hof.size() - 1, -1, -1):
@@ -146,3 +153,22 @@ func _render(state: Dictionary) -> void:
 		ThemePreset.apply_font_token(sub_l, "body", 8)
 		sub_l.add_theme_color_override("font_color", Color("#475569"))
 		cv.add_child(sub_l)
+
+
+class _TrophySilhouette:
+	extends Control
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(44.0, 44.0)
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	func _draw() -> void:
+		# 골드 트로피 픽셀 실루엣 워터마크
+		var c_dark: Color = Color("#D9770638")
+		var c_gold: Color = Color("#F59E0B55")
+		draw_rect(Rect2(10.0, 6.0, 24.0, 14.0), c_gold)
+		draw_rect(Rect2(13.0, 20.0, 18.0, 6.0), c_gold)
+		draw_rect(Rect2(19.0, 26.0, 6.0, 8.0), c_dark)
+		draw_rect(Rect2(12.0, 34.0, 20.0, 5.0), c_dark)
+		draw_rect(Rect2(5.0, 8.0, 5.0, 9.0), c_dark)
+		draw_rect(Rect2(34.0, 8.0, 5.0, 9.0), c_dark)

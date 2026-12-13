@@ -116,7 +116,7 @@ func _build_ui() -> void:
 	fin_panel.add_child(fv)
 
 	var f_title: Label = Label.new()
-	f_title.text = "구단 재정 및 주급 정산 (Step 2)"
+	f_title.text = "구단 재정 및 주급 정산"
 	f_title.add_theme_font_override("font", _font_bold)
 	f_title.add_theme_font_size_override("font_size", 10)
 	f_title.add_theme_color_override("font_color", Color("#0284C7"))
@@ -162,7 +162,7 @@ func _build_ui() -> void:
 	rv.add_child(mast_row)
 
 	var n_mast: Label = Label.new()
-	n_mast.text = "V-LEAGUE SPORTS DAILY"
+	n_mast.text = "RALLY SPORTS DAILY"
 	n_mast.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ThemePreset.apply_font_token(n_mast, "title_pixel", 8)
 	n_mast.add_theme_color_override("font_color", Color("#1C1917"))
@@ -301,7 +301,7 @@ func _build_ui() -> void:
 	# 하단 다음 주차 CTA (y: 314..352)
 	_next_btn.position = Vector2(180, 314)
 	_next_btn.size = Vector2(280, 38)
-	_next_btn.text = "다음 주차 진행 (Step 4)"
+	_next_btn.text = "다음 주차 진행 ▶"
 	InputHandler.ensure_touch_target(_next_btn, 280.0, 34.0)
 	_next_btn.add_theme_font_size_override("font_size", 11)
 	ThemePreset.apply_button_theme(_next_btn, preset, true, false, true)
@@ -377,7 +377,7 @@ func _process_settlement_and_render() -> void:
 	if bool(last_res.get("is_playoff", false)):
 		_next_btn.text = "포스트시즌 브래킷 & 결산으로 ▶"
 	else:
-		_next_btn.text = "다음 주차 진행 (Step 4)"
+		_next_btn.text = "다음 주차 진행 ▶"
 	_render_boxscore_tab(last_res, str(club.get("club_name", "블루 스톰 VC")))
 
 	# 상단 결과 배너 렌더링
@@ -455,7 +455,7 @@ func _process_settlement_and_render() -> void:
 		ai_lines.append("• %s %d : %d %s" % [hn, int(ar["home_sets"]), int(ar["away_sets"]), an])
 	_ai_matches_lbl.text = "\n".join(ai_lines)
 
-	if not bool(last_res.get("is_playoff", false)) and int((state.get("save_meta", {}) as Dictionary).get("week", 1)) >= 7:
+	if not bool(last_res.get("is_playoff", false)) and int((state.get("save_meta", {}) as Dictionary).get("week", 1)) >= SeasonSimulator.REGULAR_SEASON_WEEKS:
 		_next_btn.text = "정규시즌 종료 — 포스트시즌 & 결산으로 ▶"
 
 

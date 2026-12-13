@@ -11,9 +11,9 @@ const GUIDE_TABS: Array[Dictionary] = [
 		"label": "1. 주간 루프",
 		"title": "한 주(라운드) 진행 흐름",
 		"bullets": [
-			"• [Phase A · 주간 준비] 허브에서 주간 스포츠 신문과 순위표·다음 상대 전력을 확인합니다.",
+			"• [주간 준비] 허브에서 주간 스포츠 신문과 순위표·다음 상대 전력을 확인합니다.",
 			"• [전력 분석실] 상대 약점 히트맵(공격/리시브 코스)을 읽고 맞춤 훈련으로 이번 경기 버프를 고릅니다.",
-			"• [Phase B · 라커룸] 주전 6인 + 리베로 로테이션을 점검한 뒤 [실전 경기 출격]을 누릅니다.",
+			"• [라커룸 · 출전] 주전 6인 + 리베로 로테이션을 점검한 뒤 [경기 출전]을 누릅니다.",
 			"• [경기 종료 · 정산] 수당/주급 정산과 경기 후 리포트를 확인하면 다음 주차로 진행됩니다."
 		]
 	},
@@ -44,8 +44,8 @@ const GUIDE_TABS: Array[Dictionary] = [
 		"label": "4. 신문 & 우승 목표",
 		"title": "플레이오프 · 스포츠 신문 · 구단주 목표",
 		"bullets": [
-			"• 정규시즌 7라운드 종료 후 상위 4개 구단이 스텝래더(3vs4 → 준결승 → 결승) 플레이오프를 치릅니다.",
-			"• [V-LEAGUE SPORTS DAILY] 인터뷰 및 기자회견 코멘트 선택은 구단주 신뢰도·선수단 체력에 직접 반영됩니다.",
+			"• 정규시즌 14라운드(2바퀴 풀리그) 종료 후 상위 4개 구단이 스텝래더 플레이오프를 치릅니다.",
+			"• [RALLY SPORTS DAILY] 인터뷰 및 기자회견 코멘트 선택은 구단주 신뢰도·선수단 체력에 직접 반영됩니다.",
 			"• 시즌 결산에서는 챔피언·시즌 MVP·베스트 7·구단주 목표 달성 여부가 [명예의 전당]에 영구 기록됩니다.",
 			"• 자금이 바닥나면 구단주 긴급 지원이 발동되지만 신뢰도가 크게 하락하고 1주간 FA 영입이 제한됩니다."
 		]
@@ -63,12 +63,13 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_CENTER)
 	offset_left = -260.0
 	offset_right = 260.0
-	offset_top = -134.0
-	offset_bottom = 134.0
+	offset_top = -114.0
+	offset_bottom = 114.0
 	visible = false
 	z_index = 69
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#132038")))
+	ThemePreset.attach_modal_dimmer(self, 0.68)
 
 	var root_v: VBoxContainer = VBoxContainer.new()
 	root_v.add_theme_constant_override("separation", 6)
@@ -133,7 +134,7 @@ func _init() -> void:
 	bv.add_child(_sec_title_lbl)
 
 	_bullets_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_bullets_vbox.add_theme_constant_override("separation", 6)
+	_bullets_vbox.add_theme_constant_override("separation", 5)
 	bv.add_child(_bullets_vbox)
 
 

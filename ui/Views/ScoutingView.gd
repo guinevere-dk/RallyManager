@@ -71,7 +71,7 @@ func _build_ui() -> void:
 	top_panel.add_child(top_hbox)
 
 	var title_lbl: Label = Label.new()
-	title_lbl.text = "전력 분석실 & 주간 맞춤 훈련 (Step 5~7)"
+	title_lbl.text = "전력 분석실 & 주간 맞춤 훈련"
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_lbl.add_theme_font_override("font", _font_bold)
 	title_lbl.add_theme_font_size_override("font_size", 11)
@@ -105,7 +105,7 @@ func _build_ui() -> void:
 	right_vbox.add_child(brief_panel)
 
 	var bv: VBoxContainer = VBoxContainer.new()
-	bv.add_theme_constant_override("separation", 4)
+	bv.add_theme_constant_override("separation", 8)
 	brief_panel.add_child(bv)
 
 	var b_title: Label = Label.new()
@@ -175,7 +175,7 @@ func _build_ui() -> void:
 	_result_modal.add_child(rv)
 
 	var r_head: Label = Label.new()
-	r_head.text = "주간 맞춤 훈련 완료! (Step 7)"
+	r_head.text = "주간 맞춤 훈련 완료!"
 	r_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	r_head.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	r_head.add_theme_font_size_override("font_size", 12)
@@ -191,7 +191,7 @@ func _build_ui() -> void:
 	rv.add_child(_result_label)
 
 	var ok_btn: Button = Button.new()
-	ok_btn.text = "메인 홈으로 복귀 (Step 8: 출전 준비 완료)"
+	ok_btn.text = "메인 홈으로 복귀 (출전 준비 완료)"
 	InputHandler.ensure_touch_target(ok_btn, 300.0, 32.0)
 	ok_btn.add_theme_font_override("font", _font_bold)
 	ok_btn.add_theme_font_size_override("font_size", 10)

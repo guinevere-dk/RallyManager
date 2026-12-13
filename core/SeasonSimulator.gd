@@ -4,7 +4,7 @@ extends RefCounted
 ## 11단계 주간 순환 루프(ux_step 1~11), 8개 구단 리그 시뮬레이션, 재정·파산 방어,
 ## 시즌·비시즌 이벤트 트리거 및 2군 유스 콜업을 처리하는 순수 메타 로직 클래스 (UI 참조 금지)
 
-const REGULAR_SEASON_WEEKS: int = 7
+const REGULAR_SEASON_WEEKS: int = 14
 const MAX_SEASON_EVENTS: int = 5
 const MIN_ROSTER_FOR_INJURY_EVENT: int = 8
 const MIN_ROSTER_HARD_FLOOR: int = 7
@@ -153,7 +153,7 @@ func create_new_save_state(scenario_id: String = "rebuild_dynasty", club_name: S
 	}
 
 
-## 8개 구단 7라운드 단일 풀리그 대진표 생성 (Circle Method)
+## 8개 구단 14라운드(2바퀴 홈/어웨이) 풀리그 대진표 생성 (Circle Method)
 func generate_round_robin_schedule(club_ids: Array[String]) -> Array[Dictionary]:
 	var teams: Array[String] = club_ids.duplicate()
 	var n: int = teams.size()
@@ -161,25 +161,37 @@ func generate_round_robin_schedule(club_ids: Array[String]) -> Array[Dictionary]
 	if n < 2 or n % 2 != 0:
 		return schedule
 
-	var rounds: int = n - 1
+	var leg_rounds: int = n - 1
 	var half: int = n / 2
-	for r in range(rounds):
+	var first_leg: Array[Dictionary] = []
+	for r in range(leg_rounds):
 		var round_num: int = r + 1
 		for i in range(half):
 			var t1: String = teams[i]
 			var t2: String = teams[n - 1 - i]
 			var h_id: String = t1 if ((r + i) % 2 == 0) else t2
 			var a_id: String = t2 if h_id == t1 else t1
-			schedule.append({
+			var m_row: Dictionary = {
 				"round": round_num,
 				"home_id": h_id,
 				"away_id": a_id,
 				"completed": false,
 				"set_score": ""
-			})
-		# 0번 고정, 나머지 시계 방향 회전
+			}
+			first_leg.append(m_row)
+			schedule.append(m_row)
 		var last: String = str(teams.pop_back())
 		teams.insert(1, last)
+
+	# 2바퀴(8~14라운드): 홈/어웨이 반전 리턴 매치
+	for m1 in first_leg:
+		schedule.append({
+			"round": int(m1["round"]) + leg_rounds,
+			"home_id": str(m1["away_id"]),
+			"away_id": str(m1["home_id"]),
+			"completed": false,
+			"set_score": ""
+		})
 
 	return schedule
 
@@ -679,7 +691,7 @@ func call_up_youth_trainee(state: Dictionary, preferred_pos: String = "OH") -> D
 	return {"ok": true, "player_id": pid, "player": pdata}
 
 
-## 다음 주차로 전진 (7주차 완료 시 비시즌 전환)
+## 다음 주차로 전진 (14주차 완료 시 비시즌 전환)
 func advance_to_next_week(state: Dictionary) -> Dictionary:
 	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
 	var club: Dictionary = state.get("club_status", {}) as Dictionary
@@ -995,21 +1007,23 @@ func finalize_season_awards(state: Dictionary) -> Dictionary:
 		var pid: String = str(pid_var)
 		var pd: Dictionary = h_players[pid_var] as Dictionary
 		var ovr: float = _calc_player_ovr(pd)
+		var pos_h: String = str(pd.get("pos", "OH"))
 		var ss: Dictionary = sstats.get(pid, {}) as Dictionary
-		var pts: int = int(ss.get("pts", roundi(ovr * 1.1)))
-		var blk_v: int = int(ss.get("blk", roundi(float((pd.get("stats", {}) as Dictionary).get("blk", 65)) * 0.12)))
-		var ace_v: int = int(ss.get("srv_ace", roundi(float((pd.get("stats", {}) as Dictionary).get("srv", 65)) * 0.10)))
+		var def_mult: float = 2.65 if (pos_h == "OH" or pos_h == "OP") else (1.55 if pos_h == "MB" else (0.55 if pos_h == "S" else 0.0))
+		var pts: int = int(ss.get("pts", roundi(ovr * def_mult)))
+		var blk_v: int = int(ss.get("blk", roundi(float((pd.get("stats", {}) as Dictionary).get("blk", 65)) * 0.34)))
+		var ace_v: int = int(ss.get("srv_ace", roundi(float((pd.get("stats", {}) as Dictionary).get("srv", 65)) * 0.26)))
 		candidates.append({
 			"id": pid,
 			"name": str(pd.get("name", pid)),
-			"pos": str(pd.get("pos", "OH")),
+			"pos": pos_h,
 			"club_id": "home",
 			"club_name": h_name,
 			"ovr": roundi(ovr),
 			"pts": pts,
 			"blk": blk_v,
 			"srv_ace": ace_v,
-			"score": ovr + float(pts) * 0.45 + float(blk_v) * 0.9 + float(ace_v) * 1.1,
+			"score": ovr + float(pts) * 0.35 + float(blk_v) * 0.8 + float(ace_v) * 1.0,
 			"player_data": pd.duplicate(true)
 		})
 
@@ -1023,21 +1037,23 @@ func finalize_season_awards(state: Dictionary) -> Dictionary:
 			var pid: String = str(pid_var)
 			var pd: Dictionary = ap_dict[pid_var] as Dictionary
 			var ovr: float = _calc_player_ovr(pd)
+			var pos_a: String = str(pd.get("pos", "OH"))
 			var pst: Dictionary = pd.get("stats", {}) as Dictionary
-			var pts: int = roundi(ovr * 1.15)
-			var blk_v: int = roundi(float(pst.get("blk", 65)) * 0.14)
-			var ace_v: int = roundi(float(pst.get("srv", 65)) * 0.12)
+			var mult_a: float = 2.85 if (pos_a == "OH" or pos_a == "OP") else (1.65 if pos_a == "MB" else (0.55 if pos_a == "S" else 0.0))
+			var pts: int = roundi(ovr * mult_a)
+			var blk_v: int = roundi(float(pst.get("blk", 65)) * 0.36)
+			var ace_v: int = roundi(float(pst.get("srv", 65)) * 0.28)
 			candidates.append({
 				"id": pid,
 				"name": str(pd.get("name", pid)),
-				"pos": str(pd.get("pos", "OH")),
+				"pos": pos_a,
 				"club_id": cid,
 				"club_name": cname,
 				"ovr": roundi(ovr),
 				"pts": pts,
 				"blk": blk_v,
 				"srv_ace": ace_v,
-				"score": ovr + float(pts) * 0.45 + float(blk_v) * 0.9 + float(ace_v) * 1.1,
+				"score": ovr + float(pts) * 0.35 + float(blk_v) * 0.8 + float(ace_v) * 1.0,
 				"player_data": pd.duplicate(true)
 			})
 

@@ -89,7 +89,7 @@ static func get_preset(theme_id: String) -> Dictionary:
 		return {
 			"id": "hybrid_final",
 			"code": "HYBRID",
-			"short_label": "팀파이트 × V-리그 중계",
+			"short_label": "팀파이트 × 랠리 리그 중계",
 			"display_name": "현재 테마: B 프로 브로드캐스트",
 			"char_style": "sd_chibi",
 			"bg_outer": Color("#E6EEF8"),
@@ -472,10 +472,10 @@ static func make_panel_style(preset: Dictionary, bg_override: Color = Color(0, 0
 	sb.shadow_color = Color(0.06, 0.09, 0.16, 0.14)
 	sb.shadow_size = 1
 	sb.shadow_offset = Vector2(0, 2)
-	sb.content_margin_left = 6.0
-	sb.content_margin_right = 6.0
-	sb.content_margin_top = 4.0
-	sb.content_margin_bottom = 4.0
+	sb.content_margin_left = 9.0
+	sb.content_margin_right = 9.0
+	sb.content_margin_top = 8.0
+	sb.content_margin_bottom = 8.0
 	return sb
 
 
@@ -560,11 +560,23 @@ static func make_card_style(is_selected: bool = false, border_override: Color = 
 	sb.set_border_width_all(2)
 	sb.border_width_bottom = 3
 	sb.set_corner_radius_all(2)
-	sb.content_margin_left = 6.0
-	sb.content_margin_right = 6.0
-	sb.content_margin_top = 4.0
-	sb.content_margin_bottom = 4.0
+	sb.content_margin_left = 9.0
+	sb.content_margin_right = 9.0
+	sb.content_margin_top = 8.0
+	sb.content_margin_bottom = 8.0
 	return sb
+
+
+static func attach_modal_dimmer(modal: Control, alpha: float = 0.68) -> ColorRect:
+	var dim: ColorRect = ColorRect.new()
+	dim.name = "_ModalDimmer"
+	dim.position = Vector2(-900.0, -600.0)
+	dim.size = Vector2(2400.0, 1400.0)
+	dim.color = Color(0.04, 0.08, 0.16, alpha)
+	dim.show_behind_parent = true
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	modal.add_child(dim)
+	return dim
 
 
 static func apply_button_theme(btn: Button, preset: Dictionary, is_active: bool, is_coral: bool = false, use_pixel_font: bool = false) -> void:

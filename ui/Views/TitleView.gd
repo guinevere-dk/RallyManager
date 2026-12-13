@@ -74,7 +74,7 @@ func _build_ui() -> void:
 	title_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
 	hdr_v.add_child(title_lbl)
 
-	_sub_lbl.text = "V-리그 프로 중계 에디션 · 8개 구단 남녀 배구 매니지먼트 시뮬레이션"
+	_sub_lbl.text = "랠리 리그 프로 중계 에디션 · 8개 구단 남녀 배구 매니지먼트 시뮬레이션"
 	_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_sub_lbl.add_theme_font_override("font", _font_bold)
 	_sub_lbl.add_theme_font_size_override("font_size", 9)
@@ -370,13 +370,21 @@ func _tr(k: String, fb: String) -> String:
 
 
 func _refresh_locale_texts() -> void:
-	_sub_lbl.text = _tr("app_subtitle", "V-리그 프로 중계 에디션 · 8개 구단 남녀 배구 매니지먼트 시뮬레이션")
+	_sub_lbl.text = _tr("app_subtitle", "랠리 리그 프로 중계 에디션 · 8개 구단 남녀 배구 매니지먼트 시뮬레이션")
 	_btn_new_career.text = _tr("new_career", "새 커리어 시작 (구단 창단)")
 	_btn_settings.text = _tr("settings", "설정")
+	var lm: Object = get_node_or_null("/root/LocaleManager")
+	var is_en: bool = (lm != null and str(lm.get("locale")) == "en")
+	if is_en and _club_name_edit.text.strip_edges() == "블루 스톰 VC":
+		_club_name_edit.text = "Blue Storm VC"
+	elif (not is_en) and _club_name_edit.text.strip_edges() == "Blue Storm VC":
+		_club_name_edit.text = "블루 스톰 VC"
 
 
 func _refresh_continue_button() -> void:
 	var sm: Object = get_node_or_null("/root/SaveManager")
+	var lm: Object = get_node_or_null("/root/LocaleManager")
+	var is_en: bool = (lm != null and str(lm.get("locale")) == "en")
 	if sm != null:
 		var slots: Array[Dictionary] = sm.call("list_save_slots", 3) as Array[Dictionary]
 		var latest: Dictionary = {}
@@ -387,11 +395,14 @@ func _refresh_continue_button() -> void:
 				if latest.is_empty():
 					latest = sl
 		if count_used > 0:
+			var disp_club: String = str(latest.get("club_name", "커리어"))
+			if is_en and disp_club == "블루 스톰 VC":
+				disp_club = "Blue Storm VC"
 			_btn_continue.disabled = false
 			_btn_continue.text = "%s (%d · %s)" % [
 				_tr("continue_slots", "이어하기"),
 				count_used,
-				str(latest.get("club_name", "커리어"))
+				disp_club
 			]
 			_style_button(_btn_continue, true)
 			return
@@ -472,8 +483,13 @@ class _TitleHeroCanvas extends Control:
 			Color("#EAB38A"), Color("#5C3622"), -1.0, "block", 4.0,
 			3, 2, anim_t + 0.8
 		)
-		# 중앙 네트 위 배구공
-		draw_circle(Vector2(320, 116), 9.0, Color("#0F172A"))
-		draw_circle(Vector2(320, 116), 7.5, Color("#FFFFFF"))
-		draw_rect(Rect2(315, 113, 5, 6), Color("#2563EB"))
-		draw_rect(Rect2(320, 114, 5, 5), Color("#FACC15"))
+		# 중앙 네트 위 배구공 (곡선 패널 무늬)
+		var bc: Vector2 = Vector2(320.0, 116.0)
+		draw_circle(bc, 9.5, Color("#0F172A"))
+		draw_circle(bc, 8.0, Color("#FFFDF7"))
+		draw_arc(bc + Vector2(-4.0, 2.0), 7.5, -1.3, 0.9, 10, Color("#2563EB"), 2.5)
+		draw_arc(bc + Vector2(4.0, -2.0), 7.5, 1.8, 4.0, 10, Color("#FACC15"), 2.5)
+		draw_arc(bc + Vector2(-3.5, 0.0), 6.5, -1.1, 1.1, 10, Color("#0F172A"), 1.2)
+		draw_arc(bc + Vector2(3.5, 0.0), 6.5, 2.0, 4.2, 10, Color("#0F172A"), 1.2)
+		draw_arc(bc + Vector2(0.0, 4.5), 6.0, 3.6, 5.8, 10, Color("#0F172A"), 1.2)
+		draw_circle(bc, 8.5, Color("#0F172A"), false, 1.2)

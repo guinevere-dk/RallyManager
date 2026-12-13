@@ -1,7 +1,7 @@
 class_name NewspaperModal
 extends PanelContainer
 
-## V-LEAGUE SPORTS DAILY 정통 스포츠 신문 1면 · 애니메이션 기자회견장 · 스크랩북 아카이브 (M2-Polish)
+## RALLY SPORTS DAILY 정통 스포츠 신문 1면 · 애니메이션 기자회견장 · 스크랩북 아카이브 (M2-Polish)
 
 signal closed()
 signal choice_applied(feedback: String)
@@ -55,6 +55,36 @@ var _brk_fb_lbl: Label = Label.new()
 var _archive_wrap: HBoxContainer = HBoxContainer.new()
 var _archive_list_vbox: VBoxContainer = VBoxContainer.new()
 var _archive_reader_vbox: VBoxContainer = VBoxContainer.new()
+var _unfold_tween: Tween = null
+
+
+class _PaperTextureOverlay:
+	extends Control
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		clip_contents = true
+
+	func _draw() -> void:
+		var w: float = size.x
+		var h: float = size.y
+		if w <= 8.0 or h <= 8.0:
+			return
+		# 1. 은은한 세로 종이 결(paper grain)
+		for gx in range(4, int(w), 6):
+			var alpha_g: float = 0.035 if ((gx / 6) % 2 == 0) else 0.018
+			draw_line(Vector2(float(gx), 0.0), Vector2(float(gx), h), Color(0.35, 0.28, 0.20, alpha_g), 1.0)
+		# 2. 미세 신문지 점 노이즈
+		for ny in range(10, int(h) - 6, 17):
+			for nx in range(12, int(w) - 8, 29):
+				if ((nx * 7 + ny * 13) % 5) == 0:
+					draw_rect(Rect2(float(nx), float(ny), 1.0, 1.0), Color(0.28, 0.22, 0.16, 0.08))
+		# 3. 중앙 세로 접힌 자국(fold crease) + 가장자리 음영
+		var fold_x: float = roundf(w * 0.56)
+		draw_line(Vector2(fold_x, 0.0), Vector2(fold_x, h), Color(0.11, 0.10, 0.09, 0.11), 1.0)
+		draw_line(Vector2(fold_x + 1.0, 0.0), Vector2(fold_x + 1.0, h), Color(1.0, 0.99, 0.96, 0.18), 1.0)
+		draw_rect(Rect2(1.0, 1.0, w - 2.0, h - 2.0), Color(0.26, 0.22, 0.18, 0.09), false, 2.0)
 
 
 class _PressPhotoCanvas:
@@ -221,7 +251,7 @@ class _PressConferenceCanvas:
 		var rows: int = 3
 		var tile_w: float = (w - 28.0) / float(cols)
 		var tile_h: float = 22.0
-		var labels: Array[String] = ["V-LEAGUE", short_club, "RALLY MGR", "SPORTS DAILY"]
+		var labels: Array[String] = ["RALLY LEAGUE", short_club, "RALLY MGR", "SPORTS DAILY"]
 		for r_idx in range(rows):
 			for c_idx in range(cols):
 				var tx: float = 14.0 + float(c_idx) * tile_w + 3.0
@@ -238,7 +268,7 @@ class _PressConferenceCanvas:
 		draw_string(font_b, Vector2(18.0, 10.0), "LIVE PRESS CONFERENCE // 공식 입단 · 기자회견장", HORIZONTAL_ALIGNMENT_LEFT, w - 30.0, 7, Color("#F8FAFC"))
 
 		# 2. 가운데 감독 (+ 영입 선수 동석) - 상반신/유니폼/넥타이가 단상 위로 또렷이 보이도록 배치
-		var foot_y: float = h - 18.0
+		var foot_y: float = h - 22.0
 		var has_p: bool = not _player_data.is_empty()
 		var mgr_x: float = cx - 20.0 if has_p else cx
 		var mgr_bob: float = roundf(sin(_t * 2.4) * 0.8)
@@ -284,23 +314,23 @@ class _PressConferenceCanvas:
 				false
 			)
 
-		# 3. 중앙 우드 단상 + 마이크 3개 (캐릭터 가슴 아래 ~ 허리선 높이)
-		var pod_w: float = 114.0
+		# 3. 중앙 우드 단상 + 마이크 3개 (캐릭터 상반신이 가리지 않도록 낮은 데스크 비율)
+		var pod_w: float = 112.0
 		var pod_x: float = cx - pod_w * 0.5
-		var pod_y: float = h - 34.0
-		draw_rect(Rect2(pod_x, pod_y, pod_w, 17.0), Color("#78350F"))
-		draw_rect(Rect2(pod_x - 3.0, pod_y - 2.0, pod_w + 6.0, 3.0), Color("#B45309"))
-		draw_rect(Rect2(pod_x, pod_y, pod_w, 17.0), Color("#1E1624"), false, 1.0)
-		draw_rect(Rect2(cx - 32.0, pod_y + 3.0, 64.0, 11.0), Color("#132038"))
-		draw_rect(Rect2(cx - 32.0, pod_y + 3.0, 64.0, 11.0), Color("#FACC15"), false, 1.0)
-		draw_string(font_b, Vector2(cx - 30.0, pod_y + 11.0), short_club, HORIZONTAL_ALIGNMENT_CENTER, 60.0, 7, Color("#FACC15"))
+		var pod_y: float = h - 28.0
+		draw_rect(Rect2(pod_x, pod_y, pod_w, 12.0), Color("#78350F"))
+		draw_rect(Rect2(pod_x - 3.0, pod_y - 2.0, pod_w + 6.0, 2.5), Color("#B45309"))
+		draw_rect(Rect2(pod_x, pod_y, pod_w, 12.0), Color("#1E1624"), false, 1.0)
+		draw_rect(Rect2(cx - 32.0, pod_y + 1.5, 64.0, 9.0), Color("#132038"))
+		draw_rect(Rect2(cx - 32.0, pod_y + 1.5, 64.0, 9.0), Color("#FACC15"), false, 1.0)
+		draw_string(font_b, Vector2(cx - 30.0, pod_y + 8.5), short_club, HORIZONTAL_ALIGNMENT_CENTER, 60.0, 6, Color("#FACC15"))
 
 		var mic_xs: Array[float] = [cx - 22.0, cx, cx + 22.0]
 		var mic_cols: Array[Color] = [Color("#EF4444"), Color("#F8FAFC"), Color("#38BDF8")]
 		for mi in range(mic_xs.size()):
 			var mx: float = mic_xs[mi]
-			draw_line(Vector2(mx, pod_y - 2.0), Vector2(mx, pod_y - 9.0), Color("#0F172A"), 2.0)
-			draw_rect(Rect2(mx - 2.0, pod_y - 11.0, 4.0, 3.5), mic_cols[mi])
+			draw_line(Vector2(mx, pod_y - 2.0), Vector2(mx, pod_y - 7.0), Color("#0F172A"), 1.5)
+			draw_rect(Rect2(mx - 1.5, pod_y - 9.0, 3.5, 3.0), mic_cols[mi])
 
 		# 4. 전경 기자단 실루엣 + 카메라
 		draw_rect(Rect2(0.0, h - 18.0, w, 18.0), Color("#090D16"))
@@ -392,6 +422,7 @@ func _init() -> void:
 	z_index = 65
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, DOCK_NAVY, Color("#06B6D4")))
+	ThemePreset.attach_modal_dimmer(self, 0.70)
 
 	var root_v: VBoxContainer = VBoxContainer.new()
 	root_v.add_theme_constant_override("separation", 4)
@@ -432,12 +463,14 @@ func _init() -> void:
 
 	var broadsheet: PanelContainer = PanelContainer.new()
 	broadsheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	broadsheet.add_theme_stylebox_override("panel", _make_newsprint_box(PAPER_BG, INK_DARK, 1, 7, 5))
+	broadsheet.add_theme_stylebox_override("panel", _make_newsprint_box(PAPER_BG, INK_DARK, 1, 9, 7))
 	_issue_wrap.add_child(broadsheet)
 
 	var sheet_v: VBoxContainer = VBoxContainer.new()
-	sheet_v.add_theme_constant_override("separation", 3)
+	sheet_v.add_theme_constant_override("separation", 4)
 	broadsheet.add_child(sheet_v)
+
+	broadsheet.add_child(_PaperTextureOverlay.new())
 
 	# 마스트헤드 줄
 	var mast_row: HBoxContainer = HBoxContainer.new()
@@ -451,7 +484,7 @@ func _init() -> void:
 	mast_row.add_child(_issue_edition_lbl)
 
 	var mast_lbl: Label = Label.new()
-	mast_lbl.text = "V-LEAGUE SPORTS DAILY"
+	mast_lbl.text = "RALLY SPORTS DAILY"
 	mast_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ThemePreset.apply_font_token(mast_lbl, "title_pixel", 12)
@@ -472,7 +505,7 @@ func _init() -> void:
 	_headline_lbl.add_theme_color_override("font_color", INK_DARK)
 	sheet_v.add_child(_headline_lbl)
 
-	_issue_byline_lbl.text = "박지훈 배구전문기자 · V-리그 현장취재"
+	_issue_byline_lbl.text = "박지훈 배구전문기자 · 랠리 리그 현장취재"
 	ThemePreset.apply_font_token(_issue_byline_lbl, "caption", 7)
 	_issue_byline_lbl.add_theme_color_override("font_color", INK_MUTED)
 	sheet_v.add_child(_issue_byline_lbl)
@@ -497,29 +530,24 @@ func _init() -> void:
 	l_vbox.add_theme_constant_override("separation", 4)
 	l_scroll.add_child(l_vbox)
 
-	# 사진 + 리드 문단
+	# 사진 + 리드 문단 (캡션은 사진+리드 아래 한 줄로)
 	var lead_split: HBoxContainer = HBoxContainer.new()
-	lead_split.add_theme_constant_override("separation", 6)
+	lead_split.add_theme_constant_override("separation", 8)
 	l_vbox.add_child(lead_split)
 
-	var photo_col: VBoxContainer = VBoxContainer.new()
-	photo_col.custom_minimum_size = Vector2(90.0, 0.0)
-	photo_col.add_theme_constant_override("separation", 2)
-	lead_split.add_child(photo_col)
-
 	_issue_photo = _PressPhotoCanvas.new(88.0, 52.0)
-	photo_col.add_child(_issue_photo)
-
-	_issue_photo_cap_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ThemePreset.apply_font_token(_issue_photo_cap_lbl, "caption", 7)
-	_issue_photo_cap_lbl.add_theme_color_override("font_color", INK_MUTED)
-	photo_col.add_child(_issue_photo_cap_lbl)
+	lead_split.add_child(_issue_photo)
 
 	_lead_body_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lead_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ThemePreset.apply_font_token(_lead_body_lbl, "body", 8)
 	_lead_body_lbl.add_theme_color_override("font_color", INK_DARK)
 	lead_split.add_child(_lead_body_lbl)
+
+	_issue_photo_cap_lbl.clip_text = true
+	ThemePreset.apply_font_token(_issue_photo_cap_lbl, "caption", 7)
+	_issue_photo_cap_lbl.add_theme_color_override("font_color", INK_MUTED)
+	l_vbox.add_child(_issue_photo_cap_lbl)
 
 	l_vbox.add_child(_make_ink_rule(1.0, Color("#D6D3D1")))
 
@@ -664,13 +692,15 @@ func _init() -> void:
 	var arch_paper: PanelContainer = PanelContainer.new()
 	arch_paper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	arch_paper.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	arch_paper.add_theme_stylebox_override("panel", _make_newsprint_box(PAPER_BG, INK_DARK, 1, 8, 5))
+	arch_paper.add_theme_stylebox_override("panel", _make_newsprint_box(PAPER_BG, INK_DARK, 1, 9, 7))
 	_archive_wrap.add_child(arch_paper)
 
 	var reader_scroll: ScrollContainer = ScrollContainer.new()
 	reader_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	reader_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	arch_paper.add_child(reader_scroll)
+
+	arch_paper.add_child(_PaperTextureOverlay.new())
 
 	_archive_reader_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_archive_reader_vbox.add_theme_constant_override("separation", 4)
@@ -682,6 +712,18 @@ func close() -> void:
 	closed.emit()
 
 
+func _play_unfold_anim() -> void:
+	if _unfold_tween != null and _unfold_tween.is_valid():
+		_unfold_tween.kill()
+	pivot_offset = Vector2(298.0, 167.0)
+	scale = Vector2(0.18, 0.94)
+	_unfold_tween = create_tween()
+	_unfold_tween.tween_property(self, "scale", Vector2.ONE, 0.36).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var snd: Object = get_node_or_null("/root/SoundManager")
+	if snd != null and snd.has_method("play_paper_unfold"):
+		snd.call("play_paper_unfold")
+
+
 func open_issue(issue: Dictionary, state: Dictionary) -> void:
 	_issue_data = issue
 	_state_ref = state
@@ -691,7 +733,7 @@ func open_issue(issue: Dictionary, state: Dictionary) -> void:
 	_issue_edition_lbl.text = "제%d호 · 스포츠 일간지" % issue_no
 	_issue_meta_right_lbl.text = "S%d·W%d · 정가 1,000원" % [int(issue.get("season", 1)), int(issue.get("week", 1))]
 	_headline_lbl.text = str(issue.get("headline", "주간 스포츠 헤드라인"))
-	_issue_byline_lbl.text = "%s · V-리그 현장취재" % str(issue.get("byline", "박지훈 배구전문기자"))
+	_issue_byline_lbl.text = "%s · 랠리 리그 현장취재" % str(issue.get("byline", "박지훈 배구전문기자"))
 	_lead_body_lbl.text = str(issue.get("lead_body", ""))
 	if _issue_photo != null:
 		var pp: Dictionary = issue.get("photo_player", {}) as Dictionary
@@ -703,6 +745,7 @@ func open_issue(issue: Dictionary, state: Dictionary) -> void:
 	_render_right_col(issue)
 	_switch_tab("issue")
 	visible = true
+	_play_unfold_anim()
 
 
 func open_breaking(breaking: Dictionary, state: Dictionary) -> void:
@@ -730,6 +773,7 @@ func open_archive(state: Dictionary) -> void:
 	_tab_issue_btn.visible = not _issue_data.is_empty()
 	_switch_tab("archive")
 	visible = true
+	_play_unfold_anim()
 
 
 func _switch_tab(tab_key: String) -> void:
@@ -949,7 +993,7 @@ func _render_archive_broadsheet(entry: Dictionary) -> void:
 	_archive_reader_vbox.add_child(mast_row)
 
 	var m_l: Label = Label.new()
-	m_l.text = "V-LEAGUE SPORTS DAILY // ARCHIVE"
+	m_l.text = "RALLY SPORTS DAILY // ARCHIVE"
 	m_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ThemePreset.apply_font_token(m_l, "title_pixel", 9)
 	m_l.add_theme_color_override("font_color", INK_DARK)
@@ -995,23 +1039,9 @@ func _render_archive_broadsheet(entry: Dictionary) -> void:
 	_archive_reader_vbox.add_child(body_row)
 
 	if not pp.is_empty() or str(entry.get("kind", "")) == "special":
-		var p_col: VBoxContainer = VBoxContainer.new()
-		p_col.custom_minimum_size = Vector2(84.0, 0.0)
-		p_col.add_theme_constant_override("separation", 2)
-		body_row.add_child(p_col)
-
 		var pc: _PressPhotoCanvas = _PressPhotoCanvas.new(82.0, 50.0)
 		pc.configure(pp, Color("#2563EB"), "idle")
-		p_col.add_child(pc)
-
-		var cap_s: String = str(entry.get("photo_caption", ""))
-		if cap_s != "":
-			var cap_l: Label = Label.new()
-			cap_l.text = cap_s
-			cap_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			ThemePreset.apply_font_token(cap_l, "caption", 7)
-			cap_l.add_theme_color_override("font_color", INK_MUTED)
-			p_col.add_child(cap_l)
+		body_row.add_child(pc)
 
 	var lead_l: Label = Label.new()
 	lead_l.text = str(entry.get("lead_body", ""))
@@ -1020,6 +1050,15 @@ func _render_archive_broadsheet(entry: Dictionary) -> void:
 	ThemePreset.apply_font_token(lead_l, "body", 8)
 	lead_l.add_theme_color_override("font_color", INK_DARK)
 	body_row.add_child(lead_l)
+
+	var cap_s: String = str(entry.get("photo_caption", ""))
+	if cap_s != "" and (not pp.is_empty() or str(entry.get("kind", "")) == "special"):
+		var cap_l: Label = Label.new()
+		cap_l.text = cap_s
+		cap_l.clip_text = true
+		ThemePreset.apply_font_token(cap_l, "caption", 7)
+		cap_l.add_theme_color_override("font_color", INK_MUTED)
+		_archive_reader_vbox.add_child(cap_l)
 
 	# 주간 신문 하위 기사 섹션
 	var sub_arts: Array = entry.get("articles", []) as Array

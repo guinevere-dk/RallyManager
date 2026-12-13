@@ -308,6 +308,13 @@ func play_cheer() -> void:
 	_push_voice("square", 783.99, 1046.50, 0.20, 0.22, 0.16)
 
 
+func play_paper_unfold() -> void:
+	if not _can_trigger("paper", 220):
+		return
+	_push_voice("noise", 1600.0, 480.0, 0.15, 0.22, 0.0)
+	_push_voice("triangle", 220.0, 110.0, 0.06, 0.16, 0.04)
+
+
 func _can_trigger(tag: String, cooldown_ms: int) -> bool:
 	if muted:
 		return false

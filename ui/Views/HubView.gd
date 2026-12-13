@@ -182,7 +182,7 @@ func _build_ui() -> void:
 	cal_panel.add_child(cal_vbox)
 
 	var cal_title: Label = Label.new()
-	cal_title.text = "정규시즌 달력 (7라운드 풀리그)"
+	cal_title.text = "정규시즌 달력 (14라운드 · 2바퀴 풀리그)"
 	cal_title.add_theme_font_override("font", _font_bold)
 	cal_title.add_theme_font_size_override("font_size", 9)
 	cal_title.add_theme_color_override("font_color", Color("#0284C7"))
@@ -286,7 +286,7 @@ func _build_ui() -> void:
 	rv.add_child(r_ribbon)
 
 	var r_title: Label = Label.new()
-	r_title.text = "V-LEAGUE // 8개 구단 정규리그 순위표"
+	r_title.text = "RALLY LEAGUE // 8개 구단 정규리그 순위표"
 	r_title.add_theme_font_override("font", _font_bold)
 	r_title.add_theme_font_size_override("font_size", 9)
 	r_title.add_theme_color_override("font_color", Color("#F8FAFC"))
@@ -385,10 +385,10 @@ func _refresh_view() -> void:
 	var avail_cnt: int = sim.get_available_roster_count(state)
 	var total_cnt: int = sim.get_total_roster_count(state)
 
-	var step_desc: String = "Phase A: 주간 전략·훈련 준비" if step < 8 else "Phase B: 출전 준비 완료"
+	var step_desc: String = "전력 준비" if step < 8 else "출전 대기"
 	if phase == "offseason":
-		step_desc = "비시즌: 신인 트라이아웃 & 역순 드래프트"
-	_step_badge_label.text = "SEASON %d · %d주차 · Step %d/11 (%s)" % [season, week, step, step_desc]
+		step_desc = "비시즌 드래프트"
+	_step_badge_label.text = "SEASON %d · %d주차 · %s" % [season, week, step_desc]
 	_top_info_label.text = "%s | 자금 %d만 원 | 신뢰 %d | 로스터 %d/%d명" % [
 		str(club.get("club_name", "블루 스톰 VC")),
 		int(club.get("funds", 0)),
@@ -406,13 +406,13 @@ func _refresh_view() -> void:
 	if phase == "offseason":
 		_main_cta_btn.text = "비시즌 신인 드래프트 입장 (이적시장)"
 	elif step >= 1 and step <= 3:
-		_main_cta_btn.text = "경기 결과 정산 이어하기 (Step %d)" % step
+		_main_cta_btn.text = "경기 결과 정산 이어하기 ▶"
 	elif step == 11:
-		_main_cta_btn.text = "진행 중인 경기 이어하기 (Step 11)"
+		_main_cta_btn.text = "진행 중인 경기 이어하기 ▶"
 	elif step < 8:
-		_main_cta_btn.text = "전략 분석실 & 맞춤 훈련 입장 (Step 5)"
+		_main_cta_btn.text = "전력 분석실 & 맞춤 훈련 입장 ▶"
 	else:
-		_main_cta_btn.text = "라커룸 입장 · 매치데이 출격 (Step 9)"
+		_main_cta_btn.text = "라커룸 입장 · 매치데이 출격 ▶"
 
 	var trained: bool = bool(club.get("training_done_this_week", false))
 	_dot_cta.visible = (phase == "offseason" or (step < 8 and not trained))
@@ -465,13 +465,20 @@ func _refresh_calendar(state: Dictionary, cur_week: int) -> void:
 		c.queue_free()
 
 	var schedule: Array = (state.get("league_state", {}) as Dictionary).get("schedule", []) as Array
-	for r in range(1, 8):
+	var start_r: int = 8 if cur_week > 7 else 1
+	var end_r: int = start_r + 7
+	for r in range(start_r, end_r):
 		var pill: PanelContainer = PanelContainer.new()
 		pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var is_cur: bool = (r == cur_week and str((state.get("save_meta", {}) as Dictionary).get("phase", "regular")) == "regular")
 		var border_col: Color = Color("#0284C7") if is_cur else Color("#CBD5E1")
 		var bg_col: Color = Color("#0EA5E9") if is_cur else Color("#F1F5F9")
-		pill.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, bg_col, border_col))
+		var pill_sb: StyleBoxFlat = ThemePreset.make_panel_style(preset, bg_col, border_col)
+		pill_sb.content_margin_left = 3.0
+		pill_sb.content_margin_right = 3.0
+		pill_sb.content_margin_top = 3.0
+		pill_sb.content_margin_bottom = 3.0
+		pill.add_theme_stylebox_override("panel", pill_sb)
 
 		var score_txt: String = "예정"
 		for m_var in schedule:
@@ -494,7 +501,7 @@ func _refresh_calendar(state: Dictionary, cur_week: int) -> void:
 func _refresh_opponent_preview(gs: Object, state: Dictionary) -> void:
 	var phase: String = str((state.get("save_meta", {}) as Dictionary).get("phase", "regular"))
 	if phase == "offseason":
-		_opp_preview_label.text = "[비시즌 기간]\n정규리그 7라운드가 종료되었습니다. 신인 트라이아웃 & 역순 드래프트로 다음 시즌을 준비하세요!"
+		_opp_preview_label.text = "[비시즌 기간]\n정규리그 14라운드가 종료되었습니다. 신인 트라이아웃 & 역순 드래프트로 다음 시즌을 준비하세요!"
 		return
 
 	var opp_id: String = str(gs.call("get_current_week_opponent_id"))
@@ -537,7 +544,12 @@ func _refresh_standings(state: Dictionary) -> void:
 		var row_panel: PanelContainer = PanelContainer.new()
 		var bg_c: Color = Color("#E0F2FE") if is_home else Color("#FFFFFF")
 		var bd_c: Color = Color("#0284C7") if is_home else Color("#CBD5E1")
-		row_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, bg_c, bd_c))
+		var row_sb: StyleBoxFlat = ThemePreset.make_panel_style(preset, bg_c, bd_c)
+		row_sb.content_margin_left = 6.0
+		row_sb.content_margin_right = 6.0
+		row_sb.content_margin_top = 3.0
+		row_sb.content_margin_bottom = 3.0
+		row_panel.add_theme_stylebox_override("panel", row_sb)
 
 		var r_lbl: Label = Label.new()
 		r_lbl.text = "%d위  %-11s  %d승 %d패   %d:%d   %d점" % [
