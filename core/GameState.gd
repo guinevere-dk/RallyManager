@@ -12,6 +12,7 @@ signal news_added(headline: String)
 var current_state: Dictionary = {}
 var active_slot_id: int = 1
 var auto_save_enabled: bool = true
+var user_settings: Dictionary = {}
 
 var simulator: SeasonSimulator = SeasonSimulator.new()
 var ai_director: AiDirector = AiDirector.new()
@@ -215,3 +216,93 @@ func get_or_create_draft_state() -> Dictionary:
 
 func _get_save_manager() -> Object:
 	return get_node_or_null("/root/SaveManager")
+
+
+func _ready() -> void:
+	var sm: Object = _get_save_manager()
+	if sm != null:
+		user_settings = sm.call("load_settings") as Dictionary
+	else:
+		user_settings = {"sfx_muted": false, "sfx_volume": 0.65, "bgm_muted": false, "bgm_volume": 0.45, "match_speed": 1.0, "locale": "ko"}
+	_sync_settings_to_singletons()
+
+
+func apply_and_save_settings(patch: Dictionary) -> Dictionary:
+	for k in patch.keys():
+		user_settings[k] = patch[k]
+	var sm: Object = _get_save_manager()
+	if sm != null:
+		sm.call("save_settings", user_settings)
+	_sync_settings_to_singletons()
+	return user_settings.duplicate(true)
+
+
+func _sync_settings_to_singletons() -> void:
+	var snd: Object = get_node_or_null("/root/SoundManager")
+	if snd != null:
+		snd.call("set_muted", bool(user_settings.get("sfx_muted", false)))
+		snd.call("set_volume", float(user_settings.get("sfx_volume", 0.65)))
+		if snd.has_method("set_bgm_muted"):
+			snd.call("set_bgm_muted", bool(user_settings.get("bgm_muted", false)))
+		if snd.has_method("set_bgm_volume"):
+			snd.call("set_bgm_volume", float(user_settings.get("bgm_volume", 0.45)))
+	var loc: Object = get_node_or_null("/root/LocaleManager")
+	if loc != null and loc.has_method("set_locale"):
+		var target_loc: String = str(user_settings.get("locale", "ko"))
+		if str(loc.get("locale")) != target_loc:
+			loc.call("set_locale", target_loc, false)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		handle_back_request()
+
+
+func handle_back_request() -> bool:
+	var tree: SceneTree = get_tree()
+	if tree == null or tree.current_scene == null:
+		return false
+	var cur: Node = tree.current_scene
+	var modal_names: Array[String] = [
+		"UnlockModal", "SettingsModal", "GuideModal",
+		"HallOfFameModal", "SaveSlotModal", "NewspaperModal", "PlayerDetailModal"
+	]
+	for child in cur.find_children("", "Control", true, false):
+		var c: Control = child as Control
+		if not c.visible:
+			continue
+		var cls_match: bool = false
+		if c.get_script() != null:
+			var sc_path: String = str((c.get_script() as Script).resource_path)
+			for mn in modal_names:
+				if sc_path.ends_with("/" + mn + ".gd"):
+					cls_match = true
+					break
+		if cls_match:
+			if c.has_method("close"):
+				c.call("close")
+			else:
+				c.visible = false
+			return true
+
+	var scene_file: String = str(cur.scene_file_path)
+	if scene_file.ends_with("MarketView.tscn") or scene_file.ends_with("LockerRoomView.tscn") or scene_file.ends_with("ScoutingView.tscn"):
+		save_current()
+		tree.change_scene_to_file("res://ui/Views/HubView.tscn")
+		return true
+	if scene_file.ends_with("HubView.tscn"):
+		save_current()
+		tree.change_scene_to_file("res://ui/Views/TitleView.tscn")
+		return true
+	if scene_file.ends_with("TitleView.tscn"):
+		var sp: Variant = cur.get("_scenario_panel")
+		if sp is Control and (sp as Control).visible:
+			(sp as Control).visible = false
+			var mb: Variant = cur.get("_main_menu_box")
+			if mb is Control:
+				(mb as Control).visible = true
+			return true
+		if OS.has_feature("mobile"):
+			tree.quit()
+		return true
+	return false

@@ -111,16 +111,23 @@ func _ready() -> void:
 	resized.connect(_update_court_center)
 	_connect_signals()
 
-	var capture_dir: String = _get_capture_arg()
 	var gs: Object = get_node_or_null("/root/GameState")
+	var init_speed: float = 1.0
+	if gs != null:
+		var us: Dictionary = gs.get("user_settings") as Dictionary
+		init_speed = clampf(float(us.get("match_speed", 1.0)), 0.5, 4.0)
+
+	var capture_dir: String = _get_capture_arg()
 	if capture_dir == "" and gs != null and not (gs.get("current_state") as Dictionary).is_empty():
 		_start_career_match(gs)
 	else:
-		director.start_demo_match(1.0)
+		director.start_demo_match(init_speed)
 
 	court_renderer.apply_theme(preset)
 	court_renderer.bind_engine(director.engine)
-	court_renderer.set_playback_speed(1.0)
+	_last_speed = init_speed
+	director.set_speed(init_speed)
+	court_renderer.set_playback_speed(init_speed)
 
 	_refresh_scoreboard()
 	_refresh_tactic_buttons()
@@ -1474,7 +1481,11 @@ func _start_career_match(gs: Object) -> void:
 		opp.get("starter_ids", []), str(opp.get("libero_id", "")), opp.get("bench_ids", []),
 		"home"
 	)
-	director.set_speed(1.0)
+	var us_spd: float = clampf(float((gs.get("user_settings") as Dictionary).get("match_speed", 1.0)), 0.5, 4.0)
+	_last_speed = us_spd
+	director.set_speed(us_spd)
+	court_renderer.set_playback_speed(us_spd)
+	_refresh_speed_buttons()
 
 
 func _on_skip_match_pressed() -> void:

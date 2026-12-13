@@ -16,11 +16,16 @@ var _selected_division: String = "women"
 var _btn_div_women: Button = Button.new()
 var _btn_div_men: Button = Button.new()
 var _selected_scenario_id: String = ""
+var _selected_slot_id: int = 1
+var _slot_pick_btns: Dictionary = {}
 var _scenario_cards: Dictionary = {}
 var _scenario_pick_btns: Dictionary = {}
 var _confirm_start_btn: Button = Button.new()
 var _club_name_edit: LineEdit = LineEdit.new()
 var _hero_canvas: Control = _TitleHeroCanvas.new()
+var _btn_settings: Button = Button.new()
+var _save_slot_modal: SaveSlotModal = SaveSlotModal.new()
+var _settings_modal: SettingsModal = SettingsModal.new()
 
 
 func _ready() -> void:
@@ -86,8 +91,34 @@ func _build_ui() -> void:
 	_btn_new_career.pressed.connect(_open_scenario_selector)
 	_main_menu_box.add_child(_btn_new_career)
 
+	_btn_settings.position = Vector2(564, 18)
+	_btn_settings.size = Vector2(68, 24)
+	_btn_settings.text = "설정"
+	InputHandler.ensure_touch_target(_btn_settings, 68.0, 24.0)
+	_btn_settings.add_theme_font_size_override("font_size", 8)
+	ThemePreset.apply_button_theme(_btn_settings, preset, false)
+	_btn_settings.pressed.connect(func() -> void:
+		var snd: Object = get_node_or_null("/root/SoundManager")
+		if snd != null:
+			snd.call("play_click")
+		_settings_modal.open(false)
+	)
+	stage.add_child(_btn_settings)
+
 	# 3대 창단 시나리오 선택 패널
 	_build_scenario_panel(stage)
+
+	_save_slot_modal.slot_selected.connect(func(sid: int) -> void:
+		var gs: Object = get_node_or_null("/root/GameState")
+		if gs != null and bool(gs.call("load_career", sid)):
+			get_tree().change_scene_to_file("res://ui/Views/HubView.tscn")
+	)
+	_save_slot_modal.slot_deleted.connect(func(_sid: int) -> void:
+		_refresh_continue_button()
+		_refresh_slot_pick_buttons()
+	)
+	stage.add_child(_save_slot_modal)
+	stage.add_child(_settings_modal)
 
 
 func _build_scenario_panel(stage: Control) -> void:
@@ -234,15 +265,41 @@ func _build_scenario_panel(stage: Control) -> void:
 				_select_scenario(chosen_sid)
 		)
 
-	_confirm_start_btn.custom_minimum_size = Vector2(300, 30)
-	_confirm_start_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var start_row: HBoxContainer = HBoxContainer.new()
+	start_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(start_row)
+
+	var slot_lbl: Label = Label.new()
+	slot_lbl.text = "슬롯:"
+	ThemePreset.apply_font_token(slot_lbl, "section", 8)
+	slot_lbl.add_theme_color_override("font_color", Color("#1E293B"))
+	start_row.add_child(slot_lbl)
+
+	for s_num in [1, 2, 3]:
+		var sb_btn: Button = Button.new()
+		InputHandler.ensure_touch_target(sb_btn, 72.0, 28.0)
+		sb_btn.add_theme_font_size_override("font_size", 8)
+		var pick_n: int = s_num
+		sb_btn.pressed.connect(func() -> void:
+			var snd: Object = get_node_or_null("/root/SoundManager")
+			if snd != null:
+				snd.call("play_click")
+			_selected_slot_id = pick_n
+			_refresh_slot_pick_buttons()
+		)
+		start_row.add_child(sb_btn)
+		_slot_pick_btns[s_num] = sb_btn
+
+	_confirm_start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_confirm_start_btn.custom_minimum_size = Vector2(220, 30)
 	_confirm_start_btn.add_theme_font_override("font", _font_bold)
 	_confirm_start_btn.add_theme_font_size_override("font_size", 11)
 	_confirm_start_btn.pressed.connect(func() -> void:
 		if _selected_scenario_id != "":
 			_start_new_career(_selected_scenario_id)
 	)
-	vbox.add_child(_confirm_start_btn)
+	start_row.add_child(_confirm_start_btn)
+	_refresh_slot_pick_buttons()
 	_refresh_scenario_cards()
 
 
@@ -284,19 +341,33 @@ func _refresh_scenario_cards() -> void:
 	ThemePreset.apply_button_theme(_confirm_start_btn, preset, has_sel, true, true)
 
 
+func _refresh_slot_pick_buttons() -> void:
+	var sm: Object = get_node_or_null("/root/SaveManager")
+	for s_num in [1, 2, 3]:
+		if not _slot_pick_btns.has(s_num):
+			continue
+		var btn: Button = _slot_pick_btns[s_num] as Button
+		var has_s: bool = (sm != null and bool(sm.call("has_save", s_num)))
+		btn.text = "슬롯%d%s" % [s_num, "(기존)" if has_s else "(빈칸)"]
+		ThemePreset.apply_button_theme(btn, preset, _selected_slot_id == s_num, false)
+
+
 func _refresh_continue_button() -> void:
 	var sm: Object = get_node_or_null("/root/SaveManager")
-	if sm != null and bool(sm.call("has_save", 1)):
-		var preview: Dictionary = sm.call("load_game", 1) as Dictionary
-		if not preview.is_empty():
-			var meta: Dictionary = preview.get("save_meta", {}) as Dictionary
-			var club: Dictionary = preview.get("club_status", {}) as Dictionary
+	if sm != null:
+		var slots: Array[Dictionary] = sm.call("list_save_slots", 3) as Array[Dictionary]
+		var latest: Dictionary = {}
+		var count_used: int = 0
+		for sl in slots:
+			if bool(sl.get("exists", false)):
+				count_used += 1
+				if latest.is_empty():
+					latest = sl
+		if count_used > 0:
 			_btn_continue.disabled = false
-			_btn_continue.text = "이어하기 (%s · S%d %dR · Step %d)" % [
-				str(club.get("club_name", "블루 스톰 VC")),
-				int(meta.get("season", 1)),
-				int(meta.get("week", 1)),
-				int(meta.get("ux_step", 4))
+			_btn_continue.text = "이어하기 (%d개 슬롯 · %s)" % [
+				count_used,
+				str(latest.get("club_name", "커리어"))
 			]
 			_style_button(_btn_continue, true)
 			return
@@ -311,6 +382,7 @@ func _open_scenario_selector() -> void:
 		sm.call("play_click")
 	_main_menu_box.visible = false
 	_selected_scenario_id = ""
+	_refresh_slot_pick_buttons()
 	_refresh_scenario_cards()
 	_scenario_panel.visible = true
 
@@ -319,11 +391,7 @@ func _on_continue_pressed() -> void:
 	var sm: Object = get_node_or_null("/root/SoundManager")
 	if sm != null:
 		sm.call("play_click")
-	var gs: Object = get_node_or_null("/root/GameState")
-	if gs == null:
-		return
-	if bool(gs.call("load_career", 1)):
-		get_tree().change_scene_to_file("res://ui/Views/HubView.tscn")
+	_save_slot_modal.open_for_load()
 
 
 func _start_new_career(scenario_id: String) -> void:
@@ -333,7 +401,7 @@ func _start_new_career(scenario_id: String) -> void:
 	var cname: String = _club_name_edit.text.strip_edges()
 	if cname == "":
 		cname = "블루 스톰 VC"
-	gs.call("new_career", scenario_id, 1, cname, _selected_division)
+	gs.call("new_career", scenario_id, _selected_slot_id, cname, _selected_division)
 	get_tree().change_scene_to_file("res://ui/Views/HubView.tscn")
 
 

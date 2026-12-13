@@ -1,0 +1,165 @@
+class_name GuideModal
+extends PanelContainer
+
+## 온보딩 & 빠른 감독 가이드 모달 ([?] 버튼으로 언제든 열람)
+
+signal closed()
+
+const GUIDE_TABS: Array[Dictionary] = [
+	{
+		"key": "loop",
+		"label": "1. 주간 루프",
+		"title": "한 주(라운드) 진행 흐름",
+		"bullets": [
+			"• [Phase A · 주간 준비] 허브에서 주간 스포츠 신문과 순위표·다음 상대 전력을 확인합니다.",
+			"• [전력 분석실] 상대 약점 히트맵(공격/리시브 코스)을 읽고 맞춤 훈련으로 이번 경기 버프를 고릅니다.",
+			"• [Phase B · 라커룸] 주전 6인 + 리베로 로테이션을 점검한 뒤 [실전 경기 출격]을 누릅니다.",
+			"• [경기 종료 · 정산] 수당/주급 정산과 경기 후 리포트를 확인하면 다음 주차로 진행됩니다."
+		]
+	},
+	{
+		"key": "match",
+		"label": "2. 경기 & 전술",
+		"title": "실전 경기 전술 & 교체 규칙",
+		"bullets": [
+			"• 배구는 세트당 교체 한도 6회가 적용됩니다(리베로는 MB와 수시 교대, 한도 미차감).",
+			"• [더블 스위치] 세터와 아포짓 2명을 동시 교대해 전위 공격력을 극대화하는 승부수입니다.",
+			"• [작전타임] 상대 연속 득점으로 선수단 흔들림(Shake) 게이지가 오르면 즉시 끊어주는 것이 좋습니다.",
+			"• 코트 위 SD 선수를 터치하면 실시간 득점·체력·스탯 인스펙터를 확인할 수 있습니다."
+		]
+	},
+	{
+		"key": "roster",
+		"label": "3. 로스터 & 2군",
+		"title": "1군 · 2군 육성 및 이적시장 운영",
+		"bullets": [
+			"• [이적시장 > 1군·2군 관리]에서 컨디션이 떨어지거나 성장시킬 선수를 1군↔2군으로 콜업/강등합니다.",
+			"• 잠재력 S급 유망주는 초반 능력치가 낮지만 시즌을 거듭할수록 가파르게 성장합니다.",
+			"• 경기 출전이 가능한 1군 건강 선수가 7명 미만일 때는 방출이나 2군 강등이 자동 보호됩니다.",
+			"• 비시즌에는 [신인 드래프트] 역순 지명과 코치진 재계약으로 다음 시즌을 준비하세요."
+		]
+	},
+	{
+		"key": "goals",
+		"label": "4. 신문 & 우승 목표",
+		"title": "플레이오프 · 스포츠 신문 · 구단주 목표",
+		"bullets": [
+			"• 정규시즌 7라운드 종료 후 상위 4개 구단이 스텝래더(3vs4 → 준결승 → 결승) 플레이오프를 치릅니다.",
+			"• [V-LEAGUE SPORTS DAILY] 인터뷰 및 기자회견 코멘트 선택은 구단주 신뢰도·선수단 체력에 직접 반영됩니다.",
+			"• 시즌 결산에서는 챔피언·시즌 MVP·베스트 7·구단주 목표 달성 여부가 [명예의 전당]에 영구 기록됩니다.",
+			"• 자금이 바닥나면 구단주 긴급 지원이 발동되지만 신뢰도가 크게 하락하고 1주간 FA 영입이 제한됩니다."
+		]
+	}
+]
+
+var preset: Dictionary = ThemePreset.get_preset("hybrid_final")
+var _active_idx: int = 0
+var _tab_btns: Array[Button] = []
+var _sec_title_lbl: Label = Label.new()
+var _bullets_vbox: VBoxContainer = VBoxContainer.new()
+
+
+func _init() -> void:
+	set_anchors_preset(Control.PRESET_CENTER)
+	offset_left = -260.0
+	offset_right = 260.0
+	offset_top = -134.0
+	offset_bottom = 134.0
+	visible = false
+	z_index = 69
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#132038")))
+
+	var root_v: VBoxContainer = VBoxContainer.new()
+	root_v.add_theme_constant_override("separation", 6)
+	add_child(root_v)
+
+	var hdr: PanelContainer = PanelContainer.new()
+	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#06B6D4")))
+	root_v.add_child(hdr)
+
+	var hdr_r: HBoxContainer = HBoxContainer.new()
+	hdr_r.add_theme_constant_override("separation", 6)
+	hdr.add_child(hdr_r)
+
+	var hl: Label = Label.new()
+	hl.text = "감독 빠른 가이드 (RALLY MANAGER GUIDE)"
+	hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ThemePreset.apply_font_token(hl, "title_pixel", 12)
+	hl.add_theme_color_override("font_color", Color("#FFFFFF"))
+	hdr_r.add_child(hl)
+
+	var close_btn: Button = Button.new()
+	close_btn.text = "닫기 [X]"
+	InputHandler.ensure_touch_target(close_btn, 62.0, 22.0)
+	close_btn.add_theme_font_size_override("font_size", 8)
+	ThemePreset.apply_button_theme(close_btn, preset, false)
+	close_btn.pressed.connect(close)
+	hdr_r.add_child(close_btn)
+
+	var tab_r: HBoxContainer = HBoxContainer.new()
+	tab_r.add_theme_constant_override("separation", 4)
+	root_v.add_child(tab_r)
+
+	for i in range(GUIDE_TABS.size()):
+		var t: Dictionary = GUIDE_TABS[i]
+		var tb: Button = Button.new()
+		tb.text = str(t["label"])
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		InputHandler.ensure_touch_target(tb, 110.0, 24.0)
+		tb.add_theme_font_size_override("font_size", 8)
+		var idx_pick: int = i
+		tb.pressed.connect(func() -> void:
+			var snd: Object = get_node_or_null("/root/SoundManager")
+			if snd != null:
+				snd.call("play_click")
+			_active_idx = idx_pick
+			_render_tab()
+		)
+		tab_r.add_child(tb)
+		_tab_btns.append(tb)
+
+	var body_card: PanelContainer = PanelContainer.new()
+	body_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(true, Color("#0284C7")))
+	root_v.add_child(body_card)
+
+	var bv: VBoxContainer = VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 6)
+	body_card.add_child(bv)
+
+	ThemePreset.apply_font_token(_sec_title_lbl, "heading", 10)
+	_sec_title_lbl.add_theme_color_override("font_color", Color("#0284C7"))
+	bv.add_child(_sec_title_lbl)
+
+	_bullets_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_bullets_vbox.add_theme_constant_override("separation", 6)
+	bv.add_child(_bullets_vbox)
+
+
+func open(start_idx: int = 0) -> void:
+	_active_idx = clampi(start_idx, 0, GUIDE_TABS.size() - 1)
+	_render_tab()
+	visible = true
+
+
+func close() -> void:
+	visible = false
+	closed.emit()
+
+
+func _render_tab() -> void:
+	for i in range(_tab_btns.size()):
+		ThemePreset.apply_button_theme(_tab_btns[i], preset, i == _active_idx)
+	for c in _bullets_vbox.get_children():
+		c.queue_free()
+
+	var t: Dictionary = GUIDE_TABS[_active_idx]
+	_sec_title_lbl.text = str(t.get("title", ""))
+	for b_var in (t.get("bullets", []) as Array):
+		var lbl: Label = Label.new()
+		lbl.text = str(b_var)
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ThemePreset.apply_font_token(lbl, "body", 9)
+		lbl.add_theme_color_override("font_color", Color("#1E293B"))
+		_bullets_vbox.add_child(lbl)

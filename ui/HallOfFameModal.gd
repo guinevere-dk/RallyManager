@@ -1,0 +1,148 @@
+class_name HallOfFameModal
+extends PanelContainer
+
+## 통산 명예의 전당 모달 (역대 시즌 우승·순위·MVP·구단주 목표 달성 기록)
+
+signal closed()
+
+var preset: Dictionary = ThemePreset.get_preset("hybrid_final")
+var _summary_lbl: Label = Label.new()
+var _records_vbox: VBoxContainer = VBoxContainer.new()
+
+
+func _init() -> void:
+	set_anchors_preset(Control.PRESET_CENTER)
+	offset_left = -260.0
+	offset_right = 260.0
+	offset_top = -134.0
+	offset_bottom = 134.0
+	visible = false
+	z_index = 68
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#132038")))
+
+	var root_v: VBoxContainer = VBoxContainer.new()
+	root_v.add_theme_constant_override("separation", 6)
+	add_child(root_v)
+
+	var hdr: PanelContainer = PanelContainer.new()
+	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#FACC15")))
+	root_v.add_child(hdr)
+
+	var hdr_r: HBoxContainer = HBoxContainer.new()
+	hdr_r.add_theme_constant_override("separation", 6)
+	hdr.add_child(hdr_r)
+
+	var hl: Label = Label.new()
+	hl.text = "통산 명예의 전당 (HALL OF FAME)"
+	hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ThemePreset.apply_font_token(hl, "title_pixel", 12)
+	hl.add_theme_color_override("font_color", Color("#FACC15"))
+	hdr_r.add_child(hl)
+
+	var close_btn: Button = Button.new()
+	close_btn.text = "닫기 [X]"
+	InputHandler.ensure_touch_target(close_btn, 62.0, 22.0)
+	close_btn.add_theme_font_size_override("font_size", 8)
+	ThemePreset.apply_button_theme(close_btn, preset, false)
+	close_btn.pressed.connect(close)
+	hdr_r.add_child(close_btn)
+
+	var sum_card: PanelContainer = PanelContainer.new()
+	sum_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(true, Color("#F59E0B")))
+	root_v.add_child(sum_card)
+
+	_summary_lbl.add_theme_font_override("font", ThemePreset.create_stat_font(true))
+	_summary_lbl.add_theme_font_size_override("font_size", 9)
+	_summary_lbl.add_theme_color_override("font_color", Color("#92400E"))
+	sum_card.add_child(_summary_lbl)
+
+	var sc: ScrollContainer = ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root_v.add_child(sc)
+
+	_records_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_records_vbox.add_theme_constant_override("separation", 4)
+	sc.add_child(_records_vbox)
+
+
+func open(state: Dictionary) -> void:
+	_render(state)
+	visible = true
+
+
+func close() -> void:
+	visible = false
+	closed.emit()
+
+
+func _render(state: Dictionary) -> void:
+	for c in _records_vbox.get_children():
+		c.queue_free()
+
+	var narr: Dictionary = state.get("narrative_and_analytics", {}) as Dictionary
+	var hof: Array = narr.get("hall_of_fame", []) as Array
+	var club_name: String = str((state.get("club_status", {}) as Dictionary).get("club_name", "홈 구단"))
+
+	var titles: int = 0
+	var goals_met: int = 0
+	for rec_var in hof:
+		var r: Dictionary = rec_var as Dictionary
+		if str(r.get("champion_id", "")) == "home" or bool(r.get("player_won_title", false)):
+			titles += 1
+		if bool(r.get("goal_achieved", r.get("goal_met", false))):
+			goals_met += 1
+
+	_summary_lbl.text = "%s 통산 기록: 총 %d시즌 완료 · 통합 우승 %d회 · 구단주 목표 달성 %d회" % [
+		club_name, hof.size(), titles, goals_met
+	]
+
+	if hof.is_empty():
+		var empty_card: PanelContainer = PanelContainer.new()
+		empty_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(false))
+		_records_vbox.add_child(empty_card)
+		var el: Label = Label.new()
+		el.text = "아직 완료된 시즌 기록이 없습니다.\n정규시즌 7라운드와 포스트시즌 결산을 마치면 구단의 역사가 이곳에 등재됩니다."
+		el.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ThemePreset.apply_font_token(el, "body", 9)
+		el.add_theme_color_override("font_color", Color("#64748B"))
+		empty_card.add_child(el)
+		return
+
+	for idx in range(hof.size() - 1, -1, -1):
+		var rec: Dictionary = hof[idx] as Dictionary
+		var won_t: bool = (str(rec.get("champion_id", "")) == "home" or bool(rec.get("player_won_title", false)))
+		var g_ok: bool = bool(rec.get("goal_achieved", rec.get("goal_met", false)))
+		var rec_txt: String = str(rec.get("player_record", "%d승 %d패" % [int(rec.get("player_wins", 0)), int(rec.get("player_losses", 0))]))
+		var card: PanelContainer = PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(won_t, Color("#FACC15") if won_t else Color("#CBD5E1")))
+		_records_vbox.add_child(card)
+
+		var cv: VBoxContainer = VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 2)
+		card.add_child(cv)
+
+		var top_l: Label = Label.new()
+		var mark: String = "🏆 챔피언 달성! " if won_t else ""
+		top_l.text = "%s시즌 %d · 정규 %d위 (%s) | 우승: %s" % [
+			mark,
+			int(rec.get("season", 1)),
+			int(rec.get("player_rank", 1)),
+			rec_txt,
+			str(rec.get("champion_name", "-"))
+		]
+		top_l.add_theme_font_override("font", ThemePreset.create_stat_font(true))
+		top_l.add_theme_font_size_override("font_size", 8)
+		top_l.add_theme_color_override("font_color", Color("#B45309") if won_t else Color("#0F172A"))
+		cv.add_child(top_l)
+
+		var sub_l: Label = Label.new()
+		var g_txt: String = "목표 달성 ✓" if g_ok else "목표 미달"
+		var mvp_c: String = str(rec.get("mvp_club", ""))
+		var mvp_s: String = "%s (%s)" % [str(rec.get("mvp_name", "-")), mvp_c] if mvp_c != "" else str(rec.get("mvp_name", "-"))
+		sub_l.text = "시즌 MVP: %s | 구단주 평가: %s" % [mvp_s, g_txt]
+		ThemePreset.apply_font_token(sub_l, "body", 8)
+		sub_l.add_theme_color_override("font_color", Color("#475569"))
+		cv.add_child(sub_l)

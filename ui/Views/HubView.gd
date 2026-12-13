@@ -10,13 +10,19 @@ var _font_bold: Font = ThemePreset.create_korean_font(true)
 var _top_info_label: Label = Label.new()
 var _step_badge_label: Label = Label.new()
 var _btn_news: Button = Button.new()
+var _btn_hof: Button = Button.new()
 var _btn_locker: Button = Button.new()
 var _btn_market: Button = Button.new()
+var _btn_guide: Button = Button.new()
+var _btn_settings: Button = Button.new()
 var _dot_market: ColorRect = ColorRect.new()
 var _dot_cta: ColorRect = ColorRect.new()
 var _squad_row: HBoxContainer = HBoxContainer.new()
 var _newspaper_modal: NewspaperModal = NewspaperModal.new()
 var _detail_modal: PlayerDetailModal = PlayerDetailModal.new()
+var _settings_modal: SettingsModal = SettingsModal.new()
+var _guide_modal: GuideModal = GuideModal.new()
+var _hof_modal: HallOfFameModal = HallOfFameModal.new()
 
 var _calendar_row: HBoxContainer = HBoxContainer.new()
 var _opp_preview_label: Label = Label.new()
@@ -38,8 +44,19 @@ func _ready() -> void:
 	_ensure_active_career()
 	_build_ui()
 	_refresh_view()
+	_check_guide_onboarding_hint()
 	_check_weekly_event_trigger()
 	_check_weekly_newspaper()
+
+
+func _check_guide_onboarding_hint() -> void:
+	var gs: Object = get_node_or_null("/root/GameState")
+	if gs == null:
+		return
+	var st: Dictionary = gs.get("current_state") as Dictionary
+	var meta: Dictionary = st.get("save_meta", {}) as Dictionary
+	if int(meta.get("season", 1)) == 1 and int(meta.get("week", 1)) == 1 and not bool(meta.get("guide_seen", false)):
+		ThemePreset.apply_button_theme(_btn_guide, preset, false, true)
 
 
 func _ensure_active_career() -> void:
@@ -83,20 +100,43 @@ func _build_ui() -> void:
 	info_col.add_child(_top_info_label)
 
 	_btn_news.text = "신문"
+	_btn_hof.text = "전당"
 	_btn_locker.text = "라커룸"
 	_btn_market.text = "이적시장"
+	_btn_guide.text = "?"
+	_btn_settings.text = "설정"
+	top_hbox.add_theme_constant_override("separation", 5)
 	for pair in [
-		{"b": _btn_news, "w": 56.0},
-		{"b": _btn_locker, "w": 66.0},
-		{"b": _btn_market, "w": 72.0}
+		{"b": _btn_news, "w": 42.0},
+		{"b": _btn_hof, "w": 42.0},
+		{"b": _btn_locker, "w": 52.0},
+		{"b": _btn_market, "w": 60.0},
+		{"b": _btn_guide, "w": 24.0},
+		{"b": _btn_settings, "w": 36.0}
 	]:
 		var b: Button = pair["b"] as Button
 		InputHandler.ensure_touch_target(b, float(pair["w"]), 24.0)
-		b.add_theme_font_size_override("font_size", 9)
+		b.add_theme_font_size_override("font_size", 8)
 		_style_button(b, false)
 		top_hbox.add_child(b)
 
 	_btn_news.pressed.connect(func() -> void: _open_newspaper_manually())
+	_btn_hof.pressed.connect(func() -> void:
+		var gs_h: Object = get_node_or_null("/root/GameState")
+		if gs_h != null:
+			_hof_modal.open(gs_h.get("current_state") as Dictionary)
+	)
+	_btn_guide.pressed.connect(func() -> void:
+		var gs_g: Object = get_node_or_null("/root/GameState")
+		if gs_g != null:
+			var st_g: Dictionary = gs_g.get("current_state") as Dictionary
+			var meta_g: Dictionary = st_g.get("save_meta", {}) as Dictionary
+			meta_g["guide_seen"] = true
+			st_g["save_meta"] = meta_g
+			_style_button(_btn_guide, false)
+		_guide_modal.open(0)
+	)
+	_btn_settings.pressed.connect(func() -> void: _settings_modal.open(true))
 
 	_btn_locker.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://ui/Views/LockerRoomView.tscn"))
 	_btn_market.pressed.connect(func() -> void:
@@ -246,6 +286,9 @@ func _build_ui() -> void:
 	)
 	stage.add_child(_newspaper_modal)
 	stage.add_child(_detail_modal)
+	stage.add_child(_settings_modal)
+	stage.add_child(_guide_modal)
+	stage.add_child(_hof_modal)
 
 
 func _refresh_squad(state: Dictionary) -> void:

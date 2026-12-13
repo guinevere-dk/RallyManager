@@ -4,6 +4,15 @@ extends Node
 ## Project Settings -> Globals(Autoload)에 'SaveManager'로 등록됩니다.
 
 const SAVE_SCHEMA_VERSION: String = "1.5.1"
+const SETTINGS_PATH: String = "user://settings.json"
+const DEFAULT_SETTINGS: Dictionary = {
+	"sfx_muted": false,
+	"sfx_volume": 0.65,
+	"bgm_muted": false,
+	"bgm_volume": 0.45,
+	"match_speed": 1.0,
+	"locale": "ko"
+}
 const REQUIRED_ROOT_KEYS: Array[String] = [
 	"save_meta",
 	"club_status",
@@ -27,6 +36,89 @@ func delete_save(slot_id: int = 1) -> bool:
 		return false
 	var err: Error = DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	return err == OK
+
+
+func get_slot_summary(slot_id: int) -> Dictionary:
+	var sid: int = clampi(slot_id, 1, 99)
+	if not has_save(sid):
+		return {"exists": false, "slot_id": sid}
+	var data: Dictionary = load_game(sid)
+	if data.is_empty():
+		return {"exists": false, "slot_id": sid}
+	var meta: Dictionary = data.get("save_meta", {}) as Dictionary
+	var club: Dictionary = data.get("club_status", {}) as Dictionary
+	var league: Dictionary = data.get("league_state", {}) as Dictionary
+	var standings: Array = league.get("standings", []) as Array
+	var wins: int = 0
+	var losses: int = 0
+	var rank: int = 1
+	for idx in range(standings.size()):
+		var r: Dictionary = standings[idx] as Dictionary
+		if str(r.get("club_id", "")) == "home":
+			wins = int(r.get("wins", 0))
+			losses = int(r.get("losses", 0))
+			rank = idx + 1
+			break
+	var div_key: String = str(meta.get("league_division", "women"))
+	return {
+		"exists": true,
+		"slot_id": sid,
+		"club_name": str(club.get("club_name", "홈 구단")),
+		"division": div_key,
+		"season": int(meta.get("season", 1)),
+		"week": int(meta.get("week", 1)),
+		"ux_step": int(meta.get("ux_step", 4)),
+		"phase": str(meta.get("phase", "regular")),
+		"wins": wins,
+		"losses": losses,
+		"rank": rank,
+		"funds": int(club.get("funds", 0)),
+		"last_saved_utc": str(meta.get("last_saved_utc", ""))
+	}
+
+
+func list_save_slots(count: int = 3) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for sid in range(1, maxi(1, count) + 1):
+		out.append(get_slot_summary(sid))
+	return out
+
+
+func save_settings(settings: Dictionary) -> bool:
+	var payload: Dictionary = DEFAULT_SETTINGS.duplicate(true)
+	for k in settings.keys():
+		payload[k] = settings[k]
+	var f: FileAccess = FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(payload, "\t"))
+	f.close()
+	return true
+
+
+func load_settings() -> Dictionary:
+	var out: Dictionary = DEFAULT_SETTINGS.duplicate(true)
+	if not FileAccess.file_exists(SETTINGS_PATH):
+		return out
+	var f: FileAccess = FileAccess.open(SETTINGS_PATH, FileAccess.READ)
+	if f == null:
+		return out
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return out
+	var d: Dictionary = parsed as Dictionary
+	for k in DEFAULT_SETTINGS.keys():
+		if d.has(k):
+			out[k] = d[k]
+	out["sfx_muted"] = bool(out.get("sfx_muted", false))
+	out["sfx_volume"] = clampf(float(out.get("sfx_volume", 0.65)), 0.0, 1.0)
+	out["bgm_muted"] = bool(out.get("bgm_muted", false))
+	out["bgm_volume"] = clampf(float(out.get("bgm_volume", 0.45)), 0.0, 1.0)
+	out["match_speed"] = clampf(float(out.get("match_speed", 1.0)), 0.5, 4.0)
+	var loc_s: String = str(out.get("locale", "ko"))
+	out["locale"] = loc_s if (loc_s == "ko" or loc_s == "en") else "ko"
+	return out
 
 
 func validate_save_state(data: Dictionary) -> Dictionary:
