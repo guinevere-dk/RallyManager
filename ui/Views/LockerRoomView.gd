@@ -73,7 +73,7 @@ func _build_ui() -> void:
 	var title_lbl: Label = Label.new()
 	title_lbl.text = "라커룸 — 6:6 로테이션 & 선발 라인업 (Step 9)"
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_lbl.add_theme_font_override("font", _font_bold)
+	title_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	title_lbl.add_theme_font_size_override("font_size", 11)
 	title_lbl.add_theme_color_override("font_color", Color("#F8FAFC"))
 	top_hbox.add_child(title_lbl)
@@ -276,7 +276,7 @@ func _refresh_locker() -> void:
 		]
 		btn.add_theme_font_override("font", _font_bold)
 		btn.add_theme_font_size_override("font_size", 8)
-		ThemePreset.apply_button_theme(btn, preset, is_sel, true)
+		ThemePreset.apply_button_theme(btn, preset, is_sel, true, false)
 		var chosen_slot: int = s_idx
 		btn.pressed.connect(func() -> void:
 			_selected_slot = -1 if _selected_slot == chosen_slot else chosen_slot

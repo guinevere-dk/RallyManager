@@ -95,7 +95,7 @@ func _init() -> void:
 	vbox.add_child(_art_canvas)
 
 	_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_name_lbl.add_theme_font_override("font", _font_bold)
+	_name_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	_name_lbl.add_theme_font_size_override("font_size", 13)
 	_name_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
 	vbox.add_child(_name_lbl)

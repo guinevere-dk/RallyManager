@@ -11,6 +11,8 @@ const FONT_NEODGM_PATH: String = "res://assets/fonts/neodgm.ttf"
 static var _cached_font_reg: Font = null
 static var _cached_font_bold: Font = null
 static var _cached_font_broadcast: Font = null
+static var _cached_pixel_reg: Font = null
+static var _cached_pixel_bold: Font = null
 
 const THEME_ORDER: Array[String] = [
 	"retro_chibi",
@@ -318,29 +320,42 @@ static func get_preset(theme_id: String) -> Dictionary:
 
 
 static func create_korean_font(bold: bool = false) -> Font:
+	if bold and _cached_font_bold != null:
+		return _cached_font_bold
+	if not bold and _cached_font_reg != null:
+		return _cached_font_reg
+
+	var sf: SystemFont = SystemFont.new()
+	sf.font_names = PackedStringArray(["Malgun Gothic", "Noto Sans KR", "Apple SD Gothic Neo", "NanumGothic", "Roboto", "sans-serif"])
+	sf.font_weight = 700 if bold else 400
+	sf.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
+	sf.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	sf.hinting = TextServer.HINTING_NORMAL
 	if bold:
-		if _cached_font_bold != null:
-			return _cached_font_bold
+		_cached_font_bold = sf
+	else:
+		_cached_font_reg = sf
+	return sf
+
+
+static func create_pixel_font(bold: bool = true) -> Font:
+	if bold:
+		if _cached_pixel_bold != null:
+			return _cached_pixel_bold
 		if ResourceLoader.exists(FONT_GALMURI_BOLD_PATH):
 			var fb: Resource = ResourceLoader.load(FONT_GALMURI_BOLD_PATH)
 			if fb is Font:
-				_cached_font_bold = fb as Font
-				return _cached_font_bold
+				_cached_pixel_bold = fb as Font
+				return _cached_pixel_bold
 	else:
-		if _cached_font_reg != null:
-			return _cached_font_reg
+		if _cached_pixel_reg != null:
+			return _cached_pixel_reg
 		if ResourceLoader.exists(FONT_GALMURI_REG_PATH):
 			var fr: Resource = ResourceLoader.load(FONT_GALMURI_REG_PATH)
 			if fr is Font:
-				_cached_font_reg = fr as Font
-				return _cached_font_reg
-
-	var sf: SystemFont = SystemFont.new()
-	sf.font_names = PackedStringArray(["NanumGothic", "Malgun Gothic", "Gulim", "Segoe UI"])
-	sf.font_weight = 700 if bold else 400
-	sf.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
-	sf.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
-	return sf
+				_cached_pixel_reg = fr as Font
+				return _cached_pixel_reg
+	return create_korean_font(bold)
 
 
 static func create_broadcast_font() -> Font:
@@ -351,7 +366,7 @@ static func create_broadcast_font() -> Font:
 		if fn is Font:
 			_cached_font_broadcast = fn as Font
 			return _cached_font_broadcast
-	return create_korean_font(true)
+	return create_pixel_font(true)
 
 
 static func make_panel_style(preset: Dictionary, bg_override: Color = Color(0, 0, 0, 0), border_override: Color = Color(0, 0, 0, 0)) -> StyleBoxFlat:
@@ -462,7 +477,9 @@ static func make_card_style(is_selected: bool = false, border_override: Color = 
 	return sb
 
 
-static func apply_button_theme(btn: Button, preset: Dictionary, is_active: bool, is_coral: bool = false) -> void:
+static func apply_button_theme(btn: Button, preset: Dictionary, is_active: bool, is_coral: bool = false, use_pixel_font: bool = true) -> void:
+	if use_pixel_font:
+		btn.add_theme_font_override("font", create_pixel_font(true))
 	if is_coral and is_active:
 		var sb_n: StyleBoxFlat = make_button_style(preset, true, false, false)
 		sb_n.bg_color = Color("#EA580C")

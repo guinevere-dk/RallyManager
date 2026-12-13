@@ -73,7 +73,7 @@ func _build_ui() -> void:
 	var title_lbl: Label = Label.new()
 	title_lbl.text = "전력 분석실 & 주간 맞춤 훈련 (Step 5~7)"
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_lbl.add_theme_font_override("font", _font_bold)
+	title_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	title_lbl.add_theme_font_size_override("font_size", 11)
 	title_lbl.add_theme_color_override("font_color", Color("#F8FAFC"))
 	top_hbox.add_child(title_lbl)
@@ -110,7 +110,7 @@ func _build_ui() -> void:
 
 	var b_title: Label = Label.new()
 	b_title.text = "수석코치 3줄 전력 브리핑"
-	b_title.add_theme_font_override("font", _font_bold)
+	b_title.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	b_title.add_theme_font_size_override("font_size", 10)
 	b_title.add_theme_color_override("font_color", Color("#B45309"))
 	bv.add_child(b_title)
@@ -123,7 +123,7 @@ func _build_ui() -> void:
 
 	var train_title: Label = Label.new()
 	train_title.text = "맞춤 훈련 선택 (스탯 성장 + 다음 경기 버프)"
-	train_title.add_theme_font_override("font", _font_bold)
+	train_title.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	train_title.add_theme_font_size_override("font_size", 9)
 	train_title.add_theme_color_override("font_color", Color("#0284C7"))
 	right_vbox.add_child(train_title)
@@ -177,7 +177,7 @@ func _build_ui() -> void:
 	var r_head: Label = Label.new()
 	r_head.text = "주간 맞춤 훈련 완료! (Step 7)"
 	r_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	r_head.add_theme_font_override("font", _font_bold)
+	r_head.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	r_head.add_theme_font_size_override("font_size", 12)
 	r_head.add_theme_color_override("font_color", Color("#16A34A"))
 	rv.add_child(r_head)

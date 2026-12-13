@@ -39,7 +39,7 @@ func _init() -> void:
 	var head: HBoxContainer = HBoxContainer.new()
 	root.add_child(head)
 	_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title_lbl.add_theme_font_override("font", _font_bold)
+	_title_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	_title_lbl.add_theme_font_size_override("font_size", 12)
 	_title_lbl.add_theme_color_override("font_color", Color("#1E293B"))
 	head.add_child(_title_lbl)

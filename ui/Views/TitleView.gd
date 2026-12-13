@@ -74,7 +74,7 @@ func _build_ui() -> void:
 
 	_btn_continue.text = "이어하기"
 	InputHandler.ensure_touch_target(_btn_continue, 280.0, 34.0)
-	_btn_continue.add_theme_font_override("font", _font_bold)
+	_btn_continue.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	_btn_continue.add_theme_font_size_override("font_size", 11)
 	_style_button(_btn_continue, true)
 	_btn_continue.pressed.connect(_on_continue_pressed)
@@ -82,7 +82,7 @@ func _build_ui() -> void:
 
 	_btn_new_career.text = "새 커리어 시작 (구단 창단)"
 	InputHandler.ensure_touch_target(_btn_new_career, 280.0, 34.0)
-	_btn_new_career.add_theme_font_override("font", _font_bold)
+	_btn_new_career.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	_btn_new_career.add_theme_font_size_override("font_size", 11)
 	_style_button(_btn_new_career, false)
 	_btn_new_career.pressed.connect(_open_scenario_selector)
@@ -112,7 +112,7 @@ func _build_scenario_panel(stage: Control) -> void:
 	var h_lbl: Label = Label.new()
 	h_lbl.text = "구단 창단"
 	h_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h_lbl.add_theme_font_override("font", _font_bold)
+	h_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	h_lbl.add_theme_font_size_override("font_size", 11)
 	h_lbl.add_theme_color_override("font_color", Color("#132038"))
 	top_r.add_child(h_lbl)
@@ -193,7 +193,7 @@ func _build_scenario_panel(stage: Control) -> void:
 
 		var n_lbl: Label = Label.new()
 		n_lbl.text = str(sc.get("name", sid))
-		n_lbl.add_theme_font_override("font", _font_bold)
+		n_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 		n_lbl.add_theme_font_size_override("font_size", 12)
 		n_lbl.add_theme_color_override("font_color", Color("#1E293B"))
 		cv.add_child(n_lbl)

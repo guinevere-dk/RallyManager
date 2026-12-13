@@ -47,7 +47,7 @@ func _build_ui() -> void:
 	top_panel.add_child(top_hbox)
 
 	_top_info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_top_info_lbl.add_theme_font_override("font", _font_bold)
+	_top_info_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	_top_info_lbl.add_theme_font_size_override("font_size", 10)
 	_top_info_lbl.add_theme_color_override("font_color", Color("#F8FAFC"))
 	top_hbox.add_child(_top_info_lbl)

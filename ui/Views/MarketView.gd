@@ -64,7 +64,7 @@ func _build_ui() -> void:
 	top_panel.add_child(top_hbox)
 
 	_top_info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_top_info_lbl.add_theme_font_override("font", _font_bold)
+	_top_info_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	_top_info_lbl.add_theme_font_size_override("font_size", 9)
 	_top_info_lbl.add_theme_color_override("font_color", Color("#F8FAFC"))
 	top_hbox.add_child(_top_info_lbl)
@@ -122,7 +122,7 @@ func _build_ui() -> void:
 	left_panel.add_child(left_vbox)
 
 	_left_head_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_left_head_lbl.add_theme_font_override("font", _font_bold)
+	_left_head_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	_left_head_lbl.add_theme_font_size_override("font_size", 9)
 	_left_head_lbl.add_theme_color_override("font_color", Color("#0284C7"))
 	left_vbox.add_child(_left_head_lbl)

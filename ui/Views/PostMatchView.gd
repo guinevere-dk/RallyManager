@@ -53,7 +53,7 @@ func _build_ui() -> void:
 	top_panel.add_child(tv)
 
 	_result_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_result_banner_lbl.add_theme_font_override("font", _font_bold)
+	_result_banner_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	_result_banner_lbl.add_theme_font_size_override("font_size", 14)
 	_result_banner_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
 	tv.add_child(_result_banner_lbl)
@@ -88,7 +88,7 @@ func _build_ui() -> void:
 
 	var f_title: Label = Label.new()
 	f_title.text = "구단 재정 및 주급 정산 (Step 2)"
-	f_title.add_theme_font_override("font", _font_bold)
+	f_title.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	f_title.add_theme_font_size_override("font_size", 10)
 	f_title.add_theme_color_override("font_color", Color("#0284C7"))
 	fv.add_child(f_title)
@@ -121,7 +121,7 @@ func _build_ui() -> void:
 
 	var n_title: Label = Label.new()
 	n_title.text = "1줄 스포츠 뉴스 & 타 구장 결과 (Step 3)"
-	n_title.add_theme_font_override("font", _font_bold)
+	n_title.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	n_title.add_theme_font_size_override("font_size", 10)
 	n_title.add_theme_color_override("font_color", Color("#B45309"))
 	rv.add_child(n_title)
@@ -143,7 +143,7 @@ func _build_ui() -> void:
 	_next_btn.size = Vector2(280, 38)
 	_next_btn.text = "다음 주차 진행 (Step 4)"
 	InputHandler.ensure_touch_target(_next_btn, 280.0, 34.0)
-	_next_btn.add_theme_font_override("font", _font_bold)
+	_next_btn.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	_next_btn.add_theme_font_size_override("font_size", 11)
 	_style_button(_next_btn, true)
 	_next_btn.pressed.connect(_on_next_week_pressed)
@@ -166,7 +166,7 @@ func _build_ui() -> void:
 	ev.add_theme_constant_override("separation", 8)
 	_event_modal.add_child(ev)
 
-	_event_title_lbl.add_theme_font_override("font", _font_bold)
+	_event_title_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	_event_title_lbl.add_theme_font_size_override("font_size", 12)
 	_event_title_lbl.add_theme_color_override("font_color", Color("#B45309"))
 	ev.add_child(_event_title_lbl)

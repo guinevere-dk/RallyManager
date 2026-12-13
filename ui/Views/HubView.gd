@@ -74,7 +74,7 @@ func _build_ui() -> void:
 	_step_badge_label.add_theme_color_override("font_color", Color("#38BDF8"))
 	info_col.add_child(_step_badge_label)
 
-	_top_info_label.add_theme_font_override("font", _font_bold)
+	_top_info_label.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	_top_info_label.add_theme_font_size_override("font_size", 10)
 	_top_info_label.add_theme_color_override("font_color", Color("#F8FAFC"))
 	info_col.add_child(_top_info_label)
@@ -115,7 +115,7 @@ func _build_ui() -> void:
 
 	var cal_title: Label = Label.new()
 	cal_title.text = "정규시즌 달력 (7라운드 풀리그)"
-	cal_title.add_theme_font_override("font", _font_bold)
+	cal_title.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	cal_title.add_theme_font_size_override("font_size", 9)
 	cal_title.add_theme_color_override("font_color", Color("#0284C7"))
 	cal_vbox.add_child(cal_title)
@@ -146,7 +146,7 @@ func _build_ui() -> void:
 	squad_vbox.add_child(squad_ribbon)
 	var squad_title: Label = Label.new()
 	squad_title.text = "CLUBHOUSE // 주전 6인 라이브 훈련장 (터치 시 스탯)"
-	squad_title.add_theme_font_override("font", _font_bold)
+	squad_title.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	squad_title.add_theme_font_size_override("font_size", 8)
 	squad_title.add_theme_color_override("font_color", Color("#F8FAFC"))
 	squad_ribbon.add_child(squad_title)
@@ -177,7 +177,7 @@ func _build_ui() -> void:
 
 	var n_title: Label = Label.new()
 	n_title.text = "구단 & 리그 뉴스"
-	n_title.add_theme_font_override("font", _font_bold)
+	n_title.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	n_title.add_theme_font_size_override("font_size", 9)
 	n_title.add_theme_color_override("font_color", Color("#B45309"))
 	news_vbox.add_child(n_title)
@@ -220,7 +220,7 @@ func _build_ui() -> void:
 
 	var r_title: Label = Label.new()
 	r_title.text = "V-LEAGUE // 8개 구단 정규리그 순위표"
-	r_title.add_theme_font_override("font", _font_bold)
+	r_title.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	r_title.add_theme_font_size_override("font_size", 9)
 	r_title.add_theme_color_override("font_color", Color("#F8FAFC"))
 	r_ribbon.add_child(r_title)
@@ -277,7 +277,7 @@ func _build_event_modal(stage: Control) -> void:
 	vbox.add_theme_constant_override("separation", 8)
 	_event_modal.add_child(vbox)
 
-	_event_title_lbl.add_theme_font_override("font", _font_bold)
+	_event_title_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	_event_title_lbl.add_theme_font_size_override("font_size", 12)
 	_event_title_lbl.add_theme_color_override("font_color", Color("#B45309"))
 	vbox.add_child(_event_title_lbl)
