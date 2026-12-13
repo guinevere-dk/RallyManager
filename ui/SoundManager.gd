@@ -1,16 +1,25 @@
 extends Node
 
-## AudioStreamGenerator 기반 16비트 레트로 효과음(SFX) 프로시저럴 합성 싱글톤 (Autoload)
-## 외부 음원 파일 없이 실시간 파형을 생성하며, --headless 더미 오디오에서도 오류 없이 동작합니다.
+## AudioStreamGenerator 기반 16비트 레트로 효과음(SFX) + 프로시저럴 BGM(menu/match) + 관중 환호(play_cheer) 싱글톤 (Autoload)
 
 signal mute_changed(is_muted: bool)
+signal bgm_mute_changed(is_muted: bool)
 
 const MIX_RATE: float = 22050.0
 const BUFFER_SEC: float = 0.25
 const MAX_VOICES: int = 8
 
+# 16비트 펜타토닉 칩튠 패턴 (MIDI 노트 번호, 0 = 쉼표)
+const MENU_MELODY: Array[int] = [72, 0, 76, 79, 84, 0, 79, 76, 74, 0, 79, 74, 72, 0, 67, 0]
+const MENU_BASS: Array[int] = [48, 0, 48, 55, 52, 0, 55, 52, 50, 0, 55, 50, 48, 0, 43, 55]
+
+const MATCH_MELODY: Array[int] = [72, 72, 76, 79, 84, 79, 76, 72, 74, 74, 77, 81, 83, 81, 79, 74]
+const MATCH_BASS: Array[int] = [48, 48, 60, 48, 45, 45, 57, 45, 41, 41, 53, 41, 43, 43, 55, 43]
+
 var muted: bool = false
 var volume: float = 0.65
+var bgm_muted: bool = false
+var bgm_volume: float = 0.45
 
 var _player: AudioStreamPlayer = AudioStreamPlayer.new()
 var _generator: AudioStreamGenerator = AudioStreamGenerator.new()
@@ -18,6 +27,15 @@ var _playback: AudioStreamGeneratorPlayback = null
 var _voices: Array[Dictionary] = []
 var _last_play_msec: Dictionary = {}
 var _noise_seed: int = 1337
+
+var _bgm_player: AudioStreamPlayer = AudioStreamPlayer.new()
+var _bgm_gen: AudioStreamGenerator = AudioStreamGenerator.new()
+var _bgm_pb: AudioStreamGeneratorPlayback = null
+var _bgm_track: String = ""
+var _bgm_playing: bool = false
+var _bgm_sample_pos: int = 0
+var _bgm_mel_phase: float = 0.0
+var _bgm_bass_phase: float = 0.0
 
 
 func _ready() -> void:
@@ -31,8 +49,23 @@ func _ready() -> void:
 	if pb is AudioStreamGeneratorPlayback:
 		_playback = pb as AudioStreamGeneratorPlayback
 
+	_bgm_gen.mix_rate = MIX_RATE
+	_bgm_gen.buffer_length = BUFFER_SEC
+	_bgm_player.stream = _bgm_gen
+	_bgm_player.volume_db = -8.0
+	add_child(_bgm_player)
+	_bgm_player.play()
+	var bpb: AudioStreamPlayback = _bgm_player.get_stream_playback()
+	if bpb is AudioStreamGeneratorPlayback:
+		_bgm_pb = bpb as AudioStreamGeneratorPlayback
+
 
 func _process(_delta: float) -> void:
+	_process_sfx()
+	_process_bgm()
+
+
+func _process_sfx() -> void:
 	if _playback == null:
 		return
 	var avail: int = _playback.get_frames_available()
@@ -40,7 +73,6 @@ func _process(_delta: float) -> void:
 		return
 
 	if muted or _voices.is_empty():
-		# 버퍼 언더런 방지를 위해 소량의 무음 프레임만 보충
 		var silence_frames: int = mini(avail, 256)
 		for _i in range(silence_frames):
 			_playback.push_frame(Vector2.ZERO)
@@ -99,6 +131,91 @@ func _process(_delta: float) -> void:
 
 		var out_v: float = clampf(mix * volume, -0.92, 0.92)
 		_playback.push_frame(Vector2(out_v, out_v))
+
+
+func _process_bgm() -> void:
+	if _bgm_pb == null:
+		return
+	var avail: int = _bgm_pb.get_frames_available()
+	if avail <= 0:
+		return
+	if bgm_muted or not _bgm_playing or _bgm_track == "":
+		var sil: int = mini(avail, 256)
+		for _i in range(sil):
+			_bgm_pb.push_frame(Vector2.ZERO)
+		return
+
+	var is_match: bool = (_bgm_track == "match")
+	var mel_arr: Array[int] = MATCH_MELODY if is_match else MENU_MELODY
+	var bass_arr: Array[int] = MATCH_BASS if is_match else MENU_BASS
+	var step_sec: float = 0.14 if is_match else 0.21
+	var step_samples: int = maxi(1, int(roundf(step_sec * MIX_RATE)))
+	var dt: float = 1.0 / MIX_RATE
+	var frames: int = mini(avail, 768)
+
+	for _i in range(frames):
+		var step_idx: int = (_bgm_sample_pos / step_samples) % mel_arr.size()
+		var within: float = float(_bgm_sample_pos % step_samples) / float(step_samples)
+		_bgm_sample_pos += 1
+
+		var m_midi: int = mel_arr[step_idx]
+		var b_midi: int = bass_arr[step_idx]
+		var s_mix: float = 0.0
+		if m_midi > 0:
+			var mf: float = 440.0 * pow(2.0, float(m_midi - 69) / 12.0)
+			_bgm_mel_phase += mf * dt
+			if _bgm_mel_phase >= 1.0:
+				_bgm_mel_phase -= floorf(_bgm_mel_phase)
+			var sq: float = 1.0 if _bgm_mel_phase < 0.35 else -1.0
+			var m_env: float = clampf(1.0 - within * 0.85, 0.0, 1.0)
+			s_mix += sq * 0.16 * m_env
+		if b_midi > 0:
+			var bf: float = 440.0 * pow(2.0, float(b_midi - 69) / 12.0)
+			_bgm_bass_phase += bf * dt
+			if _bgm_bass_phase >= 1.0:
+				_bgm_bass_phase -= floorf(_bgm_bass_phase)
+			var tri: float = 4.0 * absf(_bgm_bass_phase - 0.5) - 1.0
+			var b_env: float = clampf(1.0 - within * 0.65, 0.0, 1.0)
+			s_mix += tri * 0.22 * b_env
+
+		var out_b: float = clampf(s_mix * bgm_volume, -0.75, 0.75)
+		_bgm_pb.push_frame(Vector2(out_b, out_b))
+
+
+func play_bgm(track: String) -> void:
+	var norm: String = "match" if track == "match" else "menu"
+	if _bgm_playing and _bgm_track == norm:
+		return
+	_bgm_track = norm
+	_bgm_playing = true
+	_bgm_sample_pos = 0
+
+
+func stop_bgm() -> void:
+	_bgm_playing = false
+
+
+func get_active_bgm() -> String:
+	return _bgm_track if _bgm_playing else ""
+
+
+func set_bgm_muted(p_muted: bool) -> void:
+	if bgm_muted == p_muted:
+		return
+	bgm_muted = p_muted
+	bgm_mute_changed.emit(bgm_muted)
+
+
+func is_bgm_muted() -> bool:
+	return bgm_muted
+
+
+func set_bgm_volume(p_vol: float) -> void:
+	bgm_volume = clampf(p_vol, 0.0, 1.0)
+
+
+func get_bgm_volume() -> float:
+	return bgm_volume
 
 
 func set_muted(p_muted: bool) -> void:
@@ -180,6 +297,15 @@ func play_score(is_home: bool) -> void:
 	else:
 		_push_voice("triangle", 293.66, 261.63, 0.09, 0.24, 0.0)
 		_push_voice("triangle", 220.00, 196.00, 0.14, 0.26, 0.085)
+
+
+func play_cheer() -> void:
+	if not _can_trigger("cheer", 500):
+		return
+	_push_voice("noise", 750.0, 1200.0, 0.42, 0.24, 0.0)
+	_push_voice("square", 523.25, 523.25, 0.09, 0.18, 0.02)
+	_push_voice("square", 659.25, 659.25, 0.09, 0.18, 0.09)
+	_push_voice("square", 783.99, 1046.50, 0.20, 0.22, 0.16)
 
 
 func _can_trigger(tag: String, cooldown_ms: int) -> bool:

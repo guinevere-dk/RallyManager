@@ -10,6 +10,11 @@ var preset: Dictionary = ThemePreset.get_preset("hybrid_final")
 var _show_title_btn: bool = false
 
 var _title_lbl: Label = Label.new()
+var _close_btn: Button = Button.new()
+var _sfx_lbl: Label = Label.new()
+var _bgm_lbl: Label = Label.new()
+var _spd_lbl: Label = Label.new()
+var _lang_lbl: Label = Label.new()
 var _sfx_mute_btn: Button = Button.new()
 var _sfx_vol_lbl: Label = Label.new()
 var _bgm_mute_btn: Button = Button.new()
@@ -49,13 +54,12 @@ func _init() -> void:
 	_title_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
 	hdr_r.add_child(_title_lbl)
 
-	var close_btn: Button = Button.new()
-	close_btn.text = "닫기 [X]"
-	InputHandler.ensure_touch_target(close_btn, 62.0, 22.0)
-	close_btn.add_theme_font_size_override("font_size", 8)
-	ThemePreset.apply_button_theme(close_btn, preset, false)
-	close_btn.pressed.connect(close)
-	hdr_r.add_child(close_btn)
+	_close_btn.text = "닫기 [X]"
+	InputHandler.ensure_touch_target(_close_btn, 62.0, 22.0)
+	_close_btn.add_theme_font_size_override("font_size", 8)
+	ThemePreset.apply_button_theme(_close_btn, preset, false)
+	_close_btn.pressed.connect(close)
+	hdr_r.add_child(_close_btn)
 
 	# 1. 효과음(SFX)
 	var sfx_card: PanelContainer = _make_row_card(root_v)
@@ -63,12 +67,11 @@ func _init() -> void:
 	sfx_r.add_theme_constant_override("separation", 6)
 	sfx_card.add_child(sfx_r)
 
-	var sfx_l: Label = Label.new()
-	sfx_l.text = "효과음 (SFX)"
-	sfx_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ThemePreset.apply_font_token(sfx_l, "section", 9)
-	sfx_l.add_theme_color_override("font_color", Color("#0F172A"))
-	sfx_r.add_child(sfx_l)
+	_sfx_lbl.text = "효과음 (SFX)"
+	_sfx_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ThemePreset.apply_font_token(_sfx_lbl, "section", 9)
+	_sfx_lbl.add_theme_color_override("font_color", Color("#0F172A"))
+	sfx_r.add_child(_sfx_lbl)
 
 	InputHandler.ensure_touch_target(_sfx_mute_btn, 56.0, 24.0)
 	_sfx_mute_btn.add_theme_font_size_override("font_size", 8)
@@ -90,12 +93,11 @@ func _init() -> void:
 	bgm_r.add_theme_constant_override("separation", 6)
 	bgm_card.add_child(bgm_r)
 
-	var bgm_l: Label = Label.new()
-	bgm_l.text = "배경음악 (BGM)"
-	bgm_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ThemePreset.apply_font_token(bgm_l, "section", 9)
-	bgm_l.add_theme_color_override("font_color", Color("#0F172A"))
-	bgm_r.add_child(bgm_l)
+	_bgm_lbl.text = "배경음악 (BGM)"
+	_bgm_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ThemePreset.apply_font_token(_bgm_lbl, "section", 9)
+	_bgm_lbl.add_theme_color_override("font_color", Color("#0F172A"))
+	bgm_r.add_child(_bgm_lbl)
 
 	InputHandler.ensure_touch_target(_bgm_mute_btn, 56.0, 24.0)
 	_bgm_mute_btn.add_theme_font_size_override("font_size", 8)
@@ -117,12 +119,11 @@ func _init() -> void:
 	spd_r.add_theme_constant_override("separation", 5)
 	spd_card.add_child(spd_r)
 
-	var spd_l: Label = Label.new()
-	spd_l.text = "기본 경기 배속"
-	spd_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ThemePreset.apply_font_token(spd_l, "section", 9)
-	spd_l.add_theme_color_override("font_color", Color("#0F172A"))
-	spd_r.add_child(spd_l)
+	_spd_lbl.text = "기본 경기 배속"
+	_spd_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ThemePreset.apply_font_token(_spd_lbl, "section", 9)
+	_spd_lbl.add_theme_color_override("font_color", Color("#0F172A"))
+	spd_r.add_child(_spd_lbl)
 
 	for sp_val in [0.75, 1.0, 1.5, 2.0]:
 		var btn: Button = Button.new()
@@ -140,12 +141,11 @@ func _init() -> void:
 	lang_r.add_theme_constant_override("separation", 6)
 	lang_card.add_child(lang_r)
 
-	var lang_l: Label = Label.new()
-	lang_l.text = "언어 / Language"
-	lang_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ThemePreset.apply_font_token(lang_l, "section", 9)
-	lang_l.add_theme_color_override("font_color", Color("#0F172A"))
-	lang_r.add_child(lang_l)
+	_lang_lbl.text = "언어 / Language"
+	_lang_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ThemePreset.apply_font_token(_lang_lbl, "section", 9)
+	_lang_lbl.add_theme_color_override("font_color", Color("#0F172A"))
+	lang_r.add_child(_lang_lbl)
 
 	_lang_ko_btn.text = "한국어"
 	_lang_en_btn.text = "English"
@@ -235,15 +235,30 @@ func _apply_patch(patch: Dictionary) -> void:
 	settings_changed.emit(updated)
 
 
+func _tr(k: String, fb: String) -> String:
+	var lm: Object = get_node_or_null("/root/LocaleManager")
+	if lm != null:
+		return str(lm.call("tr_key", k, fb))
+	return fb
+
+
 func _refresh_ui() -> void:
 	var st: Dictionary = _get_settings()
 	var sfx_m: bool = bool(st.get("sfx_muted", false))
 	var bgm_m: bool = bool(st.get("bgm_muted", false))
-	_sfx_mute_btn.text = "음소거" if sfx_m else "켜짐"
+	_title_lbl.text = _tr("settings_title", "환경 설정 (SETTINGS)")
+	_close_btn.text = _tr("close_btn", "닫기 [X]")
+	_sfx_lbl.text = _tr("sfx_label", "효과음 (SFX)")
+	_bgm_lbl.text = _tr("bgm_label", "배경음악 (BGM)")
+	_spd_lbl.text = _tr("speed_label", "기본 경기 배속")
+	_lang_lbl.text = _tr("lang_label", "언어 / Language")
+	_title_return_btn.text = _tr("back_to_title", "저장 후 타이틀 화면으로 돌아가기")
+
+	_sfx_mute_btn.text = _tr("muted_label", "음소거") if sfx_m else _tr("on_label", "켜짐")
 	ThemePreset.apply_button_theme(_sfx_mute_btn, preset, not sfx_m, sfx_m)
 	_sfx_vol_lbl.text = "%d%%" % roundi(float(st.get("sfx_volume", 0.65)) * 100.0)
 
-	_bgm_mute_btn.text = "음소거" if bgm_m else "켜짐"
+	_bgm_mute_btn.text = _tr("muted_label", "음소거") if bgm_m else _tr("on_label", "켜짐")
 	ThemePreset.apply_button_theme(_bgm_mute_btn, preset, not bgm_m, bgm_m)
 	_bgm_vol_lbl.text = "%d%%" % roundi(float(st.get("bgm_volume", 0.45)) * 100.0)
 

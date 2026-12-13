@@ -43,10 +43,28 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_ensure_active_career()
 	_build_ui()
+	_refresh_locale_texts()
 	_refresh_view()
 	_check_guide_onboarding_hint()
 	_check_weekly_event_trigger()
 	_check_weekly_newspaper()
+	var snd: Object = get_node_or_null("/root/SoundManager")
+	if snd != null and snd.has_method("play_bgm"):
+		snd.call("play_bgm", "menu")
+	var lm: Object = get_node_or_null("/root/LocaleManager")
+	if lm != null:
+		lm.connect("locale_changed", func(_nl: String) -> void: _refresh_locale_texts())
+
+
+func _refresh_locale_texts() -> void:
+	var lm: Object = get_node_or_null("/root/LocaleManager")
+	if lm == null:
+		return
+	_btn_news.text = str(lm.call("tr_key", "nav_news", "신문"))
+	_btn_hof.text = str(lm.call("tr_key", "nav_hof", "전당"))
+	_btn_locker.text = str(lm.call("tr_key", "nav_locker", "라커룸"))
+	_btn_market.text = str(lm.call("tr_key", "nav_market", "이적시장"))
+	_btn_settings.text = str(lm.call("tr_key", "settings", "설정"))
 
 
 func _check_guide_onboarding_hint() -> void:

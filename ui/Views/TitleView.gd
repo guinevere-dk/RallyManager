@@ -8,6 +8,7 @@ var _font_bold: Font = ThemePreset.create_korean_font(true)
 var _font_broadcast: Font = ThemePreset.create_broadcast_font()
 
 var _main_menu_box: VBoxContainer = VBoxContainer.new()
+var _sub_lbl: Label = Label.new()
 var _btn_continue: Button = Button.new()
 var _btn_new_career: Button = Button.new()
 
@@ -32,7 +33,17 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_build_ui()
+	_refresh_locale_texts()
 	_refresh_continue_button()
+	var snd: Object = get_node_or_null("/root/SoundManager")
+	if snd != null and snd.has_method("play_bgm"):
+		snd.call("play_bgm", "menu")
+	var lm: Object = get_node_or_null("/root/LocaleManager")
+	if lm != null:
+		lm.connect("locale_changed", func(_nl: String) -> void:
+			_refresh_locale_texts()
+			_refresh_continue_button()
+		)
 
 
 func _build_ui() -> void:
@@ -63,13 +74,12 @@ func _build_ui() -> void:
 	title_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
 	hdr_v.add_child(title_lbl)
 
-	var sub_lbl: Label = Label.new()
-	sub_lbl.text = "V-리그 프로 중계 에디션 · 8개 구단 남녀 배구 매니지먼트 시뮬레이션"
-	sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub_lbl.add_theme_font_override("font", _font_bold)
-	sub_lbl.add_theme_font_size_override("font_size", 9)
-	sub_lbl.add_theme_color_override("font_color", Color("#38BDF8"))
-	hdr_v.add_child(sub_lbl)
+	_sub_lbl.text = "V-리그 프로 중계 에디션 · 8개 구단 남녀 배구 매니지먼트 시뮬레이션"
+	_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sub_lbl.add_theme_font_override("font", _font_bold)
+	_sub_lbl.add_theme_font_size_override("font_size", 9)
+	_sub_lbl.add_theme_color_override("font_color", Color("#38BDF8"))
+	hdr_v.add_child(_sub_lbl)
 
 	# 메인 메뉴 버튼 박스
 	_main_menu_box.position = Vector2(180, 224)
@@ -352,6 +362,19 @@ func _refresh_slot_pick_buttons() -> void:
 		ThemePreset.apply_button_theme(btn, preset, _selected_slot_id == s_num, false)
 
 
+func _tr(k: String, fb: String) -> String:
+	var lm: Object = get_node_or_null("/root/LocaleManager")
+	if lm != null:
+		return str(lm.call("tr_key", k, fb))
+	return fb
+
+
+func _refresh_locale_texts() -> void:
+	_sub_lbl.text = _tr("app_subtitle", "V-리그 프로 중계 에디션 · 8개 구단 남녀 배구 매니지먼트 시뮬레이션")
+	_btn_new_career.text = _tr("new_career", "새 커리어 시작 (구단 창단)")
+	_btn_settings.text = _tr("settings", "설정")
+
+
 func _refresh_continue_button() -> void:
 	var sm: Object = get_node_or_null("/root/SaveManager")
 	if sm != null:
@@ -365,14 +388,15 @@ func _refresh_continue_button() -> void:
 					latest = sl
 		if count_used > 0:
 			_btn_continue.disabled = false
-			_btn_continue.text = "이어하기 (%d개 슬롯 · %s)" % [
+			_btn_continue.text = "%s (%d · %s)" % [
+				_tr("continue_slots", "이어하기"),
 				count_used,
 				str(latest.get("club_name", "커리어"))
 			]
 			_style_button(_btn_continue, true)
 			return
 	_btn_continue.disabled = true
-	_btn_continue.text = "이어하기 (저장된 커리어 없음)"
+	_btn_continue.text = _tr("continue_none", "이어하기 (저장된 커리어 없음)")
 	_style_button(_btn_continue, false)
 
 

@@ -395,6 +395,10 @@ func _process_settlement_and_render() -> void:
 	_result_banner_lbl.add_theme_color_override("font_color", Color("#16A34A") if won else Color("#DC2626"))
 	if won and _confetti != null:
 		_confetti.start_confetti()
+	if won:
+		var snd_pm: Object = get_node_or_null("/root/SoundManager")
+		if snd_pm != null and snd_pm.has_method("play_cheer"):
+			snd_pm.call("play_cheer")
 
 	var set_parts: Array[String] = []
 	for sh_var in (last_res.get("set_history", []) as Array):

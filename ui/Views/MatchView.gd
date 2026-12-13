@@ -133,6 +133,9 @@ func _ready() -> void:
 	_refresh_tactic_buttons()
 	_refresh_speed_buttons()
 	_refresh_mute_button()
+	var snd_m: Object = get_node_or_null("/root/SoundManager")
+	if snd_m != null and snd_m.has_method("play_bgm"):
+		snd_m.call("play_bgm", "match")
 
 	if capture_dir != "":
 		call_deferred("_run_matchview_capture", capture_dir)
@@ -777,6 +780,8 @@ func _connect_signals() -> void:
 	director.engine.set_finished.connect(func(s_num: int, winner: String, _hs: int, _as: int) -> void:
 		_ticker_label.text = "제 %d세트 종료! (%s 승리)" % [s_num, _home_club_name if winner == "home" else _away_club_name]
 		_play_sfx("play_whistle")
+		if winner == "home":
+			_play_sfx("play_cheer")
 		_refresh_scoreboard()
 		_refresh_tactic_buttons()
 		if not director.engine.is_match_over and _get_capture_arg() == "":

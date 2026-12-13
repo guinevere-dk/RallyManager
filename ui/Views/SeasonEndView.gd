@@ -26,6 +26,7 @@ var _aw_review_lbl: Label = Label.new()
 var _btn_offseason: Button = Button.new()
 
 var _detail_modal: PlayerDetailModal = PlayerDetailModal.new()
+var _unlock_modal: UnlockModal = UnlockModal.new()
 var _confetti: _GoldConfetti = null
 
 
@@ -219,6 +220,8 @@ func _build_ui() -> void:
 	stage.add_child(_confetti)
 
 	stage.add_child(_detail_modal)
+	_unlock_modal.unlocked.connect(func() -> void: _proceed_to_offseason())
+	stage.add_child(_unlock_modal)
 
 
 func _refresh_view() -> void:
@@ -446,6 +449,20 @@ func _on_sim_remaining_playoffs() -> void:
 
 
 func _on_enter_offseason() -> void:
+	var gs: Object = get_node_or_null("/root/GameState")
+	if gs == null:
+		return
+	var state: Dictionary = gs.get("current_state") as Dictionary
+	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
+	var cur_season: int = int(meta.get("season", 1))
+	var pm: Object = get_node_or_null("/root/PurchaseManager")
+	if pm != null and not bool(pm.call("can_advance_to_season", cur_season + 1)):
+		_unlock_modal.open()
+		return
+	_proceed_to_offseason()
+
+
+func _proceed_to_offseason() -> void:
 	var gs: Object = get_node_or_null("/root/GameState")
 	if gs == null:
 		return

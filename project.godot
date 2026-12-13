@@ -20,6 +20,8 @@ DataManager="*res://core/DataManager.gd"
 SaveManager="*res://core/SaveManager.gd"
 GameState="*res://core/GameState.gd"
 SoundManager="*res://ui/SoundManager.gd"
+LocaleManager="*res://core/LocaleManager.gd"
+PurchaseManager="*res://core/PurchaseManager.gd"
 
 [display]
 
