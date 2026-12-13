@@ -26,6 +26,7 @@ var _my_roster_vbox: VBoxContainer = VBoxContainer.new()
 var _selected_prospect_id: String = ""
 var _draft_executed: bool = false
 var _detail_modal: PlayerDetailModal = PlayerDetailModal.new()
+var _reveal_overlay: PlayerRevealOverlay = PlayerRevealOverlay.new()
 
 
 func _ready() -> void:
@@ -192,6 +193,7 @@ func _build_ui() -> void:
 	_status_lbl.add_theme_color_override("font_color", Color("#16A34A"))
 	stage.add_child(_status_lbl)
 	stage.add_child(_detail_modal)
+	stage.add_child(_reveal_overlay)
 
 
 func _refresh_market() -> void:
@@ -291,6 +293,7 @@ func _build_fa_tab(gs: Object, state: Dictionary, ai: AiDirector, funds: int, ba
 				fa_pool.erase(fa_copy)
 				gs.call("save_current")
 				_set_status("FA 영입 완료: %s" % str(fa_copy.get("name", "")), true)
+				_reveal_overlay.reveal_player(fa_copy, "FA SIGNING COMPLETE!")
 			else:
 				_set_status(str(res.get("message", "영입 실패")), false)
 			_refresh_market()
@@ -588,6 +591,7 @@ func _build_reserve_tab(gs: Object, state: Dictionary, ai: AiDirector) -> void:
 			if bool(res.get("ok", false)):
 				gs.call("save_current")
 				_set_status("1군 콜업 완료: %s" % str(rp.get("name", rid)), true)
+				_reveal_overlay.reveal_player(rp, "CALL-UP TO 1ST SQUAD!")
 			else:
 				_set_status(str(res.get("message", "콜업 실패")), false)
 			_refresh_market()
@@ -723,6 +727,15 @@ func _on_execute_draft_pressed() -> void:
 		_draft_executed = true
 		gs.call("save_current")
 		_set_status("드래프트 완료! 지명 신인은 [2군 관리] 탭에 합류했습니다.", true)
+		var logs: Array = res.get("pick_logs", []) as Array
+		var reserves_dict: Dictionary = (state.get("roster_management", {}) as Dictionary).get("reserves", {}) as Dictionary
+		for l_var in logs:
+			var l_row: Dictionary = l_var as Dictionary
+			if str(l_row.get("club_id", "")) == "home":
+				var picked_id: String = str(l_row.get("prospect_id", ""))
+				if reserves_dict.has(picked_id):
+					_reveal_overlay.reveal_player(reserves_dict[picked_id] as Dictionary, "ROOKIE DRAFT PICK!")
+				break
 		_refresh_market()
 
 

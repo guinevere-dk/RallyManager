@@ -14,7 +14,7 @@ var _font_reg: Font = ThemePreset.create_korean_font(false)
 var _font_bold: Font = ThemePreset.create_korean_font(true)
 
 var _title_lbl: Label = Label.new()
-var _portrait: SdPortrait = SdPortrait.new(92.0)
+var _portrait: SdPortrait = SdPortrait.new(96.0)
 var _info_vbox: VBoxContainer = VBoxContainer.new()
 var _gauge_vbox: VBoxContainer = VBoxContainer.new()
 var _live_bar: Label = Label.new()

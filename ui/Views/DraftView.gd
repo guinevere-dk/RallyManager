@@ -16,6 +16,7 @@ var _next_season_btn: Button = Button.new()
 var _selected_prospect_id: String = ""
 var _draft_executed: bool = false
 var _detail_modal: PlayerDetailModal = PlayerDetailModal.new()
+var _reveal_overlay: PlayerRevealOverlay = PlayerRevealOverlay.new()
 
 
 func _ready() -> void:
@@ -113,6 +114,7 @@ func _build_ui() -> void:
 	_next_season_btn.pressed.connect(_on_start_next_season_pressed)
 	stage.add_child(_next_season_btn)
 	stage.add_child(_detail_modal)
+	stage.add_child(_reveal_overlay)
 
 
 func _refresh_draft() -> void:
@@ -266,6 +268,15 @@ func _on_execute_draft_pressed() -> void:
 		_draft_executed = true
 		gs.call("save_current")
 		_status_lbl.text = "8개 구단 1라운드 역순 신인 드래프트가 완료되었습니다!"
+		var logs: Array = res.get("pick_logs", []) as Array
+		var reserves_dict: Dictionary = (state.get("roster_management", {}) as Dictionary).get("reserves", {}) as Dictionary
+		for l_var in logs:
+			var l_row: Dictionary = l_var as Dictionary
+			if str(l_row.get("club_id", "")) == "home":
+				var picked_id: String = str(l_row.get("prospect_id", ""))
+				if reserves_dict.has(picked_id):
+					_reveal_overlay.reveal_player(reserves_dict[picked_id] as Dictionary, "ROOKIE DRAFT PICK!")
+				break
 		_refresh_draft()
 
 

@@ -11,6 +11,8 @@ var _top_info_label: Label = Label.new()
 var _step_badge_label: Label = Label.new()
 var _btn_locker: Button = Button.new()
 var _btn_market: Button = Button.new()
+var _dot_market: ColorRect = ColorRect.new()
+var _dot_cta: ColorRect = ColorRect.new()
 var _squad_row: HBoxContainer = HBoxContainer.new()
 var _detail_modal: PlayerDetailModal = PlayerDetailModal.new()
 
@@ -93,6 +95,7 @@ func _build_ui() -> void:
 			gs_m.set("market_initial_tab", "fa")
 		get_tree().change_scene_to_file("res://ui/Views/MarketView.tscn")
 	)
+	_attach_dot_badge(_btn_market, _dot_market)
 
 	# 2. 좌측 컬럼: 시즌 달력 + 다음 상대 프리뷰 + 뉴스 + 메인 CTA (x: 8..324, y: 48..352)
 	var left_vbox: VBoxContainer = VBoxContainer.new()
@@ -197,6 +200,7 @@ func _build_ui() -> void:
 	_main_cta_btn.add_theme_font_size_override("font_size", 11)
 	_style_button(_main_cta_btn, true)
 	_main_cta_btn.pressed.connect(_on_main_cta_pressed)
+	_attach_dot_badge(_main_cta_btn, _dot_cta)
 	left_vbox.add_child(_main_cta_btn)
 
 	# 3. 우측 컬럼: 8개 구단 프로 리그 순위표 (x: 332..632, y: 48..352)
@@ -333,6 +337,24 @@ func _refresh_view() -> void:
 		_main_cta_btn.text = "전략 분석실 & 맞춤 훈련 입장 (Step 5)"
 	else:
 		_main_cta_btn.text = "라커룸 입장 · 매치데이 출격 (Step 9)"
+
+	var trained: bool = bool(club.get("training_done_this_week", false))
+	_dot_cta.visible = (phase == "offseason" or (step < 8 and not trained))
+	_dot_market.visible = (phase == "offseason" or (int(club.get("funds", 0)) >= 900 and avail_cnt < 9))
+
+
+func _attach_dot_badge(btn: Button, dot: ColorRect) -> void:
+	dot.custom_minimum_size = Vector2(7, 7)
+	dot.size = Vector2(7, 7)
+	dot.color = Color("#EA580C")
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dot.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	dot.offset_left = -9.0
+	dot.offset_top = 2.0
+	dot.offset_right = -2.0
+	dot.offset_bottom = 9.0
+	dot.visible = false
+	btn.add_child(dot)
 
 
 func _refresh_calendar(state: Dictionary, cur_week: int) -> void:

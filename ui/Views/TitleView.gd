@@ -373,17 +373,17 @@ class _TitleHeroCanvas extends Control:
 		draw_line(Vector2(320, 82), Vector2(320, 212), Color("#FFFFFF"), 3.0)
 
 		var anim_t: float = float(Time.get_ticks_msec()) * 0.001
-		# 던그리드·세피리아 스타일 1.5등신 SD 마스코트 대치 (헤어·액세서리·포즈 연출)
+		# 도트 규칙 옵션 A: 정수 배 2x (96px = 48 * 0.5 * 4.0) SD 마스코트 대치
 		CourtRenderer.draw_sd_character_sprite(
-			self, Vector2(226, 188),
+			self, Vector2(216, 198),
 			Color("#2563EB"), Color("#1E3A8A"), Color("#FFFFFF"), Color("#131E33"),
-			Color("#F6C9A5"), Color("#1E2430"), 1.0, "spike", 2.0,
+			Color("#F6C9A5"), Color("#1E2430"), 1.0, "spike", 4.0,
 			0, 1, anim_t
 		)
 		CourtRenderer.draw_sd_character_sprite(
-			self, Vector2(414, 188),
+			self, Vector2(424, 198),
 			Color("#E11D48"), Color("#9F1239"), Color("#FDE047"), Color("#3B1020"),
-			Color("#EAB38A"), Color("#5C3622"), -1.0, "block", 2.0,
+			Color("#EAB38A"), Color("#5C3622"), -1.0, "block", 4.0,
 			3, 2, anim_t + 0.8
 		)
 		# 중앙 네트 위 배구공

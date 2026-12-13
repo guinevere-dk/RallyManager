@@ -32,7 +32,7 @@ const BALD_MANNEQUIN_SHEET_PATH: String = "res://assets/sprites/bald_mannequin_s
 const HAIR_PIECES_SHEET_PATH: String = "res://assets/sprites/hair_pieces_sheet_48px.png"
 const MANNEQUIN_FRAME_COUNT: int = 4
 const HAIR_PIECE_FRAME_COUNT: int = 6
-const MODULAR_BASE_SCALE: float = 0.62 # 48px 셀 -> 29.76px (실제 캐릭터 약 21~24px로 640x360 코트에 밀착)
+const MODULAR_BASE_SCALE: float = 0.5 # 48px 셀 -> 24px (도트 규칙 옵션 A: 정확한 2:1 정수 다운샘플)
 
 const EXTERNAL_SPRITE_SHEET_PATH: String = "res://assets/sprites/crisp_ready_sheet_48px.png"
 const SPRITE_FRAME_COUNT: int = 4
@@ -68,6 +68,7 @@ var selected_player_id: String = ""
 var _anim_time: float = 0.0
 var _player_jumps: Dictionary = {}
 var _player_poses: Dictionary = {}
+var _player_motion: Dictionary = {}
 var _penetration_pid: String = ""
 var _penetration_timer: float = 0.0
 var _penetration_progress: float = 0.0
@@ -78,6 +79,7 @@ var _ball_t: float = 0.5
 var _ball_speed: float = 1.15
 var _ball_peak: float = 52.0
 var _ball_active: bool = true
+var _ball_fast: bool = false
 
 var _bounce_active: bool = false
 var _bounce_t: float = 0.0
@@ -110,6 +112,8 @@ var _cutin_duration: float = 0.95
 var _cutin_title: String = ""
 var _cutin_sub: String = ""
 var _cutin_color: Color = Color("#06B6D4")
+var _cutin_player: Dictionary = {}
+var _cutin_away: bool = false
 var _broadcast_font: Font = ThemePreset.create_broadcast_font()
 
 
@@ -146,7 +150,14 @@ func trigger_hitstop(duration: float = 0.07) -> void:
 	_hitstop_timer = maxf(_hitstop_timer, duration)
 
 
-func trigger_cutin(title: String, subtitle: String = "", accent: Color = Color("#06B6D4"), duration: float = 0.95) -> void:
+func trigger_cutin(
+	title: String,
+	subtitle: String = "",
+	accent: Color = Color("#06B6D4"),
+	duration: float = 0.95,
+	player_data: Dictionary = {},
+	is_away: bool = false
+) -> void:
 	if _showcase_frozen:
 		return
 	_cutin_title = title
@@ -154,7 +165,24 @@ func trigger_cutin(title: String, subtitle: String = "", accent: Color = Color("
 	_cutin_color = accent
 	_cutin_duration = maxf(0.25, duration)
 	_cutin_timer = _cutin_duration
+	_cutin_player = player_data.duplicate(true) if not player_data.is_empty() else {}
+	_cutin_away = is_away
 	queue_redraw()
+
+
+func _start_player_jump_motion(pid: String, peak_h: float, target_pose: String, p_pos: Vector2) -> void:
+	if pid == "":
+		return
+	_player_motion[pid] = {
+		"phase": "anticipation",
+		"timer": 0.09,
+		"duration": 0.09,
+		"peak": peak_h,
+		"pose": target_pose,
+		"pos": p_pos
+	}
+	_player_poses[pid] = "receive"
+	_player_jumps[pid] = 0.0
 
 
 func spawn_burst(origin: Vector2, col: Color, count: int = 12) -> void:
@@ -248,8 +276,76 @@ func _process(delta: float) -> void:
 			next_particles.append(pt)
 	_particles = next_particles
 
+	var done_motion: Array[String] = []
+	for pid_var in _player_motion.keys():
+		var pid: String = str(pid_var)
+		var m: Dictionary = _player_motion[pid] as Dictionary
+		var ph: String = str(m.get("phase", "land"))
+		var mt: float = float(m.get("timer", 0.0)) - delta
+		var dur: float = maxf(0.01, float(m.get("duration", 0.1)))
+		var pk: float = float(m.get("peak", 12.0))
+		var t_pose: String = str(m.get("pose", "spike"))
+		var m_pos: Vector2 = m.get("pos", Vector2.ZERO) as Vector2
+		if ph == "anticipation":
+			_player_poses[pid] = "receive"
+			_player_jumps[pid] = 0.0
+			if mt <= 0.0:
+				m["phase"] = "jump"
+				m["duration"] = 0.22
+				m["timer"] = 0.22
+				_player_poses[pid] = t_pose
+				spawn_dust(m_pos, 4)
+			else:
+				m["timer"] = mt
+		elif ph == "jump":
+			var u: float = clampf(1.0 - (mt / dur), 0.0, 1.0)
+			_player_jumps[pid] = sin(u * PI * 0.5) * pk
+			_player_poses[pid] = t_pose
+			if mt <= 0.0:
+				m["phase"] = "hold"
+				m["duration"] = 0.08
+				m["timer"] = 0.08
+				_player_jumps[pid] = pk
+			else:
+				m["timer"] = mt
+		elif ph == "hold":
+			_player_jumps[pid] = pk
+			_player_poses[pid] = t_pose
+			if mt <= 0.0:
+				m["phase"] = "fall"
+				m["duration"] = 0.18
+				m["timer"] = 0.18
+			else:
+				m["timer"] = mt
+		elif ph == "fall":
+			var f_ratio: float = clampf(mt / dur, 0.0, 1.0)
+			_player_jumps[pid] = pk * f_ratio
+			_player_poses[pid] = t_pose
+			if mt <= 0.0:
+				m["phase"] = "land"
+				m["duration"] = 0.10
+				m["timer"] = 0.10
+				_player_jumps[pid] = 0.0
+				_player_poses[pid] = "receive"
+				spawn_dust(m_pos, 4)
+			else:
+				m["timer"] = mt
+		else:
+			_player_jumps[pid] = 0.0
+			_player_poses[pid] = "receive"
+			if mt <= 0.0:
+				done_motion.append(pid)
+			else:
+				m["timer"] = mt
+	for pid_done in done_motion:
+		_player_motion.erase(pid_done)
+		_player_jumps.erase(pid_done)
+		_player_poses.erase(pid_done)
+
 	for pid_var in _player_jumps.keys():
 		var pid: String = str(pid_var)
+		if _player_motion.has(pid):
+			continue
 		var jv: float = float(_player_jumps[pid]) - delta * 46.0
 		if jv <= 0.0:
 			_player_jumps.erase(pid)
@@ -416,6 +512,8 @@ func _on_callout_emitted(team: String, channel: String, pid: String, text: Strin
 	}
 
 	var p_pos: Vector2 = _find_player_screen_pos(team, pid)
+	var p_info: Dictionary = (engine.players_db.get(pid, {}) as Dictionary) if engine != null else {}
+	var is_away: bool = (team == "away")
 	if channel == "defense":
 		_player_poses[pid] = "receive"
 		_ball_start = p_pos
@@ -423,6 +521,7 @@ func _on_callout_emitted(team: String, channel: String, pid: String, text: Strin
 		_ball_t = 0.0
 		_ball_peak = 36.0
 		_ball_active = true
+		_ball_fast = false
 		_bounce_active = false
 	else:
 		if text.find("토스") != -1 or text.find("연결") != -1:
@@ -434,29 +533,30 @@ func _on_callout_emitted(team: String, channel: String, pid: String, text: Strin
 			_ball_t = 0.0
 			_ball_peak = 32.0
 			_ball_active = true
+			_ball_fast = false
 			_bounce_active = false
+			if text.find("불발") != -1 and playback_speed < 2.9:
+				trigger_hitstop(0.06)
 		elif text.find("블로킹") != -1:
-			_player_jumps[pid] = 12.0
-			_player_poses[pid] = "block"
-			spawn_dust(p_pos, 5)
+			_start_player_jump_motion(pid, 12.0, "block", p_pos)
+			_ball_fast = true
 		else:
-			_player_jumps[pid] = 14.0
-			_player_poses[pid] = "spike"
-			spawn_dust(p_pos, 6)
+			_start_player_jump_motion(pid, 14.0, "spike", p_pos)
 			_ball_start = p_pos
 			_ball_target = _court_point(0.68 if team == "home" else -0.68, 0.35 + randf() * 0.45)
 			_ball_t = 0.0
 			_ball_peak = 44.0
 			_ball_active = true
+			_ball_fast = true
 			_bounce_active = false
 
 	if style == "super" and playback_speed < 2.9:
 		spawn_burst(p_pos + Vector2(0.0, -14.0), Color("#FACC15") if team == "home" else Color("#FB7185"), 12)
 		if text.find("셧아웃") != -1:
-			trigger_hitstop(0.07)
-			trigger_cutin("SHUT OUT BLOCK!!", "철벽 블로킹 득점!", Color("#EF4444") if team == "away" else Color("#06B6D4"))
+			trigger_hitstop(0.08)
+			trigger_cutin("SHUT OUT BLOCK!!", "철벽 블로킹 득점!", Color("#EF4444") if is_away else Color("#06B6D4"), 0.95, p_info, is_away)
 		elif text.find("슈퍼 세이브") != -1:
-			trigger_cutin("SUPER SAVE!!", "결정적 발 디그 연결!", Color("#10B981"))
+			trigger_cutin("SUPER SAVE!!", "결정적 발 디그 연결!", Color("#10B981"), 0.90, p_info, is_away)
 
 
 func _on_rally_scored(winner_team: String, h: int, a: int, reason: String) -> void:
@@ -563,9 +663,31 @@ func _draw_cutin_banner() -> void:
 	draw_line(bg_poly[0], bg_poly[1], Color(ac.r, ac.g, ac.b, alpha), 2.0)
 	draw_line(bg_poly[2], bg_poly[3], Color(ac.r, ac.g, ac.b, alpha), 2.0)
 
-	draw_string(_broadcast_font, Vector2(x0 + 26.0, y_top + 14.0), _cutin_title, HORIZONTAL_ALIGNMENT_LEFT, 330, 12, Color(ac.r, ac.g, ac.b, alpha))
-	if _cutin_sub != "":
-		draw_string(font_bold, Vector2(x0 + 26.0, y_top + 25.0), _cutin_sub, HORIZONTAL_ALIGNMENT_LEFT, 330, 9, Color(0.97, 0.98, 0.99, alpha))
+	if _cutin_player.is_empty():
+		draw_string(_broadcast_font, Vector2(x0 + 26.0, y_top + 14.0), _cutin_title, HORIZONTAL_ALIGNMENT_LEFT, 330, 12, Color(ac.r, ac.g, ac.b, alpha))
+		if _cutin_sub != "":
+			draw_string(font_bold, Vector2(x0 + 26.0, y_top + 25.0), _cutin_sub, HORIZONTAL_ALIGNMENT_LEFT, 330, 9, Color(0.97, 0.98, 0.99, alpha))
+	else:
+		# 도트 규칙 + 등장 연출 #3-6: 사선 컷인 좌측 선수 확대 초상화(1x = 48px)
+		var port_x: float = x0 + 36.0
+		var port_y: float = y_bot + 2.0
+		var app_c: Dictionary = (_cutin_player.get("appearance", {}) as Dictionary) if typeof(_cutin_player.get("appearance", {})) == TYPE_DICTIONARY else {}
+		var pid_c: String = str(_cutin_player.get("id", str(_cutin_player.get("name", "c"))))
+		var h_c: int = absi(pid_c.hash())
+		var role_c: String = str(_cutin_player.get("pos", "OH"))
+		var j_col: Color = Color("#E11D48") if _cutin_away else Color("#2563EB")
+		if role_c == "L":
+			j_col = Color("#F59E0B") if _cutin_away else Color("#10B981")
+		var sk_col: Color = SKIN_TONES[(int(app_c.get("skin", h_c)) + h_c) % SKIN_TONES.size()]
+		var hr_col: Color = HAIR_TONES[(h_c / 3) % HAIR_TONES.size()]
+		var hr_sty: int = int(app_c.get("hair", 1)) - 1
+		draw_sd_character_sprite(
+			self, Vector2(port_x, port_y), j_col, j_col.darkened(0.3), Color.WHITE, DUNGREED_OUTLINE,
+			sk_col, hr_col, (-1.0 if _cutin_away else 1.0), "spike", 2.0, hr_sty, 0, _anim_time, false
+		)
+		draw_string(_broadcast_font, Vector2(x0 + 66.0, y_top + 14.0), _cutin_title, HORIZONTAL_ALIGNMENT_LEFT, 290, 12, Color(ac.r, ac.g, ac.b, alpha))
+		if _cutin_sub != "":
+			draw_string(font_bold, Vector2(x0 + 66.0, y_top + 25.0), _cutin_sub, HORIZONTAL_ALIGNMENT_LEFT, 290, 9, Color(0.97, 0.98, 0.99, alpha))
 
 
 func _draw_arena_backdrop(char_style: String) -> void:
@@ -583,15 +705,16 @@ func _draw_arena_backdrop(char_style: String) -> void:
 		var is_bright_hybrid: bool = (str(preset.get("id", "")) == "hybrid_final")
 		draw_rect(Rect2(-280, 32, 1200, 54), bg_band)
 		var bench_line_col: Color = Color("#7DD3FC") if is_bright_hybrid else Color("#0F172A")
+		# 도트 규칙 #4: 좌상단 고정 광원 기반 3겹 계단식 픽셀 조명 밴드
+		draw_colored_polygon(PackedVector2Array([Vector2(64, 32), Vector2(180, 32), Vector2(246, 86), Vector2(120, 86)]), Color("#1E3356"))
+		draw_colored_polygon(PackedVector2Array([Vector2(92, 32), Vector2(152, 32), Vector2(214, 86), Vector2(150, 86)]), Color("#284673"))
+		draw_colored_polygon(PackedVector2Array([Vector2(380, 32), Vector2(476, 32), Vector2(530, 86), Vector2(430, 86)]), Color("#1E3356"))
 		for row in range(3):
 			var ry: float = 47.0 + float(row) * 12.0
 			draw_line(Vector2(-280, ry + 8), Vector2(920, ry + 8), bench_line_col, 2.0)
 			for sx in range(-240, 880, 16):
 				var fan_col: Color = Color("#38BDF8") if ((abs(sx) + row) % 3 == 0) else (Color("#FB7185") if ((abs(sx) + row) % 2 == 0) else Color("#FACC15"))
-				draw_rect(Rect2(sx, ry + float((abs(sx) * 3 + row) % 2), 6, 6), Color(fan_col.r, fan_col.g, fan_col.b, 0.82))
-		var beam_col: Color = Color("#FFFFFF30") if is_bright_hybrid else Color("#F8FAFC0B")
-		draw_colored_polygon(PackedVector2Array([Vector2(140, 42), Vector2(210, 42), Vector2(290, 220), Vector2(100, 220)]), beam_col)
-		draw_colored_polygon(PackedVector2Array([Vector2(430, 42), Vector2(500, 42), Vector2(540, 220), Vector2(350, 220)]), beam_col)
+				draw_rect(Rect2(sx, ry + float((abs(sx) * 3 + row) % 2), 6, 6), fan_col)
 	else:
 		draw_rect(Rect2(-280, 32, 1200, 48), bg_band)
 		for gx in range(-256, 896, 32):
@@ -877,10 +1000,10 @@ func _draw_single_player(
 			sprite_frame
 		)
 
-		# 머리 위 포지션 배지 (OH/MB/S/OP/L) + 팀 컬러 상단 포인트
+		# 머리 위 포지션 배지 (OH/MB/S/OP/L) + 팀 컬러 상단 포인트 (0.5x = 24px 스프라이트 기준 밀착)
 		var role_w: float = 14.0 if role.length() > 1 else 10.0
 		var badge_accent: Color = Color("#0EA5E9") if team == "home" else Color("#E11D48")
-		var badge_top: float = sd_pos.y - (40.0 if pose == "spike" else 36.0)
+		var badge_top: float = sd_pos.y - (35.0 if pose == "spike" else 31.0)
 		draw_rect(Rect2(sd_pos.x - role_w * 0.5, badge_top, role_w, 9.0), Color("#FFFDF7EE"))
 		draw_rect(Rect2(sd_pos.x - role_w * 0.5, badge_top, role_w, 1.5), badge_accent)
 		draw_string(font_bold, Vector2(sd_pos.x - role_w * 0.5 + 2.0, badge_top + 7.5), role, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#1E293B"))
@@ -1021,15 +1144,26 @@ func _draw_ball_and_trajectory(char_style: String) -> void:
 		ground_pos = _bounce_start.lerp(_bounce_target, _bounce_t)
 		z_h = 4.0 * _bounce_peak * _bounce_t * (1.0 - _bounce_t)
 	else:
-		var t: float = _ball_t
-		ground_pos = _ball_start.lerp(_ball_target, t)
-		z_h = 4.0 * _ball_peak * t * (1.0 - t)
+		# 아크 + 꼭대기 이즈 아웃 (t=0.5 정점 체공, 시작/착지 가속)
+		var u: float = _ball_t - 0.5
+		var t_ease: float = clampf(lerpf(_ball_t, 0.5 + 4.0 * u * u * u, 0.55), 0.0, 1.0)
+		ground_pos = _ball_start.lerp(_ball_target, t_ease)
+		z_h = 4.0 * _ball_peak * t_ease * (1.0 - t_ease)
 
-	var ball_pos: Vector2 = ground_pos - Vector2(0.0, z_h)
+	var ball_pos: Vector2 = Vector2(roundf(ground_pos.x), roundf(ground_pos.y - z_h))
 	var sh_scale: float = clampf(1.0 - z_h * 0.008, 0.45, 1.0)
 	draw_circle(ground_pos, 4.5 * sh_scale, Color(0, 0, 0, 0.30))
 
 	if not _bounce_active:
+		if _ball_fast and _ball_active:
+			# 강스파이크/서브 시 1~2프레임 픽셀 스미어(Smear) 잔상
+			var prev_t: float = maxf(0.0, _ball_t - 0.055)
+			var u2: float = prev_t - 0.5
+			var te2: float = clampf(lerpf(prev_t, 0.5 + 4.0 * u2 * u2 * u2, 0.55), 0.0, 1.0)
+			var smear_pos: Vector2 = _ball_start.lerp(_ball_target, te2) - Vector2(0.0, 4.0 * _ball_peak * te2 * (1.0 - te2))
+			var mid_smear: Vector2 = ball_pos.lerp(smear_pos, 0.5)
+			draw_rect(Rect2(roundf(smear_pos.x) - 3.0, roundf(smear_pos.y) - 2.0, 6.0, 4.0), Color("#FEF08A88"))
+			draw_rect(Rect2(roundf(mid_smear.x) - 4.0, roundf(mid_smear.y) - 3.0, 8.0, 6.0), Color("#FFFFFFAA"))
 		if char_style == "retro_chibi":
 			for i in range(1, 6):
 				var pt_t: float = maxf(0.0, _ball_t - float(i) * 0.08)
@@ -1643,36 +1777,27 @@ static func draw_sd_character_sprite(
 		elif accessory == 2:
 			hair_idx = 5 # 스포츠 고글
 
-		# 발바닥 기준 은은한 탄성 (1:1 비율을 크게 해치지 않는 선에서 Squash & Stretch)
-		var msx: float = 1.0 + breath * 0.035
-		var msy: float = 1.0 - breath * 0.035
-		if pose_idx == 1:
-			msx = 1.05
-			msy = 0.95
-		elif pose_idx == 2:
-			msx = 0.97
-			msy = 1.03
-		elif pose_idx == 3:
-			msx = 0.96
-			msy = 1.04
-
-		# v5 직접 피팅 시트: 포즈 0, 1, 2 -> (0, 0) / 포즈 3(점프) -> (0, -4), 1.0 원본 가로 비율
-		var hair_off: Vector2 = Vector2(0.0, -4.0) if pose_idx == 3 else Vector2.ZERO
-
 		var fw: float = 48.0
 		var fh: float = 48.0
-		var draw_w: float = fw * MODULAR_BASE_SCALE * s * msx
-		var draw_h: float = fh * MODULAR_BASE_SCALE * s * msy
-		var foot_pad: float = 2.5 * MODULAR_BASE_SCALE * s * msy
-		var dest_w: float = draw_w if dir_x >= 0.0 else -draw_w
-		var body_rect: Rect2 = Rect2(pos.x - draw_w * 0.5, pos.y - draw_h + foot_pad, dest_w, draw_h)
+		# 도트 규칙 옵션 A: 비정수 스트레치/회전 제거 + 정수 스냅(1x=48, 2x=96, 코트 0.5x=24)
+		var draw_size: float = maxf(12.0, roundf(fw * MODULAR_BASE_SCALE * s))
+		var foot_pad: float = roundf(2.0 * MODULAR_BASE_SCALE * s)
+		var idle_hop: float = roundf(-absf(sin(anim_time * 3.8)) * 1.0 * s) if pose == "idle" else 0.0
+		# 2차 동작(Secondary Action): 헤어는 몸통보다 0.06초 한 박자 늦게 추종
+		var hair_lag_y: float = roundf(-absf(sin((anim_time - 0.06) * 3.8)) * 1.0 * s) if pose == "idle" else roundf(cos(anim_time * 8.0) * 0.6 * s)
+		var snap_x: float = floorf(pos.x)
+		var snap_y: float = floorf(pos.y)
+		var dest_w: float = draw_size if dir_x >= 0.0 else -draw_size
+
+		var hair_off: Vector2 = Vector2(0.0, -4.0) if pose_idx == 3 else Vector2.ZERO
+		var body_rect: Rect2 = Rect2(snap_x - draw_size * 0.5, snap_y - draw_size + foot_pad + idle_hop, dest_w, draw_size)
 		var body_src: Rect2 = Rect2(float(pose_idx) * fw, 0.0, fw, fh)
 		var body_tex: Texture2D = _get_tinted_body_texture(jersey_col)
 		canvas.draw_texture_rect_region(body_tex, body_rect, body_src, Color.WHITE)
 
-		var ox: float = hair_off.x * (draw_w / fw) * (1.0 if dir_x >= 0.0 else -1.0)
-		var oy: float = hair_off.y * (draw_h / fh)
-		var hair_rect: Rect2 = Rect2(pos.x - draw_w * 0.5 + ox, pos.y - draw_h + foot_pad + oy, dest_w, draw_h)
+		var ox: float = roundf(hair_off.x * (draw_size / fw) * (1.0 if dir_x >= 0.0 else -1.0))
+		var oy: float = roundf(hair_off.y * (draw_size / fh)) + hair_lag_y
+		var hair_rect: Rect2 = Rect2(snap_x - draw_size * 0.5 + ox, snap_y - draw_size + foot_pad + oy, dest_w, draw_size)
 		var hair_src: Rect2 = Rect2(float(hair_idx) * fw, 0.0, fw, fh)
 		var hair_tex: Texture2D = _get_tinted_hair_texture(hair_col)
 		canvas.draw_texture_rect_region(hair_tex, hair_rect, hair_src, Color.WHITE)

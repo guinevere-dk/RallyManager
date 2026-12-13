@@ -19,6 +19,7 @@ var _event_modal: PanelContainer = PanelContainer.new()
 var _event_title_lbl: Label = Label.new()
 var _event_desc_lbl: Label = Label.new()
 var _event_choices_vbox: VBoxContainer = VBoxContainer.new()
+var _confetti: _ConfettiCanvas = null
 
 var _settlement: Dictionary = {}
 
@@ -155,6 +156,12 @@ func _build_ui() -> void:
 	_event_modal.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#F97316")))
 	stage.add_child(_event_modal)
 
+	_confetti = _ConfettiCanvas.new()
+	_confetti.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_confetti.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_confetti.z_index = 60
+	stage.add_child(_confetti)
+
 	var ev: VBoxContainer = VBoxContainer.new()
 	ev.add_theme_constant_override("separation", 8)
 	_event_modal.add_child(ev)
@@ -213,6 +220,8 @@ func _process_settlement_and_render() -> void:
 		opp_name
 	]
 	_result_banner_lbl.add_theme_color_override("font_color", Color("#16A34A") if won else Color("#DC2626"))
+	if won and _confetti != null:
+		_confetti.start_confetti()
 
 	var set_parts: Array[String] = []
 	for sh_var in (last_res.get("set_history", []) as Array):
@@ -318,3 +327,51 @@ func _style_button(btn: Button, is_active: bool) -> void:
 	btn.add_theme_color_override("font_hover_color", col)
 	btn.add_theme_stylebox_override("disabled", ThemePreset.make_disabled_button_style(preset))
 	btn.add_theme_color_override("font_disabled_color", preset["hud_text_muted"] as Color)
+
+
+class _ConfettiCanvas extends Control:
+	var _pieces: Array[Dictionary] = []
+	var _active: bool = false
+
+	func start_confetti() -> void:
+		_pieces.clear()
+		var cols: Array[Color] = [Color("#FACC15"), Color("#38BDF8"), Color("#EA580C"), Color("#10B981"), Color("#FB7185")]
+		for i in range(48):
+			_pieces.append({
+				"pos": Vector2(randf_range(16.0, 624.0), randf_range(-40.0, 20.0)),
+				"vel": Vector2(randf_range(-24.0, 24.0), randf_range(38.0, 76.0)),
+				"phase": randf_range(0.0, TAU),
+				"w": 3.0 if (i % 2 == 0) else 2.0,
+				"h": 2.0 if (i % 3 == 0) else 3.0,
+				"color": cols[i % cols.size()]
+			})
+		_active = true
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if not _active:
+			return
+		var still_any: bool = false
+		for p_var in _pieces:
+			var p: Dictionary = p_var as Dictionary
+			var pos: Vector2 = p["pos"] as Vector2
+			if pos.y < 370.0:
+				var ph: float = float(p["phase"]) + delta * 6.0
+				p["phase"] = ph
+				var vel: Vector2 = p["vel"] as Vector2
+				pos += Vector2(vel.x + sin(ph) * 18.0, vel.y) * delta
+				p["pos"] = pos
+				still_any = true
+		if not still_any:
+			_active = false
+		queue_redraw()
+
+	func _draw() -> void:
+		if not _active:
+			return
+		for p_var in _pieces:
+			var p: Dictionary = p_var as Dictionary
+			var pos: Vector2 = p["pos"] as Vector2
+			if pos.y < -8.0 or pos.y > 365.0:
+				continue
+			draw_rect(Rect2(roundf(pos.x), roundf(pos.y), float(p["w"]), float(p["h"])), p["color"] as Color)

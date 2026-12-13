@@ -18,6 +18,63 @@ const THEME_ORDER: Array[String] = [
 	"modern_tactical"
 ]
 
+## RallyManager 공식 40색 마스터 팔레트 (도트 규칙 #3: 32~48색 고정, 그늘=보라/네이비 · 빛=웜 옐로우/크림)
+const MASTER_PALETTE: Dictionary = {
+	# 1. 스튜디오 & 브로드캐스트 네이비 (8색)
+	"studio_bg": "#E6EEF8",
+	"studio_grid": "#CBD5E1",
+	"navy_deep": "#091122",
+	"navy_header": "#132038",
+	"navy_slate": "#1E293B",
+	"slate_mid": "#334155",
+	"slate_muted": "#475569",
+	"outline_purple": "#1E1624",
+	# 2. 크림/화이트 & 하이라이트 빛 (6색)
+	"cream_card": "#FAFBFD",
+	"ivory_warm": "#FFFDF7",
+	"pure_white": "#FFFFFF",
+	"light_beam_a": "#FFFDF7",
+	"light_beam_b": "#FEF08A",
+	"gold_highlight": "#FACC15",
+	# 3. 코트 우드 & 에이프런 (6색)
+	"apron_blue": "#245C8F",
+	"apron_shadow": "#193242",
+	"wood_light": "#E2A45E",
+	"wood_plank": "#DA9952",
+	"wood_front": "#D28E47",
+	"wood_shadow": "#B87435",
+	# 4. 홈 팀 블루 계열 (4색)
+	"home_light": "#60A5FA",
+	"home_base": "#2563EB",
+	"home_shadow": "#1E3A8A",
+	"home_libero": "#10B981",
+	# 5. 원정 팀 로즈/코랄 계열 (4색)
+	"away_light": "#FB7185",
+	"away_base": "#E11D48",
+	"away_shadow": "#9F1239",
+	"away_libero": "#F59E0B",
+	# 6. UI 포인트 & 컷인/배지 시그널 (6색)
+	"cyan_bright": "#38BDF8",
+	"cyan_broadcast": "#06B6D4",
+	"cyan_dark": "#0284C7",
+	"coral_cta": "#EA580C",
+	"coral_bright": "#F97316",
+	"danger_red": "#DC2626",
+	# 7. 인물 피부 & 헤어 대표 톤 (6색)
+	"skin_light": "#F9D7BA",
+	"skin_base": "#F6C9A5",
+	"skin_tan": "#EAB38A",
+	"skin_shadow": "#D99B72",
+	"hair_ink": "#1E2430",
+	"hair_chestnut": "#5C3622"
+}
+
+
+static func palette(key: String, fallback: Color = Color.WHITE) -> Color:
+	if MASTER_PALETTE.has(key):
+		return Color(str(MASTER_PALETTE[key]))
+	return fallback
+
 
 static func get_preset(theme_id: String) -> Dictionary:
 	if theme_id == "hybrid_final":
