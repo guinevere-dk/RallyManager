@@ -105,7 +105,7 @@ func _ready() -> void:
 	add_child(court_renderer)
 	add_child(director)
 	add_child(input_handler)
-	director.rally_interval_sec = 0.75
+	director.rally_interval_sec = 0.48
 	director.wait_check = func() -> bool:
 		return court_renderer.is_choreography_busy()
 
@@ -149,8 +149,12 @@ func _update_court_center() -> void:
 	court_renderer.position = Vector2(floorf((vp.x - 640.0) * 0.5), floorf((vp.y - 360.0) * 0.5))
 
 
+func _is_mobile_ui() -> bool:
+	return OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
+
+
 func _process(delta: float) -> void:
-	if _coach_panel.visible and _coach_timer > 0.0:
+	if not _is_paused and _coach_panel.visible and _coach_timer > 0.0:
 		_coach_timer -= delta
 		_coach_progress.value = maxf(0.0, _coach_timer)
 		if _coach_timer <= 0.0:
@@ -363,7 +367,7 @@ func _build_ui_layout() -> void:
 	_coach_msg_label.add_theme_color_override("font_color", Color("#F8FAFC"))
 	coach_hbox.add_child(_coach_msg_label)
 
-	_coach_accept_btn.text = "[Tab] 수락"
+	_coach_accept_btn.text = "수락" if _is_mobile_ui() else "[Tab] 수락"
 	InputHandler.ensure_touch_target(_coach_accept_btn, 64.0, 18.0)
 	_coach_accept_btn.add_theme_font_override("font", _font_bold)
 	_coach_accept_btn.add_theme_font_size_override("font_size", 8)
@@ -402,7 +406,7 @@ func _build_ui_layout() -> void:
 	_ticker_label.add_theme_color_override("font_color", Color("#F8FAFC"))
 	ticker_hbox.add_child(_ticker_label)
 
-	_hint_label.text = "[Space] 정지 | [1/2/3] 배속 | [Q/W/E] 전술 | 선수 클릭"
+	_hint_label.text = "하단 버튼으로 전술·배속 제어 | 선수 터치 시 상세 정보" if _is_mobile_ui() else "[Space] 정지 | [1/2/3] 배속 | [Q/W/E] 전술 | 선수 클릭"
 	_hint_label.add_theme_font_override("font", _font_reg)
 	_hint_label.add_theme_font_size_override("font_size", 8)
 	_hint_label.add_theme_color_override("font_color", Color("#94A3B8"))
@@ -489,7 +493,7 @@ func _build_timeout_popup() -> void:
 		_timeout_buttons.append(btn)
 
 	var close_btn: Button = Button.new()
-	close_btn.text = "취소 [Esc]"
+	close_btn.text = "취소" if _is_mobile_ui() else "취소 [Esc]"
 	InputHandler.ensure_touch_target(close_btn, 100.0, 24.0)
 	close_btn.add_theme_font_override("font", _font_bold)
 	close_btn.add_theme_font_size_override("font_size", 9)
@@ -525,7 +529,7 @@ func _build_sub_drawer() -> void:
 	head_row.add_child(_sub_header_label)
 
 	var close_btn: Button = Button.new()
-	close_btn.text = "닫기 [Esc]"
+	close_btn.text = "닫기" if _is_mobile_ui() else "닫기 [Esc]"
 	InputHandler.ensure_touch_target(close_btn, 64.0, 22.0)
 	close_btn.add_theme_font_size_override("font_size", 8)
 	_style_button(close_btn, false)
@@ -956,6 +960,7 @@ func _execute_timeout_instruction(instr_id: String) -> void:
 		_refresh_tactic_buttons()
 		_refresh_scoreboard()
 		court_renderer.trigger_cutin("TIME OUT!", "전원 흔들림 0 초기화 · 5랠리 전술 버프", Color("#06B6D4"), 1.05)
+		court_renderer.trigger_coach_callout("작전 타임! 흔들림 회복!", "shout", 1.8)
 	_close_overlays()
 
 
@@ -1186,41 +1191,39 @@ func _refresh_sub_drawer() -> void:
 			top_r.add_child(op_lbl)
 
 		var d_stam: int = roundi(b_stam - sel_stam)
-		var b_srv: int = roundi(e.get_effective_stat(bid, "srv"))
-		var b_rcv: int = roundi(e.get_effective_stat(bid, "rcv"))
-		var b_pwr: int = roundi(e.get_effective_stat(bid, "pwr"))
-		var cmp_txt: String = ""
+		var key_lbl: String = "공격"
+		var b_key_val: int = roundi(e.get_effective_stat(bid, "pwr"))
+		var d_key_val: int = b_key_val - sel_pwr
 		if sel_pos == "S":
-			var b_set: int = roundi(e.get_effective_stat(bid, "set"))
-			cmp_txt = "체%.0f%%(%s) | 토%d(%s) · 수%d(%s) · 서%d(%s)" % [
-				b_stam, _fmt_stat_delta(d_stam),
-				b_set, _fmt_stat_delta(b_set - sel_set),
-				b_rcv, _fmt_stat_delta(b_rcv - sel_rcv),
-				b_srv, _fmt_stat_delta(b_srv - sel_srv)
-			]
+			key_lbl = "토스"
+			b_key_val = roundi(e.get_effective_stat(bid, "set"))
+			d_key_val = b_key_val - sel_set
 		elif sel_pos == "MB":
-			var b_blk: int = roundi(e.get_effective_stat(bid, "blk"))
-			cmp_txt = "체%.0f%%(%s) | 블%d(%s) · 공%d(%s) · 서%d(%s)" % [
-				b_stam, _fmt_stat_delta(d_stam),
-				b_blk, _fmt_stat_delta(b_blk - sel_blk),
-				b_pwr, _fmt_stat_delta(b_pwr - sel_pwr),
-				b_srv, _fmt_stat_delta(b_srv - sel_srv)
-			]
-		else:
-			cmp_txt = "체%.0f%%(%s) | 공%d(%s) · 수%d(%s) · 서%d(%s)" % [
-				b_stam, _fmt_stat_delta(d_stam),
-				b_pwr, _fmt_stat_delta(b_pwr - sel_pwr),
-				b_rcv, _fmt_stat_delta(b_rcv - sel_rcv),
-				b_srv, _fmt_stat_delta(b_srv - sel_srv)
-			]
+			key_lbl = "블록"
+			b_key_val = roundi(e.get_effective_stat(bid, "blk"))
+			d_key_val = b_key_val - sel_blk
+		elif sel_pos == "L":
+			key_lbl = "수비"
+			b_key_val = roundi(e.get_effective_stat(bid, "rcv"))
+			d_key_val = b_key_val - sel_rcv
 
-		var cmp_lbl: Label = Label.new()
-		cmp_lbl.text = cmp_txt
-		cmp_lbl.clip_text = true
-		cmp_lbl.add_theme_font_override("font", _font_stat)
-		cmp_lbl.add_theme_font_size_override("font_size", 8)
-		cmp_lbl.add_theme_color_override("font_color", Color("#475569"))
-		mid_v.add_child(cmp_lbl)
+		var cmp_row: HBoxContainer = HBoxContainer.new()
+		cmp_row.add_theme_constant_override("separation", 8)
+		mid_v.add_child(cmp_row)
+
+		var stam_cmp: Label = Label.new()
+		stam_cmp.text = "체력 %.0f%% (%s)" % [b_stam, _fmt_stat_delta(d_stam)]
+		stam_cmp.add_theme_font_override("font", _font_bold)
+		stam_cmp.add_theme_font_size_override("font_size", 9)
+		stam_cmp.add_theme_color_override("font_color", Color("#15803D") if d_stam > 0 else (Color("#DC2626") if d_stam < 0 else Color("#334155")))
+		cmp_row.add_child(stam_cmp)
+
+		var key_cmp: Label = Label.new()
+		key_cmp.text = "%s %d (%s)" % [key_lbl, b_key_val, _fmt_stat_delta(d_key_val)]
+		key_cmp.add_theme_font_override("font", _font_bold)
+		key_cmp.add_theme_font_size_override("font_size", 9)
+		key_cmp.add_theme_color_override("font_color", Color("#15803D") if d_key_val > 0 else (Color("#DC2626") if d_key_val < 0 else Color("#334155")))
+		cmp_row.add_child(key_cmp)
 
 		mid_v.add_child(_make_stamina_bar(b_stam))
 
@@ -1381,7 +1384,15 @@ func _cycle_tactic(key: String) -> void:
 	var list: Array = options.get(key, ["auto"]) as Array
 	var cur: String = str(director.engine.tactics.get(key, "auto"))
 	var idx: int = list.find(cur)
-	director.engine.tactics[key] = list[(idx + 1) % list.size()]
+	var next_val: String = str(list[(idx + 1) % list.size()])
+	director.engine.tactics[key] = next_val
+	var shout_labels: Dictionary = {
+		"serve": {"auto": "서브: 기본!", "target": "목적타 서브!", "power": "강서브 지시!"},
+		"attack": {"auto": "공격: 자유!", "cross": "크로스 공격!", "straight": "스트레이트 공격!"},
+		"block": {"auto": "블록: 표준!", "commit": "선점 블로킹!", "delay": "리딩 블록 집중!"}
+	}
+	var shout_txt: String = str((shout_labels.get(key, {}) as Dictionary).get(next_val, "전술 변경!"))
+	court_renderer.trigger_coach_callout(shout_txt, "shout", 1.5)
 	_refresh_tactic_buttons()
 	court_renderer.queue_redraw()
 
@@ -1595,9 +1606,10 @@ func _refresh_tactic_buttons() -> void:
 		"cross": "크로스", "straight": "스트레이트",
 		"commit": "선점", "delay": "지연"
 	}
-	_btn_serve.text = "[Q] 서브:%s" % str(labels.get(str(t.get("serve", "auto")), "자동"))
-	_btn_attack.text = "[W] 공격:%s" % str(labels.get(str(t.get("attack", "auto")), "자동"))
-	_btn_block.text = "[E] 블록:%s" % str(labels.get(str(t.get("block", "auto")), "자동"))
+	var mob: bool = _is_mobile_ui()
+	_btn_serve.text = ("%s:%s" % ["서브" if mob else "[Q] 서브", str(labels.get(str(t.get("serve", "auto")), "자동"))])
+	_btn_attack.text = ("%s:%s" % ["공격" if mob else "[W] 공격", str(labels.get(str(t.get("attack", "auto")), "자동"))])
+	_btn_block.text = ("%s:%s" % ["블록" if mob else "[E] 블록", str(labels.get(str(t.get("block", "auto")), "자동"))])
 	_btn_timeout.text = "작전타임(%d)" % director.engine.home_timeouts
 	_btn_timeout.disabled = (director.engine.home_timeouts <= 0)
 

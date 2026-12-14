@@ -15,8 +15,8 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_CENTER)
 	offset_left = -260.0
 	offset_right = 260.0
-	offset_top = -84.0
-	offset_bottom = 84.0
+	offset_top = -126.0
+	offset_bottom = 126.0
 	visible = false
 	z_index = 68
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -123,6 +123,63 @@ func _render(state: Dictionary) -> void:
 		ThemePreset.apply_font_token(el, "body", 9)
 		el.add_theme_color_override("font_color", Color("#64748B"))
 		emp_row.add_child(el)
+
+		# 시즌 진행 중 하단 공백을 채우는 실시간 마일스톤 진행 현황 카드
+		var meta: Dictionary = state.get("save_meta", {}) as Dictionary
+		var club: Dictionary = state.get("club_status", {}) as Dictionary
+		var standings: Array = (state.get("league_state", {}) as Dictionary).get("standings", []) as Array
+		var cur_week: int = maxi(1, int(meta.get("week", 1)))
+		var done_rounds: int = clampi(cur_week - 1, 0, 14)
+		var cur_rank: int = 1
+		var cur_w: int = 0
+		var cur_l: int = 0
+		for si in range(standings.size()):
+			var sr: Dictionary = standings[si] as Dictionary
+			if str(sr.get("club_id", "")) == "home":
+				cur_rank = si + 1
+				cur_w = int(sr.get("wins", 0))
+				cur_l = int(sr.get("losses", 0))
+				break
+		var trust_v: int = int(club.get("owner_trust", 75))
+		var goal_d: Dictionary = club.get("season_goal", {}) as Dictionary
+		var goal_desc: String = str(goal_d.get("label", goal_d.get("description", "정규리그 상위권 도약")))
+
+		var prog_card: PanelContainer = PanelContainer.new()
+		prog_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(false, Color("#38BDF8")))
+		_records_vbox.add_child(prog_card)
+		var pv: VBoxContainer = VBoxContainer.new()
+		pv.add_theme_constant_override("separation", 4)
+		prog_card.add_child(pv)
+
+		var pt: Label = Label.new()
+		pt.text = "현재 시즌 %d 진행 현황 — 목표: %s" % [int(meta.get("season", 1)), goal_desc]
+		ThemePreset.apply_font_token(pt, "section", 9)
+		pt.add_theme_color_override("font_color", Color("#0369A1"))
+		pv.add_child(pt)
+
+		var pstat: Label = Label.new()
+		pstat.text = "정규시즌 %d / 14 라운드 완료  ·  현재 %d위 (%d승 %d패)  ·  구단주 신뢰도 %d / 100" % [
+			done_rounds, cur_rank, cur_w, cur_l, trust_v
+		]
+		ThemePreset.apply_font_token(pstat, "stat", 8)
+		pstat.add_theme_color_override("font_color", Color("#334155"))
+		pv.add_child(pstat)
+
+		var pbar: ProgressBar = ProgressBar.new()
+		pbar.min_value = 0.0
+		pbar.max_value = 14.0
+		pbar.value = float(done_rounds)
+		pbar.show_percentage = false
+		pbar.custom_minimum_size = Vector2(0.0, 6.0)
+		var bg_sb: StyleBoxFlat = StyleBoxFlat.new()
+		bg_sb.bg_color = Color("#E2E8F0")
+		bg_sb.set_corner_radius_all(2)
+		var fill_sb: StyleBoxFlat = StyleBoxFlat.new()
+		fill_sb.bg_color = Color("#0EA5E9")
+		fill_sb.set_corner_radius_all(2)
+		pbar.add_theme_stylebox_override("background", bg_sb)
+		pbar.add_theme_stylebox_override("fill", fill_sb)
+		pv.add_child(pbar)
 		return
 
 	for idx in range(hof.size() - 1, -1, -1):

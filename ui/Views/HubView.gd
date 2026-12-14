@@ -530,14 +530,21 @@ func _refresh_standings(state: Dictionary) -> void:
 	for c in _standings_vbox.get_children():
 		c.queue_free()
 
+	var standings: Array = (state.get("league_state", {}) as Dictionary).get("standings", []) as Array
+	var pre_season: bool = true
+	for r_chk in standings:
+		var rc: Dictionary = r_chk as Dictionary
+		if int(rc.get("wins", 0)) > 0 or int(rc.get("losses", 0)) > 0:
+			pre_season = false
+			break
+
 	var head: Label = Label.new()
-	head.text = "순위   구단명              승-패   세트    승점"
+	head.text = "순위   구단명              승-패   세트    승점  [시즌 개막 전]" if pre_season else "순위   구단명              승-패   세트    승점"
 	head.add_theme_font_override("font", _font_bold)
 	head.add_theme_font_size_override("font_size", 8)
 	head.add_theme_color_override("font_color", Color("#64748B"))
 	_standings_vbox.add_child(head)
 
-	var standings: Array = (state.get("league_state", {}) as Dictionary).get("standings", []) as Array
 	for i in range(standings.size()):
 		var row: Dictionary = standings[i] as Dictionary
 		var is_home: bool = (str(row.get("club_id", "")) == "home")
@@ -551,9 +558,10 @@ func _refresh_standings(state: Dictionary) -> void:
 		row_sb.content_margin_bottom = 3.0
 		row_panel.add_theme_stylebox_override("panel", row_sb)
 
+		var rank_str: String = "  -  " if pre_season else ("%d위" % (i + 1))
 		var r_lbl: Label = Label.new()
-		r_lbl.text = "%d위  %-11s  %d승 %d패   %d:%d   %d점" % [
-			i + 1,
+		r_lbl.text = "%s  %-11s  %d승 %d패   %d:%d   %d점" % [
+			rank_str,
 			str(row.get("name", "")),
 			int(row.get("wins", 0)),
 			int(row.get("losses", 0)),

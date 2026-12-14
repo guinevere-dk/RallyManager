@@ -225,7 +225,7 @@ static func generate_weekly_issue(state: Dictionary) -> Dictionary:
 		"club": club_name, "opp": opp_name, "wins": p_wins, "losses": p_losses,
 		"week": week, "rank": rank_v, "pts": p_pts
 	})
-	var lead_body: String = "시즌 %d %d주차를 맞은 %s(현재 %d위 · %d승 %d패)이 %s과 맞대결을 앞두고 전력 점검에 나섰습니다.\n전력 분석실 히트맵과 코치진 맞춤 훈련 선택이 이번 라운드 승부처가 될 전망입니다." % [
+	var lead_body: String = "시즌 %d · %d주차를 맞은 %s(현재 %d위 · %d승 %d패)이 %s과 맞대결을 앞두고 전력 점검에 나섰습니다.\n전력 분석실 히트맵과 코치진 맞춤 훈련 선택이 이번 라운드 승부처가 될 전망입니다." % [
 		season, week, club_name, rank_v, p_wins, p_losses, opp_name
 	]
 

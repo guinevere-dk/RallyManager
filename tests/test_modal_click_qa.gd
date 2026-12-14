@@ -253,6 +253,26 @@ func _run_test() -> void:
 		_fail("Expected dynamic ball flight during rally")
 		return
 
+	# 5-B. 일시정지/모달 오픈 상태(playback_speed = 0.0)일 때 랠리·점수 진행 완전 정지 검증
+	cr.set_playback_speed(0.0)
+	var paused_beat_t: float = float(cr.get("_beat_timer"))
+	var paused_ball_t: float = float(cr.get("_ball_t"))
+	var paused_h: int = md.engine.home_score
+	var paused_a: int = md.engine.away_score
+	var visual_finished_while_paused: Array[bool] = [false]
+	cr.rally_visual_finished.connect(func() -> void: visual_finished_while_paused[0] = true)
+	for _pf in range(60):
+		cr._process(0.05)
+	if not is_equal_approx(float(cr.get("_beat_timer")), paused_beat_t):
+		_fail("CourtRenderer._beat_timer advanced while playback_speed == 0.0!")
+		return
+	if not is_equal_approx(float(cr.get("_ball_t")), paused_ball_t):
+		_fail("CourtRenderer._ball_t advanced while playback_speed == 0.0!")
+		return
+	if visual_finished_while_paused[0] or md.engine.home_score != paused_h or md.engine.away_score != paused_a:
+		_fail("Match progressed or rally_visual_finished fired while paused!")
+		return
+
 	cr.flush_choreography()
 	mv.queue_free()
 	await process_frame

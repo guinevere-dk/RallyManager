@@ -1,6 +1,9 @@
 extends Control
 
 ## 타이틀 화면 & 3대 구단 창단 시나리오 선택 (새 커리어 / 세이브 이어하기 복원)
+## 커스텀 타이틀 로고/키아트 교체 슬롯: res://assets/ui/title_logo.png 파일을 넣으면 자동 표시됩니다.
+
+const CUSTOM_LOGO_PATH: String = "res://assets/ui/title_logo.png"
 
 var preset: Dictionary = ThemePreset.get_preset("hybrid_final")
 var _font_reg: Font = ThemePreset.create_korean_font(false)
@@ -54,6 +57,32 @@ func _build_ui() -> void:
 	_hero_canvas.size = Vector2(640, 360)
 	_hero_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(_hero_canvas)
+
+	# 커스텀 타이틀 로고 슬롯 (assets/ui/title_logo.png 파일 존재 시 자동 표시, 없으면 중앙 로고 자리 비워둠)
+	var has_custom_logo: bool = false
+	var logo_tex: Texture2D = null
+	if ResourceLoader.exists(CUSTOM_LOGO_PATH):
+		var loaded_res: Resource = ResourceLoader.load(CUSTOM_LOGO_PATH)
+		if loaded_res is Texture2D:
+			logo_tex = loaded_res as Texture2D
+	elif FileAccess.file_exists(CUSTOM_LOGO_PATH):
+		var l_img: Image = Image.load_from_file(ProjectSettings.globalize_path(CUSTOM_LOGO_PATH))
+		if l_img != null and not l_img.is_empty():
+			logo_tex = ImageTexture.create_from_image(l_img)
+
+	if logo_tex != null:
+		has_custom_logo = true
+		var logo_rect: TextureRect = TextureRect.new()
+		logo_rect.texture = logo_tex
+		logo_rect.position = Vector2(120, 68)
+		logo_rect.size = Vector2(400, 146)
+		logo_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		logo_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stage.add_child(logo_rect)
+
+	if _hero_canvas is _TitleHeroCanvas:
+		(_hero_canvas as _TitleHeroCanvas).logo_occupied = has_custom_logo
 
 	# 상단 브로드캐스트 타이틀 헤더
 	var hdr_bar: PanelContainer = PanelContainer.new()
@@ -452,44 +481,39 @@ func _style_button(btn: Button, is_active: bool) -> void:
 
 
 class _TitleHeroCanvas extends Control:
+	var logo_occupied: bool = false
+
 	func _process(_delta: float) -> void:
 		queue_redraw()
 
 	func _draw() -> void:
-		# 따뜻한 우드 미니 코트 배경 배너 (y: 88..206)
-		var court_rect: Rect2 = Rect2(110, 88, 420, 118)
-		draw_rect(Rect2(102, 82, 436, 130), Color("#E87A5D"))
+		# 과하지 않은 절제된 코트 디오라마 + 중앙 로고 교체용 여백(x=200..440, y=72..210) 확보
+		var court_rect: Rect2 = Rect2(96, 86, 448, 122)
+		draw_rect(Rect2(88, 80, 464, 134), Color("#D48A6A"))
 		draw_rect(court_rect, Color("#E2A45E"))
 		for i in range(4):
 			if i % 2 == 1:
-				draw_rect(Rect2(110, 88 + float(i) * 29.5, 420, 29.5), Color("#DA9952"))
-		draw_rect(Rect2(250, 88, 140, 118), Color("#D28E47"))
+				draw_rect(Rect2(96, 86 + float(i) * 30.5, 448, 30.5), Color("#DA9952"))
+		draw_rect(Rect2(246, 86, 148, 122), Color("#D28E47"))
 		draw_rect(court_rect, Color("#FFFDF8"), false, 2.0)
-		draw_line(Vector2(250, 88), Vector2(250, 206), Color("#FFFDF8"), 1.5)
-		draw_line(Vector2(390, 88), Vector2(390, 206), Color("#FFFDF8"), 1.5)
-		draw_line(Vector2(320, 82), Vector2(320, 212), Color("#FFFFFF"), 3.0)
+		draw_line(Vector2(246, 86), Vector2(246, 208), Color("#FFFDF8AA"), 1.5)
+		draw_line(Vector2(394, 86), Vector2(394, 208), Color("#FFFDF8AA"), 1.5)
+		draw_line(Vector2(320, 82), Vector2(320, 212), Color("#FFFFFFCC"), 2.0)
+
+		if logo_occupied:
+			return
 
 		var anim_t: float = float(Time.get_ticks_msec()) * 0.001
-		# 도트 규칙 옵션 A: 정수 배 2x (96px = 48 * 0.5 * 4.0) SD 마스코트 대치
+		# 로고 중앙 영역(x=200..440)을 비워두고 좌/우 코트 외곽에 캐릭터 배치
 		CourtRenderer.draw_sd_character_sprite(
-			self, Vector2(216, 198),
+			self, Vector2(152, 202),
 			Color("#2563EB"), Color("#1E3A8A"), Color("#FFFFFF"), Color("#131E33"),
-			Color("#F6C9A5"), Color("#1E2430"), 1.0, "spike", 4.0,
+			Color("#F6C9A5"), Color("#1E2430"), 1.0, "idle", 3.0,
 			0, 1, anim_t
 		)
 		CourtRenderer.draw_sd_character_sprite(
-			self, Vector2(424, 198),
+			self, Vector2(488, 202),
 			Color("#E11D48"), Color("#9F1239"), Color("#FDE047"), Color("#3B1020"),
-			Color("#EAB38A"), Color("#5C3622"), -1.0, "block", 4.0,
+			Color("#EAB38A"), Color("#5C3622"), -1.0, "receive", 3.0,
 			3, 2, anim_t + 0.8
 		)
-		# 중앙 네트 위 배구공 (곡선 패널 무늬)
-		var bc: Vector2 = Vector2(320.0, 116.0)
-		draw_circle(bc, 9.5, Color("#0F172A"))
-		draw_circle(bc, 8.0, Color("#FFFDF7"))
-		draw_arc(bc + Vector2(-4.0, 2.0), 7.5, -1.3, 0.9, 10, Color("#2563EB"), 2.5)
-		draw_arc(bc + Vector2(4.0, -2.0), 7.5, 1.8, 4.0, 10, Color("#FACC15"), 2.5)
-		draw_arc(bc + Vector2(-3.5, 0.0), 6.5, -1.1, 1.1, 10, Color("#0F172A"), 1.2)
-		draw_arc(bc + Vector2(3.5, 0.0), 6.5, 2.0, 4.2, 10, Color("#0F172A"), 1.2)
-		draw_arc(bc + Vector2(0.0, 4.5), 6.0, 3.6, 5.8, 10, Color("#0F172A"), 1.2)
-		draw_circle(bc, 8.5, Color("#0F172A"), false, 1.2)

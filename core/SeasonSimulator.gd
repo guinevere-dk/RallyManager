@@ -241,9 +241,23 @@ func run_weekly_training(state: Dictionary, focus_type: String = "balanced") -> 
 		stamina_delta *= 0.6
 
 	var total_gains: int = 0
+	var starters: Array = roster.get("starter_ids", []) as Array
+	var libero_id: String = str(roster.get("libero_id", ""))
+	var cur_week: int = int((state.get("save_meta", {}) as Dictionary).get("week", 1))
 	for pid_var in players.keys():
-		var p: Dictionary = players[pid_var] as Dictionary
-		p["stamina"] = clampf(float(p.get("stamina", 100.0)) + stamina_delta, 45.0, 100.0)
+		var pid: String = str(pid_var)
+		var p: Dictionary = players[pid] as Dictionary
+		var p_stats: Dictionary = p.get("stats", {}) as Dictionary
+		var sta_val: float = float(p_stats.get("sta", 72))
+		var is_main: bool = starters.has(pid) or (pid == libero_id)
+		if stamina_delta < 0.0:
+			if is_main:
+				var fatigue: float = absf(stamina_delta) * clampf(1.38 - sta_val / 135.0, 0.55, 1.38) + float(abs(pid.hash() + cur_week * 17) % 6)
+				p["stamina"] = clampf(float(p.get("stamina", 100.0)) - fatigue, 45.0, 100.0)
+			else:
+				p["stamina"] = clampf(float(p.get("stamina", 100.0)) + 2.0, 95.0, 100.0)
+		else:
+			p["stamina"] = clampf(float(p.get("stamina", 100.0)) + stamina_delta, 45.0, 100.0)
 		if int(p.get("unavailable_matches", 0)) > 0 or target_stats.is_empty():
 			continue
 
@@ -1416,6 +1430,11 @@ func _build_club_roster(prefix: String, base_ovr: int, avg_age: int, s_rookies: 
 		var p_built: Dictionary = LeagueRosterDB.build_player_from_entry(pid, int(sp["num"]), arch, division, ovr, pot, wage)
 		p_built["pos"] = pos
 		p_built["age"] = age
+		var sta_stat: float = float((p_built.get("stats", {}) as Dictionary).get("sta", 72))
+		if i < 6 or pos == "L":
+			p_built["stamina"] = clampf(88.0 + (sta_stat - 65.0) * 0.25 + float(i % 4), 86.0, 98.0)
+		else:
+			p_built["stamina"] = clampf(97.0 + float(i % 4), 97.0, 100.0)
 		used_names[str(p_built.get("name", ""))] = true
 		players[pid] = p_built
 		if i < 6:

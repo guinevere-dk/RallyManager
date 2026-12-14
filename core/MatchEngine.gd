@@ -536,7 +536,7 @@ func simulate_single_rally() -> Dictionary:
 			+ get_effective_stat(digger_id, "spd") * 0.20
 			+ get_effective_stat(digger_id, "vis") * 0.15
 		) + delay_bonus
-		var kill_prob: float = clampf(0.43 + (incoming_pwr - dig_pwr) * 0.0045, 0.28, 0.56)
+		var kill_prob: float = clampf(0.56 + (incoming_pwr - dig_pwr) * 0.0050, 0.42, 0.72)
 		var d_val: float = dig_pwr - incoming_pwr + _rand_norm(6.0)
 
 		if randf() >= kill_prob:
