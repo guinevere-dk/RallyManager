@@ -161,10 +161,10 @@ func _is_mobile_ui() -> bool:
 
 
 func _process(delta: float) -> void:
-	var cutin_busy: bool = court_renderer.is_cutin_active()
 	if _coach_timer > 0.0:
-		_coach_panel.visible = not cutin_busy
-		if not _is_paused and not cutin_busy:
+		if not _coach_panel.visible:
+			_coach_panel.visible = true
+		if not _is_paused:
 			_coach_timer -= delta
 			_coach_progress.value = maxf(0.0, _coach_timer)
 			if _coach_timer <= 0.0:
@@ -414,7 +414,8 @@ func _build_ui_layout() -> void:
 	_coach_panel.offset_top = -126.0
 	_coach_panel.offset_bottom = -68.0
 	_coach_panel.visible = false
-	_coach_panel.z_index = 35
+	_coach_panel.z_index = 120
+	_coach_panel.z_as_relative = false
 	_coach_panel.add_theme_stylebox_override("panel", ThemePreset.make_modal_style(
 		preset, Color("#FFFDF7"), Color("#0284C7")
 	))
@@ -476,6 +477,7 @@ func _build_ui_layout() -> void:
 	_coach_dismiss_btn.add_theme_font_size_override("font_size", 8)
 	_coach_dismiss_btn.pressed.connect(func() -> void:
 		_play_sfx("play_click")
+		_coach_timer = 0.0
 		_coach_panel.visible = false
 		_active_advice_action = ""
 	)
@@ -1043,6 +1045,7 @@ func _show_coach_advice(badge: String, msg: String, action_id: String) -> void:
 func _on_accept_coach_advice() -> void:
 	_play_sfx("play_click")
 	var action_taken: String = _active_advice_action
+	_coach_timer = 0.0
 	_coach_panel.visible = false
 	_active_advice_action = ""
 	if action_taken == "double_switch":
