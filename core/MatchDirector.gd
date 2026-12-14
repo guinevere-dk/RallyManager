@@ -40,8 +40,8 @@ func _evaluate_touchline_advice() -> void:
 			_last_advice_key = key
 			emit_signal(
 				"coach_advice_triggered",
-				"🚨 %d연속 실점" % engine.away_streak,
-				"상대 기세가 올랐습니다! 작전타임으로 흐름을 끊거나 공격 코스를 전환하세요.",
+				"💡 수석코치 조언",
+				"감독님, %d연속 실점입니다! 작전타임이나 공격 전환을 할까요?" % engine.away_streak,
 				"timeout_or_straight"
 			)
 		return
@@ -54,11 +54,44 @@ func _evaluate_touchline_advice() -> void:
 		if _last_advice_key != ds_key:
 			_last_advice_key = ds_key
 			var msg: String = (
-				"주전 세터가 전위에 진입했습니다. 더블 스위치를 가동할까요?"
+				"감독님, 세터가 전위로 올라왔어요. 지금 더블 스위치 쓰는 게 어때요?"
 				if ds_mode == "ACTIVATE"
-				else "백업 세터가 후위로 복귀했습니다. 주전 역교체를 실행할까요?"
+				else "감독님, 백업 세터가 후위로 내려갔습니다. 주전으로 역교체할까요?"
 			)
-			emit_signal("coach_advice_triggered", "🔄 교체 타이밍", msg, "double_switch")
+			emit_signal("coach_advice_triggered", "💡 수석코치 조언", msg, "double_switch")
+		return
+
+	# 주전 체력 저하 교체 제안 (벤치에 체력 75%+ 선수 존재 시)
+	if engine.home_rot.subs_used_this_set < engine.home_rot.max_subs_per_set:
+		var has_fresh_bench: bool = false
+		for bid in engine.home_rot.bench_ids:
+			var bp: Dictionary = engine.players_db.get(bid, {}) as Dictionary
+			if str(bp.get("pos", "OH")) != "L" and float(bp.get("stamina", 100.0)) >= 75.0:
+				has_fresh_bench = true
+				break
+		if has_fresh_bench:
+			var h_court: Array[String] = engine.home_rot.get_active_court_ids(engine.players_db, engine.serving_team == "home")
+			var low_pid: String = ""
+			var low_stam: float = 48.0
+			for pid in h_court:
+				var p: Dictionary = engine.players_db.get(pid, {}) as Dictionary
+				if str(p.get("pos", "OH")) == "L":
+					continue
+				var st: float = float(p.get("stamina", 100.0))
+				if st < low_stam:
+					low_stam = st
+					low_pid = pid
+			if low_pid != "":
+				var s_key: String = "low_stam_%d_%s" % [engine.set_num, low_pid]
+				if _last_advice_key != s_key:
+					_last_advice_key = s_key
+					var low_name: String = str((engine.players_db.get(low_pid, {}) as Dictionary).get("name", low_pid))
+					emit_signal(
+						"coach_advice_triggered",
+						"💡 수석코치 조언",
+						"감독님, %s 체력이 떨어졌어요(%.0f%%). 벤치 선수로 교체할까요?" % [low_name, low_stam],
+						"open_sub"
+					)
 
 
 ## 첫 실행 검증용 데모 매치 구동기 (여자 1부 서울 썬더킥스 vs 수원 스카이라인즈)

@@ -58,10 +58,12 @@ var _btn_sub: Button = Button.new()
 
 # FM 비차단형 터치라인 수석코치 조언 배너
 var _coach_panel: PanelContainer = PanelContainer.new()
+var _coach_portrait: SdPortrait = null
 var _coach_badge_label: Label = Label.new()
 var _coach_msg_label: Label = Label.new()
 var _coach_progress: ProgressBar = ProgressBar.new()
 var _coach_accept_btn: Button = Button.new()
+var _coach_dismiss_btn: Button = Button.new()
 var _coach_timer: float = 0.0
 var _active_advice_action: String = ""
 var _last_weak_advice_set: int = -1
@@ -402,53 +404,83 @@ func _build_ui_layout() -> void:
 	_style_button(_mute_btn, false)
 	ctrl_hbox.add_child(_mute_btn)
 
-	# 2. FM 비차단형 터치라인 수석코치 조언 배너 (하단 중앙 고정)
+	# 2. 대화형 수석코치 조언 카드 (하단 중앙, SD 코치 초상화 + 수락/보류)
 	_coach_panel.anchor_left = 0.5
 	_coach_panel.anchor_right = 0.5
 	_coach_panel.anchor_top = 1.0
 	_coach_panel.anchor_bottom = 1.0
-	_coach_panel.offset_left = -200.0
-	_coach_panel.offset_right = 200.0
-	_coach_panel.offset_top = -98.0
+	_coach_panel.offset_left = -224.0
+	_coach_panel.offset_right = 224.0
+	_coach_panel.offset_top = -126.0
 	_coach_panel.offset_bottom = -68.0
 	_coach_panel.visible = false
-	_coach_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(
-		preset, preset["coach_bg"] as Color, preset["coach_border"] as Color
+	_coach_panel.z_index = 35
+	_coach_panel.add_theme_stylebox_override("panel", ThemePreset.make_modal_style(
+		preset, Color("#FFFDF7"), Color("#0284C7")
 	))
 	add_child(_coach_panel)
 
-	var coach_vbox: VBoxContainer = VBoxContainer.new()
-	coach_vbox.add_theme_constant_override("separation", 2)
-	_coach_panel.add_child(coach_vbox)
+	var coach_row: HBoxContainer = HBoxContainer.new()
+	coach_row.add_theme_constant_override("separation", 8)
+	_coach_panel.add_child(coach_row)
 
-	var coach_hbox: HBoxContainer = HBoxContainer.new()
-	coach_hbox.add_theme_constant_override("separation", 6)
-	coach_vbox.add_child(coach_hbox)
+	_coach_portrait = SdPortrait.new(36.0)
+	_coach_portrait.configure_coach({"id": "assistant_coach", "name": "수석코치"}, "head")
+	_coach_portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	coach_row.add_child(_coach_portrait)
+
+	var coach_vbox: VBoxContainer = VBoxContainer.new()
+	coach_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	coach_vbox.add_theme_constant_override("separation", 3)
+	coach_row.add_child(coach_vbox)
+
+	var coach_top: HBoxContainer = HBoxContainer.new()
+	coach_top.add_theme_constant_override("separation", 6)
+	coach_vbox.add_child(coach_top)
 
 	_coach_badge_label.add_theme_font_override("font", _font_bold)
 	_coach_badge_label.add_theme_font_size_override("font_size", 9)
-	_coach_badge_label.add_theme_color_override("font_color", Color("#38BDF8"))
-	coach_hbox.add_child(_coach_badge_label)
+	_coach_badge_label.add_theme_color_override("font_color", Color("#0284C7"))
+	coach_top.add_child(_coach_badge_label)
 
 	_coach_msg_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_coach_msg_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_coach_msg_label.add_theme_font_override("font", _font_bold)
 	_coach_msg_label.add_theme_font_size_override("font_size", 9)
-	_coach_msg_label.add_theme_color_override("font_color", Color("#F8FAFC"))
-	coach_hbox.add_child(_coach_msg_label)
+	_coach_msg_label.add_theme_color_override("font_color", Color("#0F172A"))
+	coach_top.add_child(_coach_msg_label)
 
-	_coach_accept_btn.text = "수락" if _is_mobile_ui() else "[Tab] 수락"
-	InputHandler.ensure_touch_target(_coach_accept_btn, 64.0, 18.0)
+	var coach_bot: HBoxContainer = HBoxContainer.new()
+	coach_bot.add_theme_constant_override("separation", 6)
+	coach_vbox.add_child(coach_bot)
+
+	_coach_progress.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_coach_progress.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_coach_progress.custom_minimum_size = Vector2(0, 4)
+	_coach_progress.max_value = 7.5
+	_coach_progress.value = 7.5
+	_coach_progress.show_percentage = false
+	coach_bot.add_child(_coach_progress)
+
+	_coach_accept_btn.text = "그렇게 하자!" if _is_mobile_ui() else "그렇게 하자! [Tab]"
+	InputHandler.ensure_touch_target(_coach_accept_btn, 88.0, 22.0)
 	_coach_accept_btn.add_theme_font_override("font", _font_bold)
 	_coach_accept_btn.add_theme_font_size_override("font_size", 8)
 	_coach_accept_btn.pressed.connect(_on_accept_coach_advice)
 	_style_button(_coach_accept_btn, true)
-	coach_hbox.add_child(_coach_accept_btn)
+	coach_bot.add_child(_coach_accept_btn)
 
-	_coach_progress.custom_minimum_size = Vector2(0, 3)
-	_coach_progress.max_value = 7.5
-	_coach_progress.value = 7.5
-	_coach_progress.show_percentage = false
-	coach_vbox.add_child(_coach_progress)
+	_coach_dismiss_btn.text = "보류"
+	InputHandler.ensure_touch_target(_coach_dismiss_btn, 44.0, 22.0)
+	_coach_dismiss_btn.add_theme_font_override("font", _font_bold)
+	_coach_dismiss_btn.add_theme_font_size_override("font_size", 8)
+	_coach_dismiss_btn.pressed.connect(func() -> void:
+		_play_sfx("play_click")
+		_coach_panel.visible = false
+		_active_advice_action = ""
+	)
+	_style_button(_coach_dismiss_btn, false)
+	coach_bot.add_child(_coach_dismiss_btn)
 
 	# 3. 하단 전술 HUD (전체 폭 하단 고정)
 	_bottom_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -520,17 +552,20 @@ func _build_ui_layout() -> void:
 
 
 func _build_timeout_popup() -> void:
-	_timeout_popup.set_anchors_preset(Control.PRESET_CENTER)
-	_timeout_popup.offset_left = -174.0
-	_timeout_popup.offset_right = 174.0
-	_timeout_popup.offset_top = -112.0
+	# 우측(어웨이) 영역에 작전타임 지시 패널을 배치하고, 좌측 코트의 홈 허들·밀대 스태프 연출이 선명하게 보이도록 어두운 딤머를 제거
+	_timeout_popup.anchor_left = 1.0
+	_timeout_popup.anchor_right = 1.0
+	_timeout_popup.anchor_top = 0.5
+	_timeout_popup.anchor_bottom = 0.5
+	_timeout_popup.offset_left = -290.0
+	_timeout_popup.offset_right = -10.0
+	_timeout_popup.offset_top = -114.0
 	_timeout_popup.offset_bottom = 112.0
 	_timeout_popup.visible = false
 	_timeout_popup.z_index = 66
 	_timeout_popup.add_theme_stylebox_override("panel", ThemePreset.make_modal_style(
 		preset, Color("#FFFDF7"), Color("#0284C7")
 	))
-	ThemePreset.attach_modal_dimmer(_timeout_popup, 0.72)
 	add_child(_timeout_popup)
 
 	var vbox: VBoxContainer = VBoxContainer.new()
@@ -542,7 +577,7 @@ func _build_timeout_popup() -> void:
 	vbox.add_child(hdr)
 
 	var title: Label = Label.new()
-	title.text = "⏱ 작전타임 · 5랠리 긴급 지시"
+	title.text = "⏱ 작전타임 · 5랠리 전술 지시"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ThemePreset.apply_font_token(title, "heading", 10)
 	title.add_theme_color_override("font_color", Color("#FFFFFF"))
@@ -557,9 +592,9 @@ func _build_timeout_popup() -> void:
 	for sp in specs:
 		var btn: Button = Button.new()
 		btn.text = str(sp["label"])
-		InputHandler.ensure_touch_target(btn, 316.0, 26.0)
+		InputHandler.ensure_touch_target(btn, 256.0, 26.0)
 		btn.add_theme_font_override("font", _font_bold)
-		btn.add_theme_font_size_override("font_size", 9)
+		btn.add_theme_font_size_override("font_size", 8)
 		_style_button(btn, false)
 		var instr_id: String = str(sp["id"])
 		btn.pressed.connect(func() -> void: _execute_timeout_instruction(instr_id))
@@ -987,8 +1022,8 @@ func _check_opponent_weak_blocker_advice() -> void:
 			_last_weak_advice_set = e.set_num
 			var pname: String = str((e.players_db.get(pid, {}) as Dictionary).get("name", pid))
 			_show_coach_advice(
-				"🛡️ 블로킹 약점",
-				"상대 전위에 %s(이)가 올라왔습니다! [스트레이트]로 전환할까요?" % pname,
+				"💡 수석코치 조언",
+				"감독님, 상대 %s 블로킹이 낮아요! 스트레이트로 공략할까요?" % pname,
 				"attack_straight"
 			)
 			return
@@ -1007,14 +1042,18 @@ func _show_coach_advice(badge: String, msg: String, action_id: String) -> void:
 
 func _on_accept_coach_advice() -> void:
 	_play_sfx("play_click")
-	if _active_advice_action == "double_switch":
-		_on_double_switch_pressed()
-	elif _active_advice_action == "timeout_or_straight" or _active_advice_action == "attack_straight":
-		director.engine.tactics["attack"] = "straight"
-		_ticker_label.text = "수석코치 조언 수락! 공격 코스를 [스트레이트]로 전환했습니다."
-		_refresh_tactic_buttons()
+	var action_taken: String = _active_advice_action
 	_coach_panel.visible = false
 	_active_advice_action = ""
+	if action_taken == "double_switch":
+		_on_double_switch_pressed()
+	elif action_taken == "open_sub":
+		_open_sub_drawer()
+	elif action_taken == "timeout_or_straight" or action_taken == "attack_straight":
+		director.engine.tactics["attack"] = "straight"
+		_ticker_label.text = "수석코치 조언 수락! 공격 코스를 [스트레이트]로 전환했습니다."
+		court_renderer.trigger_coach_callout("좋아! 스트레이트 집중 공략해!", "shout", 1.7)
+		_refresh_tactic_buttons()
 
 
 func _open_timeout_popup() -> void:
@@ -1026,16 +1065,23 @@ func _open_timeout_popup() -> void:
 	input_handler.overlay_open = true
 	_sub_drawer.visible = false
 	_timeout_popup.visible = true
+	court_renderer.set_timeout_mode(true)
 
 
 func _execute_timeout_instruction(instr_id: String) -> void:
 	_play_sfx("play_whistle")
+	var shout_map: Dictionary = {
+		"receive_defense": "모두 자세 낮춰! 리시브부터 잡는다!",
+		"wing_ace": "에이스에게 올려! 과감하게 뚫어!",
+		"block_wall": "손 모아! 중앙 블로킹 벽 세워!",
+		"mental_care": "숨 고르고 집중! 우리 페이스야!"
+	}
 	if director.engine.call_timeout("home", instr_id):
 		_ticker_label.text = "작전타임 발동! 아군 흔들림 0 초기화 & 긴급 전술 버프(5랠리) 적용"
 		_refresh_tactic_buttons()
 		_refresh_scoreboard()
 		court_renderer.trigger_cutin("TIME OUT!", "전원 흔들림 0 초기화 · 5랠리 전술 버프", Color("#06B6D4"), 1.05)
-		court_renderer.trigger_coach_callout("작전 타임! 흔들림 회복!", "shout", 1.8)
+		court_renderer.trigger_coach_callout(str(shout_map.get(instr_id, "작전 타임! 흔들림 회복!")), "shout", 1.8)
 	_close_overlays()
 
 
@@ -1316,6 +1362,7 @@ func _refresh_sub_drawer() -> void:
 			if bool(res.get("ok", false)):
 				_play_sfx("play_click")
 				court_renderer.trigger_cutin("SUBSTITUTION!", msg_txt, Color("#10B981"), 0.85)
+				court_renderer.trigger_coach_callout("선수 교체 투입! 분위기 바꿔보자!", "shout", 1.7)
 			_refresh_tactic_buttons()
 			_refresh_sub_drawer()
 			court_renderer.queue_redraw()
@@ -1331,6 +1378,7 @@ func _close_overlays() -> void:
 		return
 	var was_any_open: bool = _timeout_popup.visible or _sub_drawer.visible or _intermission_panel.visible
 	_timeout_popup.visible = false
+	court_renderer.set_timeout_mode(false)
 	_sub_drawer.visible = false
 	_intermission_panel.visible = false
 	_return_to_intermission = false
@@ -1462,12 +1510,24 @@ func _cycle_tactic(key: String) -> void:
 	var next_val: String = str(list[(idx + 1) % list.size()])
 	director.engine.tactics[key] = next_val
 	var shout_labels: Dictionary = {
-		"serve": {"auto": "서브: 기본!", "target": "목적타 서브!", "power": "강서브 지시!"},
-		"attack": {"auto": "공격: 자유!", "cross": "크로스 공격!", "straight": "스트레이트 공격!"},
-		"block": {"auto": "블록: 표준!", "commit": "선점 블로킹!", "delay": "리딩 블록 집중!"}
+		"serve": {
+			"auto": "서브 자율 배분! 코스 섞어!",
+			"target": "리시버 빈틈 노려! 목적타 서브!",
+			"power": "풀스윙 강서브로 흔들어!"
+		},
+		"attack": {
+			"auto": "세터 판단대로 자유롭게!",
+			"cross": "수비 빈자리! 크로스 강타!",
+			"straight": "블로킹 옆 뚫어! 스트레이트!"
+		},
+		"block": {
+			"auto": "표준 2인 블로킹 맞춰!",
+			"commit": "상대 속공 먼저 따라붙어!",
+			"delay": "공 보고 뛰어! 리딩 블로킹!"
+		}
 	}
 	var shout_txt: String = str((shout_labels.get(key, {}) as Dictionary).get(next_val, "전술 변경!"))
-	court_renderer.trigger_coach_callout(shout_txt, "shout", 1.5)
+	court_renderer.trigger_coach_callout(shout_txt, "shout", 1.7)
 	_refresh_tactic_buttons()
 	court_renderer.queue_redraw()
 
@@ -1479,6 +1539,7 @@ func _on_double_switch_pressed() -> void:
 	_ticker_label.text = msg_txt
 	if bool(res.get("ok", false)):
 		court_renderer.trigger_cutin("DOUBLE SWITCH!", msg_txt, Color("#38BDF8"), 0.85)
+		court_renderer.trigger_coach_callout("더블 스위치 가동! 전위 공격 강화!", "shout", 1.8)
 	_refresh_tactic_buttons()
 	court_renderer.queue_redraw()
 

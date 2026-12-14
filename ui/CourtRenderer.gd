@@ -123,6 +123,7 @@ var _callouts: Dictionary = {
 var _last_drawn_players: Array[Dictionary] = []
 var _nameplate_items: Array[Dictionary] = []
 var _showcase_frozen: bool = false
+var _showcase_use_norm: bool = false
 
 var _ref_signal_team: String = ""
 var _ref_signal_timer: float = 0.0
@@ -134,6 +135,32 @@ var _away_coach_pose: String = "idle"
 var _away_coach_pose_timer: float = 0.0
 var _away_coach_callout_text: String = ""
 var _away_coach_callout_timer: float = 0.0
+var _home_coach_x: float = 54.0
+var _home_coach_target_x: float = 54.0
+var _home_coach_dir: float = 1.0
+var _home_coach_pace_timer: float = 1.8
+var _coach_auto_shout_timer: float = 4.2
+var _away_coach_x: float = 586.0
+var _away_coach_target_x: float = 586.0
+var _away_coach_dir: float = -1.0
+var _away_coach_pace_timer: float = 2.2
+
+var _celebration_team: String = ""
+var _celebration_timer: float = 0.0
+var _celebration_lines: Dictionary = {}
+var _loser_callout: Dictionary = {}
+
+var _timeout_active: bool = false
+var _timeout_anim_time: float = 0.0
+var _timeout_bubble_timer: float = 0.0
+var _timeout_bubble_step: int = 0
+var _timeout_home_pids: Array[String] = []
+var _timeout_huddle_pos: Dictionary = {}
+var _timeout_moppers: Array[Dictionary] = []
+
+var _placed_nameplates: Array[Rect2] = []
+static var _ad_banner_checked: bool = false
+static var _ad_banner_textures: Array = []
 
 var _shake_timer: float = 0.0
 var _shake_duration: float = 0.15
@@ -192,6 +219,183 @@ func trigger_coach_callout(text: String, pose: String = "shout", duration: float
 	_coach_pose = pose
 	_coach_pose_timer = maxf(0.4, duration)
 	queue_redraw()
+
+
+func set_timeout_mode(active: bool) -> void:
+	_timeout_active = active
+	if active:
+		_timeout_anim_time = 0.0
+		_timeout_bubble_timer = 0.0
+		_timeout_bubble_step = 0
+		_timeout_home_pids.clear()
+		_timeout_huddle_pos.clear()
+		if engine != null:
+			var h_court: Array[String] = engine.home_rot.get_active_court_ids(engine.players_db, engine.serving_team == "home")
+			var center_pt: Vector2 = Vector2(148.0, 202.0)
+			var angles: Array[float] = [-1.25, -0.55, 0.15, 0.85, 1.55, 2.45]
+			for i in range(mini(6, h_court.size())):
+				var pid: String = h_court[i]
+				_timeout_home_pids.append(pid)
+				var ang: float = angles[i % angles.size()]
+				var rx: float = 38.0
+				var ry: float = 34.0
+				var pt: Vector2 = center_pt + Vector2(cos(ang) * rx, sin(ang) * ry)
+				_timeout_huddle_pos[pid] = Vector2(clampf(pt.x, 114.0, 198.0), clampf(pt.y, 150.0, 240.0))
+		_timeout_moppers = [
+			{"id": "mop1", "x": 248.0, "base_y": 140.0, "x_min": 218.0, "x_max": 312.0, "speed": 1.7, "phase": 0.2, "dir": 1.0, "shirt": Color("#0D9488"), "hair": 0, "hair_col": Color("#1E2430")},
+			{"id": "mop2", "x": 292.0, "base_y": 214.0, "x_min": 236.0, "x_max": 318.0, "speed": 2.0, "phase": 1.8, "dir": -1.0, "shirt": Color("#0284C7"), "hair": 2, "hair_col": Color("#5C3622")}
+		]
+	else:
+		_timeout_home_pids.clear()
+		_timeout_huddle_pos.clear()
+		_timeout_moppers.clear()
+	queue_redraw()
+
+
+func setup_timeout_showcase(step_time: float = 0.85) -> void:
+	_showcase_frozen = true
+	_showcase_use_norm = false
+	set_timeout_mode(true)
+	_update_timeout_visuals(step_time)
+	queue_redraw()
+
+
+func setup_celebration_showcase(winner_team: String = "home", reason: String = "강스파이크 득점!!") -> void:
+	_showcase_frozen = true
+	_showcase_use_norm = true
+	_timeout_active = false
+	_choreography_active = false
+	_anim_time = 0.72
+	_player_jumps.clear()
+	_player_poses.clear()
+	_callouts.clear()
+	_ref_signal_team = winner_team
+	_ref_signal_timer = 1.35
+	_coach_pose = "cheer" if winner_team == "home" else "frustrated"
+	_coach_pose_timer = 1.25
+	_coach_callout_text = "잘했어! 그대로 몰아붙여!" if winner_team == "home" else "괜찮아! 리시브부터 다시!"
+	_coach_callout_timer = 1.4
+	_start_point_celebration(winner_team, reason)
+	if engine != null:
+		var h_court: Array[String] = engine.home_rot.get_active_court_ids(engine.players_db, engine.serving_team == "home")
+		var a_court: Array[String] = engine.away_rot.get_active_court_ids(engine.players_db, engine.serving_team == "away")
+		var w_court: Array[String] = h_court if winner_team == "home" else a_court
+		var cx: float = -0.48 if winner_team == "home" else 0.48
+		for i in range(mini(6, w_court.size())):
+			var pid: String = w_court[i]
+			var ang: float = (TAU / 6.0) * float(i) + 0.35
+			_player_norm_pos[pid] = Vector2(cx + cos(ang) * 0.22, 0.50 + sin(ang) * 0.27)
+			_player_poses[pid] = "block" if (i % 2 == 0) else "idle"
+			_player_jumps[pid] = 5.5 if (i % 2 == 0) else 2.5
+	_ball_target = _court_point(0.65 if winner_team == "home" else -0.65, 0.52)
+	_ball_start = _ball_target
+	_ball_t = 1.0
+	_ball_active = false
+	_bounce_active = false
+	_impact_pos = _ball_target
+	_impact_timer = 0.45
+	queue_redraw()
+
+
+func _update_timeout_visuals(delta: float) -> void:
+	_timeout_anim_time += delta
+	_timeout_bubble_timer += delta
+	if _timeout_bubble_timer >= 1.85:
+		_timeout_bubble_timer = 0.0
+		_timeout_bubble_step = (_timeout_bubble_step + 1) % 3
+	for mp_var in _timeout_moppers:
+		var mp: Dictionary = mp_var as Dictionary
+		var spd: float = float(mp.get("speed", 1.7))
+		var ph: float = float(mp.get("phase", 0.0))
+		var xmin: float = float(mp.get("x_min", 190.0))
+		var xmax: float = float(mp.get("x_max", 310.0))
+		var s_val: float = sin(_timeout_anim_time * spd + ph)
+		var u: float = 0.5 + 0.5 * s_val
+		var prev_x: float = float(mp.get("x", xmin))
+		var nx: float = lerpf(xmin, xmax, u)
+		mp["x"] = nx
+		mp["dir"] = 1.0 if (nx - prev_x) >= 0.0 else -1.0
+
+
+func _start_point_celebration(winner_team: String, reason: String) -> void:
+	_celebration_team = winner_team
+	_celebration_timer = 1.02
+	_celebration_lines.clear()
+	_loser_callout.clear()
+	if playback_speed >= 2.9 or engine == null:
+		return
+	var w_court: Array[String] = engine.home_rot.get_active_court_ids(engine.players_db, engine.serving_team == "home") if winner_team == "home" else engine.away_rot.get_active_court_ids(engine.players_db, engine.serving_team == "away")
+	var l_team: String = "away" if winner_team == "home" else "home"
+	var l_court: Array[String] = engine.home_rot.get_active_court_ids(engine.players_db, engine.serving_team == "home") if l_team == "home" else engine.away_rot.get_active_court_ids(engine.players_db, engine.serving_team == "away")
+	var pool: Array[String] = ["나이스 킬!!", "토스 완벽했어!", "한 점 더 가자!!"]
+	if reason.find("블로킹") != -1:
+		pool = ["나이스 블로킹!!", "철벽 수비!!", "완벽히 막았어!"]
+	elif reason.find("서브 에이스") != -1:
+		pool = ["서브 에이스!!", "코스 미쳤다!", "흐름 탔다!!"]
+	elif reason.find("범실") != -1 or reason.find("아웃") != -1:
+		pool = ["집중력 좋아!", "우리 흐름이야!", "하나씩 차분히!"]
+	var indices: Array[int] = [3, 0, 2]
+	var delays: Array[float] = [0.0, 0.14, 0.28]
+	for k in range(mini(indices.size(), w_court.size())):
+		var idx: int = indices[k]
+		if idx < w_court.size():
+			_celebration_lines[w_court[idx]] = {
+				"text": pool[k % pool.size()],
+				"delay": delays[k]
+			}
+	if not l_court.is_empty():
+		var l_idx: int = 5 if l_court.size() > 5 else 0
+		_loser_callout = {
+			"pid": l_court[l_idx],
+			"team": l_team,
+			"text": "괜찮아, 다음 거!",
+			"delay": 0.18
+		}
+
+
+func _trigger_periodic_coach_order() -> void:
+	if engine == null or _coach_callout_timer > 0.0:
+		return
+	var msg: String = "커버 바짝 붙어! 놓치지 마!"
+	var h_court: Array[String] = engine.home_rot.get_active_court_ids(engine.players_db, engine.serving_team == "home")
+	var low_stam: bool = false
+	for pid in h_court:
+		var p: Dictionary = engine.players_db.get(pid, {}) as Dictionary
+		if float(p.get("stamina", 100.0)) < 48.0:
+			low_stam = true
+			break
+	if low_stam:
+		msg = "체력 떨어졌어! 2단 연결 침착하게!"
+	elif engine.away_streak >= 2:
+		msg = "흐름 끊자! 리시브 자세 낮춰!"
+	elif engine.home_score >= engine.away_score + 3:
+		msg = "좋아! 이 템포 그대로 밀어붙여!"
+	else:
+		var tac: Dictionary = engine.tactics
+		var s_mode: String = str(tac.get("serve", "auto"))
+		var a_mode: String = str(tac.get("attack", "auto"))
+		var b_mode: String = str(tac.get("block", "auto"))
+		var candidates: Array[String] = []
+		if s_mode == "power":
+			candidates.append("강서브로 상대 리시브 라인 흔들어!")
+		elif s_mode == "target":
+			candidates.append("리시버 빈틈 노려서 목적타 서브!")
+		if a_mode == "straight":
+			candidates.append("블록 옆 비었어! 스트레이트 노려!")
+		elif a_mode == "cross":
+			candidates.append("각도 깊게! 크로스 코스 공략!")
+		if b_mode == "commit":
+			candidates.append("상대 속공 먼저 따라붙어!")
+		elif b_mode == "delay":
+			candidates.append("공 끝까지 보고 리딩 블로킹!")
+		if candidates.is_empty():
+			candidates = [
+				"블로커 손끝 보고 침착하게 처리해!",
+				"세터! 토스 높게 띄워줘!",
+				"커버 바짝 붙어! 수비 집중!"
+			]
+		msg = candidates[randi() % candidates.size()]
+	trigger_coach_callout(msg, "shout", 1.9)
 
 
 func is_cutin_active() -> bool:
@@ -281,6 +485,14 @@ func bind_engine(p_engine: MatchEngine) -> void:
 	_rally_queue.clear()
 	_active_beat = {}
 	_choreography_active = false
+	_celebration_team = ""
+	_celebration_timer = 0.0
+	_celebration_lines.clear()
+	_loser_callout.clear()
+	_timeout_active = false
+	_timeout_home_pids.clear()
+	_timeout_huddle_pos.clear()
+	_timeout_moppers.clear()
 	queue_redraw()
 
 
@@ -316,8 +528,51 @@ func get_player_at_point(screen_pos: Vector2) -> Dictionary:
 
 
 func _process(delta: float) -> void:
-	if _showcase_frozen or playback_speed <= 0.0:
+	if _showcase_frozen:
 		return
+	if _timeout_active:
+		_update_timeout_visuals(delta)
+		queue_redraw()
+		return
+	if playback_speed <= 0.0:
+		return
+
+	if _celebration_timer > 0.0:
+		_celebration_timer = maxf(0.0, _celebration_timer - delta)
+		if _celebration_timer <= 0.0:
+			_celebration_team = ""
+			_celebration_lines.clear()
+			_loser_callout.clear()
+
+	# 홈/원정 감독 터치라인 좌우 순찰 및 자발적 전술 지시
+	_home_coach_pace_timer -= delta
+	if _home_coach_pace_timer <= 0.0:
+		_home_coach_pace_timer = randf_range(1.6, 2.8)
+		_home_coach_target_x = randf_range(34.0, 128.0)
+	var h_dx: float = _home_coach_target_x - _home_coach_x
+	if absf(h_dx) > 1.5:
+		var step_h: float = signf(h_dx) * minf(absf(h_dx), 36.0 * delta)
+		_home_coach_x += step_h
+		_home_coach_dir = signf(h_dx)
+	else:
+		_home_coach_dir = 1.0
+
+	_away_coach_pace_timer -= delta
+	if _away_coach_pace_timer <= 0.0:
+		_away_coach_pace_timer = randf_range(1.8, 3.0)
+		_away_coach_target_x = randf_range(512.0, 606.0)
+	var a_dx: float = _away_coach_target_x - _away_coach_x
+	if absf(a_dx) > 1.5:
+		var step_a: float = signf(a_dx) * minf(absf(a_dx), 34.0 * delta)
+		_away_coach_x += step_a
+		_away_coach_dir = signf(a_dx)
+	else:
+		_away_coach_dir = -1.0
+
+	_coach_auto_shout_timer -= delta
+	if _coach_auto_shout_timer <= 0.0:
+		_coach_auto_shout_timer = randf_range(5.0, 7.5)
+		_trigger_periodic_coach_order()
 
 	if _ref_signal_timer > 0.0:
 		_ref_signal_timer = maxf(0.0, _ref_signal_timer - delta)
@@ -522,6 +777,12 @@ func _process(delta: float) -> void:
 ## 하이라이트 프리뷰/스크린샷용 결정론적 랠리 프레임 세팅
 func setup_showcase_freeze_frame(show_all_statuses: bool = false) -> void:
 	_showcase_frozen = true
+	_showcase_use_norm = false
+	_timeout_active = false
+	_celebration_team = ""
+	_celebration_timer = 0.0
+	_celebration_lines.clear()
+	_loser_callout.clear()
 	_anim_time = 0.65
 	_player_jumps.clear()
 	_player_poses.clear()
@@ -699,6 +960,7 @@ func _on_rally_scored(winner_team: String, h: int, a: int, reason: String) -> vo
 	_coach_pose_timer = 1.25
 	_away_coach_pose = "cheer" if winner_team == "away" else "frustrated"
 	_away_coach_pose_timer = 1.25
+	_start_point_celebration(winner_team, reason)
 	if winner_team == "away" and (a % 3 == 0 or reason.find("블로킹") != -1 or reason.find("에이스") != -1):
 		_away_coach_callout_text = "좋아! 이 기세 유지!" if a % 2 == 0 else "수비 라인 유지해!"
 		_away_coach_callout_timer = 1.4
@@ -1015,7 +1277,7 @@ func _play_beat(beat: Dictionary) -> void:
 
 	else:
 		# "score"
-		_beat_duration = 0.62
+		_beat_duration = 0.94
 		_beat_launch_delay = 0.0
 		_beat_launched = true
 		_beat_pending_callout = {}
@@ -1029,6 +1291,7 @@ func _play_beat(beat: Dictionary) -> void:
 		_away_coach_pose_timer = 1.25
 		var a_sc: int = int(beat.get("away_score", 0))
 		var b_rsn: String = str(beat.get("reason", ""))
+		_start_point_celebration(winner_team, b_rsn)
 		if winner_team == "away" and (a_sc % 3 == 0 or b_rsn.find("블로킹") != -1 or b_rsn.find("에이스") != -1):
 			_away_coach_callout_text = "좋아! 이 기세 유지!" if a_sc % 2 == 0 else "수비 라인 유지해!"
 			_away_coach_callout_timer = 1.4
@@ -1120,14 +1383,18 @@ func _update_all_player_targets(delta: float) -> void:
 			var ty: float = base.y
 			var ph_off: float = float(abs(pid.hash()) % 7)
 
-			if _choreography_active and b_type != "":
-				if b_type == "score":
-					if team == b_winner:
-						tx *= 0.84
-						ty = lerpf(ty, 0.5, 0.25)
-						if not _player_motion.has(pid) and not _player_jumps.has(pid):
-							_player_jumps[pid] = absf(sin(_anim_time * 12.0 + ph_off)) * 5.0
-				elif pid == b_actor:
+			if (_celebration_timer > 0.0 and _celebration_team != "") or (_choreography_active and b_type == "score"):
+				var c_team: String = _celebration_team if _celebration_team != "" else b_winner
+				if team == c_team:
+					var h_cx: float = -0.44 if team == "home" else 0.44
+					var ang: float = (TAU / 6.0) * float(slot_idx) + 0.35
+					tx = h_cx + cos(ang) * 0.16
+					ty = 0.50 + sin(ang) * 0.21
+					if not _player_motion.has(pid) and not _player_jumps.has(pid):
+						_player_jumps[pid] = absf(sin(_anim_time * 13.0 + ph_off)) * 6.0
+						_player_poses[pid] = "block" if ((int(_anim_time * 4.0) + slot_idx) % 2 == 0) else "idle"
+			elif _choreography_active and b_type != "":
+				if pid == b_actor:
 					if b_type == "serve":
 						tx = 0.94 * sign_x
 					elif b_type == "receive" or b_type == "dig":
@@ -1178,16 +1445,21 @@ func _draw() -> void:
 	draw_set_transform(shake_offset, 0.0, Vector2.ONE)
 	_draw_arena_backdrop(char_style)
 	_draw_stadium_scoreboard()
+	_draw_arena_ad_boards()
 	_draw_court_surface(char_style)
-	_draw_referee_and_stand()
 	_draw_impact_ring(char_style)
 	_draw_players_and_net(char_style)
-	_draw_player_nameplates()
-	_draw_ball_and_trajectory(char_style)
-	_draw_particles()
+	if not _timeout_active:
+		_draw_ball_and_trajectory(char_style)
+		_draw_particles()
 	_draw_sideline_coaches()
+	_draw_referee_and_stand()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	_draw_dual_channel_callouts(char_style)
+	if _timeout_active:
+		_draw_timeout_huddle_dialogue()
+	else:
+		_draw_dual_channel_callouts(char_style)
+		_draw_celebration_bubbles()
 	_draw_cutin_banner()
 
 
@@ -1364,6 +1636,13 @@ func _draw_court_surface(char_style: String) -> void:
 func _draw_players_and_net(char_style: String) -> void:
 	_last_drawn_players.clear()
 	_nameplate_items.clear()
+	_placed_nameplates = [
+		Rect2(CENTER_X - 28.0, 248.0, 56.0, 44.0),
+		Rect2(_home_coach_x - 24.0, 246.0, 48.0, 46.0),
+		Rect2(_away_coach_x - 24.0, 246.0, 48.0, 46.0)
+	]
+	if _timeout_active:
+		_placed_nameplates.append(Rect2(90.0, 212.0, 56.0, 62.0))
 	var h_court: Array[String] = []
 	var a_court: Array[String] = []
 	var h_serving: bool = true
@@ -1375,7 +1654,7 @@ func _draw_players_and_net(char_style: String) -> void:
 		a_court = engine.away_rot.get_active_court_ids(engine.players_db, not h_serving)
 
 		# 목적타 서브 지정 시 상대 후위(0, 4, 5) 중 최저 리시브 선수 탐색
-		if str(engine.tactics.get("serve", "auto")) == "target" and a_court.size() >= 6:
+		if not _timeout_active and str(engine.tactics.get("serve", "auto")) == "target" and a_court.size() >= 6:
 			var min_rcv: float = 999.0
 			for b_idx in [0, 4, 5]:
 				var cand: String = a_court[b_idx]
@@ -1387,15 +1666,20 @@ func _draw_players_and_net(char_style: String) -> void:
 	var draw_list: Array[Dictionary] = []
 	for idx in range(mini(6, h_court.size())):
 		var pid: String = h_court[idx]
-		var pos: Vector2 = _get_slot_screen_pos("home", idx, pid)
-		draw_list.append({"team": "home", "pid": pid, "pos": pos, "slot": idx, "weak_blk": false, "is_target": false})
+		var pos: Vector2 = (_timeout_huddle_pos[pid] as Vector2) if (_timeout_active and _timeout_huddle_pos.has(pid)) else _get_slot_screen_pos("home", idx, pid)
+		draw_list.append({"kind": "player", "team": "home", "pid": pid, "pos": pos, "slot": idx, "weak_blk": false, "is_target": false})
 
 	for idx in range(mini(6, a_court.size())):
 		var pid: String = a_court[idx]
-		var pos: Vector2 = _get_slot_screen_pos("away", idx, pid)
+		var pos: Vector2
+		if _timeout_active:
+			pos = _court_point(0.68 + float(idx % 2) * 0.14, 0.20 + float(idx) * 0.12)
+		else:
+			pos = _get_slot_screen_pos("away", idx, pid)
 		var is_front: bool = (idx == 1 or idx == 2 or idx == 3)
-		var weak_blk: bool = is_front and engine != null and engine.get_effective_stat(pid, "blk") < 55.0
+		var weak_blk: bool = (not _timeout_active) and is_front and engine != null and engine.get_effective_stat(pid, "blk") < 55.0
 		draw_list.append({
+			"kind": "player",
 			"team": "away",
 			"pid": pid,
 			"pos": pos,
@@ -1404,10 +1688,22 @@ func _draw_players_and_net(char_style: String) -> void:
 			"is_target": (pid == target_pid)
 		})
 
+	if _timeout_active:
+		for mp_var in _timeout_moppers:
+			var mp: Dictionary = mp_var as Dictionary
+			draw_list.append({
+				"kind": "mopper",
+				"pos": Vector2(float(mp.get("x", 240.0)), float(mp.get("base_y", 180.0))),
+				"mopper": mp
+			})
+
 	draw_list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return (a["pos"] as Vector2).y < (b["pos"] as Vector2).y
 	)
-	_last_drawn_players = draw_list
+	_last_drawn_players.clear()
+	for it in draw_list:
+		if str(it.get("kind", "player")) == "player":
+			_last_drawn_players.append(it)
 
 	var net_mid_y: float = (COURT_TOP_Y + COURT_BOT_Y) * 0.5
 	var net_drawn: bool = false
@@ -1416,14 +1712,17 @@ func _draw_players_and_net(char_style: String) -> void:
 		if not net_drawn and p_vec.y > net_mid_y:
 			_draw_net(char_style)
 			net_drawn = true
-		_draw_single_player(
-			char_style,
-			str(item["team"]),
-			str(item["pid"]),
-			p_vec,
-			bool(item["weak_blk"]),
-			bool(item["is_target"])
-		)
+		if str(item.get("kind", "player")) == "mopper":
+			_draw_single_mopper(item["mopper"] as Dictionary)
+		else:
+			_draw_single_player(
+				char_style,
+				str(item["team"]),
+				str(item["pid"]),
+				p_vec,
+				bool(item["weak_blk"]),
+				bool(item["is_target"])
+			)
 
 	if not net_drawn:
 		_draw_net(char_style)
@@ -1502,10 +1801,15 @@ func _draw_single_player(
 	var accessory: int = int(vis["accessory"])
 	var j_num: String = str(int(pdata.get("num", (pid_hash % 18) + 1)))
 
-	var jump_h: float = float(_player_jumps.get(pid, 0.0))
-	var pose: String = str(_player_poses.get(pid, "idle"))
-	var idle_bob: float = roundf(sin(_anim_time * 5.0 + float(pid_hash % 7)) * 1.0) if jump_h <= 0.1 else 0.0
+	var jump_h: float = 0.0 if _timeout_active else float(_player_jumps.get(pid, 0.0))
+	var pose: String = "idle" if _timeout_active else str(_player_poses.get(pid, "idle"))
+	var idle_bob: float = roundf(sin((_timeout_anim_time if _timeout_active else _anim_time) * 5.0 + float(pid_hash % 7)) * 1.0) if jump_h <= 0.1 else 0.0
 	var dir_x: float = 1.0 if team == "home" else -1.0
+	if _timeout_active:
+		dir_x = (1.0 if base_pos.x < 112.0 else -1.0) if team == "home" else -1.0
+	elif _celebration_timer > 0.0 and team == _celebration_team:
+		var c_pt: Vector2 = _court_point(-0.44 if team == "home" else 0.44, 0.50)
+		dir_x = 1.0 if base_pos.x <= c_pt.x else -1.0
 
 	# 선택된 선수 하이라이트 링
 	if pid != "" and pid == selected_player_id:
@@ -1564,14 +1868,9 @@ func _draw_single_player(
 		draw_rect(Rect2(base_pos.x - 7.0, base_pos.y + 3.0, 14.0, 2.0), Color("#1E293BCC"))
 		draw_rect(Rect2(base_pos.x - 7.0, base_pos.y + 3.0, 14.0 * stam_ratio, 2.0), stam_col)
 
-		_nameplate_items.append({
-			"team": team,
-			"pid": pid,
-			"role": role,
-			"name": str(pdata.get("name", pid)),
-			"base_pos": base_pos,
-			"jump_h": jump_h
-		})
+		# Y-정렬 패스 내부에서 이름표를 즉시 그려 아래쪽 캐릭터가 위쪽 캐릭터의 이름표를 자연스럽게 가림
+		if not (_timeout_active and team == "away"):
+			_draw_inline_player_nameplate(team, role, str(pdata.get("name", pid)), base_pos, jump_h)
 
 		# 4종 픽셀 상태 아이콘 (탈진 / 흔들림 / 블록약점 / 목적타)
 		_draw_sd_status_icons(sd_pos, base_pos, stamina, shake, weak_blk, is_target)
@@ -1778,79 +2077,72 @@ func _short_player_name(raw_name: String) -> String:
 	return s.substr(0, 4)
 
 
-func _draw_player_nameplates() -> void:
-	if _nameplate_items.is_empty():
-		return
-	var placed: Array[Rect2] = [
-		Rect2(10.0, 246.0, 92.0, 72.0),  # 좌하단 홈 감독 연출 영역 보호
-		Rect2(538.0, 246.0, 92.0, 72.0)  # 우하단 원정 감독 연출 영역 보호
-	]
-	for item in _nameplate_items:
-		var team: String = str(item.get("team", "home"))
-		var role: String = str(item.get("role", "OH"))
-		var sname: String = _short_player_name(str(item.get("name", "")))
-		var bp: Vector2 = item["base_pos"] as Vector2
-		var jump_h: float = float(item.get("jump_h", 0.0))
-		var full_txt: String = "%s %s" % [role, sname] if sname != "" else role
-		var accent: Color = Color("#38BDF8") if team == "home" else Color("#FB7185")
-		var f_sz: int = 7
+func _draw_inline_player_nameplate(team: String, role: String, raw_name: String, base_pos: Vector2, jump_h: float) -> void:
+	var sname: String = _short_player_name(raw_name)
+	var full_txt: String = "%s %s" % [role, sname] if sname != "" else role
+	var accent: Color = Color("#38BDF8") if team == "home" else Color("#FB7185")
+	var f_sz: int = 7
 
-		var txt_sz: Vector2 = font_bold.get_string_size(full_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, f_sz)
-		var pill_w: float = txt_sz.x + 7.0
-		var pill_h: float = 10.0
-		var candidates: Array[Vector2] = [
-			Vector2(bp.x, bp.y + 6.5),
-			Vector2(bp.x, bp.y + 16.5),
-			Vector2(bp.x, bp.y - jump_h - 33.0)
-		]
-		var chosen_rect: Rect2 = Rect2()
-		var found_free: bool = false
-		for pt in candidates:
-			var cx: float = clampf(pt.x, 12.0 + pill_w * 0.5, 628.0 - pill_w * 0.5)
-			var cy: float = clampf(pt.y, 48.0, 282.0)
-			var cand: Rect2 = Rect2(cx - pill_w * 0.5, cy, pill_w, pill_h)
-			var hits: bool = false
-			for pr in placed:
-				if cand.intersects(pr):
-					hits = true
-					break
-			if not hits:
-				chosen_rect = cand
-				found_free = true
+	var txt_sz: Vector2 = font_bold.get_string_size(full_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, f_sz)
+	var pill_w: float = txt_sz.x + 7.0
+	var pill_h: float = 10.0
+	var candidates: Array[Vector2] = [
+		Vector2(base_pos.x, base_pos.y + 6.0),
+		Vector2(base_pos.x, base_pos.y + 15.5),
+		Vector2(base_pos.x, base_pos.y - jump_h - 33.0)
+	]
+	var chosen_rect: Rect2 = Rect2()
+	var found_free: bool = false
+	for pt in candidates:
+		var cx: float = clampf(pt.x, 12.0 + pill_w * 0.5, 628.0 - pill_w * 0.5)
+		var cy: float = clampf(pt.y, 48.0, 282.0)
+		var cand: Rect2 = Rect2(cx - pill_w * 0.5, cy, pill_w, pill_h)
+		var hits: bool = false
+		for pr in _placed_nameplates:
+			if cand.intersects(pr):
+				hits = true
+				break
+		if not hits:
+			chosen_rect = cand
+			found_free = true
+			break
+
+	var draw_txt: String = full_txt
+	if not found_free:
+		draw_txt = role
+		var r_sz: Vector2 = font_bold.get_string_size(draw_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, f_sz)
+		var rw: float = r_sz.x + 6.0
+		var rx: float = clampf(base_pos.x, 12.0 + rw * 0.5, 628.0 - rw * 0.5)
+		var ry: float = clampf(base_pos.y + 6.0, 48.0, 282.0)
+		chosen_rect = Rect2(rx - rw * 0.5, ry, rw, pill_h)
+		for pr in _placed_nameplates:
+			if chosen_rect.intersects(pr):
+				chosen_rect.position.y = clampf(base_pos.y - jump_h - 33.0, 48.0, 282.0)
 				break
 
-		var draw_txt: String = full_txt
-		if not found_free:
-			# 밀집 구간에서는 포지션 배지로 축약해 겹침 원천 차단
-			draw_txt = role
-			var r_sz: Vector2 = font_bold.get_string_size(draw_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, f_sz)
-			var rw: float = r_sz.x + 6.0
-			var rx: float = clampf(bp.x, 12.0 + rw * 0.5, 628.0 - rw * 0.5)
-			var ry: float = clampf(bp.y + 6.5, 48.0, 282.0)
-			chosen_rect = Rect2(rx - rw * 0.5, ry, rw, pill_h)
-			for pr in placed:
-				if chosen_rect.intersects(pr):
-					chosen_rect.position.y = clampf(bp.y - jump_h - 33.0, 48.0, 282.0)
-					break
+	_placed_nameplates.append(chosen_rect)
+	draw_rect(chosen_rect, Color(0.06, 0.10, 0.19, 0.86))
+	draw_rect(Rect2(chosen_rect.position.x, chosen_rect.position.y, 2.0, chosen_rect.size.y), accent)
+	draw_string(font_bold, Vector2(chosen_rect.position.x + 4.0, chosen_rect.position.y + 8.0), draw_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, f_sz, Color("#F8FAFC"))
 
-		placed.append(chosen_rect)
-		draw_rect(chosen_rect, Color(0.06, 0.10, 0.19, 0.84))
-		draw_rect(Rect2(chosen_rect.position.x, chosen_rect.position.y, 2.0, chosen_rect.size.y), accent)
-		draw_string(font_bold, Vector2(chosen_rect.position.x + 4.0, chosen_rect.position.y + 8.0), draw_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, f_sz, Color("#F8FAFC"))
+
+func _draw_player_nameplates() -> void:
+	# 하위 호환용 스텁 (현재는 _draw_single_player Y-정렬 패스 내부에서 즉시 렌더)
+	pass
 
 
 func _draw_stadium_scoreboard() -> void:
-	# 상단 벽면 중앙(심판 뒤쪽, 네트 안테나 x=320 좌우 양옆으로 숫자 배치 & 우상단 패널 x>=372 회피)
-	var bx: float = 228.0
-	var by: float = 36.0
-	var bw: float = 142.0
-	var bh: float = 30.0
+	# 상단 벽면 정중앙(x=320 대칭)에 콤팩트 LED 전광판 배치
+	var bw: float = 128.0
+	var bh: float = 38.0
+	var bx: float = CENTER_X - bw * 0.5
+	var by: float = 40.0
 	var board_rect: Rect2 = Rect2(bx, by, bw, bh)
 	draw_rect(board_rect, Color("#070D19"))
 	draw_rect(board_rect, Color("#475569"), false, 1.5)
-	draw_rect(Rect2(bx + 2.0, by + 2.0, bw - 4.0, 8.0), Color("#13233F"))
-	draw_rect(Rect2(bx + 2.0, by + 11.0, 3.0, bh - 13.0), Color("#38BDF8"))
-	draw_rect(Rect2(bx + bw - 5.0, by + 11.0, 3.0, bh - 13.0), Color("#FB7185"))
+	draw_rect(Rect2(bx + 2.0, by + 2.0, bw - 4.0, 9.0), Color("#13233F"))
+	draw_rect(Rect2(bx + 2.0, by + 12.0, 3.0, bh - 14.0), Color("#38BDF8"))
+	draw_rect(Rect2(bx + bw - 5.0, by + 12.0, 3.0, bh - 14.0), Color("#FB7185"))
 
 	var set_n: int = engine.set_num if engine != null else 1
 	var h_sc: int = engine.home_score if engine != null else 0
@@ -1858,68 +2150,130 @@ func _draw_stadium_scoreboard() -> void:
 	var h_sets: int = engine.home_sets if engine != null else 0
 	var a_sets: int = engine.away_sets if engine != null else 0
 
-	draw_string(font_bold, Vector2(bx + 33.0, by + 8.5), "SET %d · ARENA" % set_n, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color("#38BDF8"))
-	draw_string(font_bold, Vector2(bx + 9.0, by + 23.0), "HOME(%d)" % h_sets, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color("#93C5FD"))
-	draw_string(_broadcast_font, Vector2(bx + 54.0, by + 24.5), "%02d" % h_sc, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#FACC15"))
-	draw_string(_broadcast_font, Vector2(bx + 97.0, by + 24.5), "%02d" % a_sc, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#FACC15"))
-	draw_string(font_bold, Vector2(bx + 116.0, by + 23.0), "(%d)AW" % a_sets, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color("#FDA4AF"))
+	var hdr_txt: String = "SET %d · RALLY ARENA" % set_n
+	var hdr_w: float = font_bold.get_string_size(hdr_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 6).x
+	draw_string(font_bold, Vector2(CENTER_X - hdr_w * 0.5, by + 9.0), hdr_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color("#38BDF8"))
+	draw_string(font_bold, Vector2(bx + 8.0, by + 20.0), "HM(%d)" % h_sets, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color("#93C5FD"))
+	draw_string(font_bold, Vector2(bx + bw - 31.0, by + 20.0), "(%d)AW" % a_sets, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color("#FDA4AF"))
+	draw_string(_broadcast_font, Vector2(CENTER_X - 38.0, by + 33.5), "%02d" % h_sc, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#FACC15"))
+	draw_string(_broadcast_font, Vector2(CENTER_X - 2.0, by + 32.5), ":", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#94A3B8"))
+	draw_string(_broadcast_font, Vector2(CENTER_X + 16.0, by + 33.5), "%02d" % a_sc, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#FACC15"))
+
+
+func _ensure_ad_banner_textures() -> void:
+	if _ad_banner_checked:
+		return
+	_ad_banner_checked = true
+	_ad_banner_textures.clear()
+	for i in range(1, 5):
+		var p: String = "res://assets/ui/ad_banner_%d.png" % i
+		if ResourceLoader.exists(p):
+			_ad_banner_textures.append(load(p))
+		else:
+			_ad_banner_textures.append(null)
+
+
+func _draw_arena_ad_boards() -> void:
+	_ensure_ad_banner_textures()
+	var ads: Array[Dictionary] = [
+		{"rect": Rect2(34.0, 52.0, 102.0, 24.0), "bg": Color("#13233F"), "stripe": Color("#38BDF8"), "title": "PIXEL VOLLEY", "sub": "PRO LEAGUE"},
+		{"rect": Rect2(146.0, 52.0, 102.0, 24.0), "bg": Color("#2A1624"), "stripe": Color("#F97316"), "title": "RALLY SPORTS", "sub": "COURT GEAR"},
+		{"rect": Rect2(392.0, 52.0, 102.0, 24.0), "bg": Color("#0F292E"), "stripe": Color("#10B981"), "title": "SKY ARENA", "sub": "OFFICIAL"},
+		{"rect": Rect2(504.0, 52.0, 102.0, 24.0), "bg": Color("#1E1B3A"), "stripe": Color("#A855F7"), "title": "DK SOFT", "sub": "MANAGER"}
+	]
+	for idx in range(ads.size()):
+		var ad: Dictionary = ads[idx]
+		var r: Rect2 = ad["rect"] as Rect2
+		var bg: Color = ad["bg"] as Color
+		var st: Color = ad["stripe"] as Color
+		# 바닥 A-프레임 받침 + 본체
+		draw_rect(Rect2(r.position.x + 2.0, r.position.y + r.size.y, r.size.x - 4.0, 3.0), Color("#0F172A99"))
+		draw_rect(r, Color("#0F172A"))
+		draw_rect(Rect2(r.position.x + 1.5, r.position.y + 1.5, r.size.x - 3.0, r.size.y - 3.0), bg)
+		draw_rect(Rect2(r.position.x + 1.5, r.position.y + 1.5, 5.0, r.size.y - 3.0), st)
+		draw_rect(Rect2(r.position.x + 1.5, r.position.y + 1.5, r.size.x - 3.0, 2.0), st.lightened(0.25))
+		draw_rect(r, Color("#475569"), false, 1.0)
+		var tex: Variant = _ad_banner_textures[idx] if idx < _ad_banner_textures.size() else null
+		if tex is Texture2D:
+			draw_texture_rect(tex as Texture2D, Rect2(r.position.x + 2.0, r.position.y + 2.0, r.size.x - 4.0, r.size.y - 4.0), false)
+		else:
+			draw_string(font_bold, Vector2(r.position.x + 11.0, r.position.y + 12.5), str(ad["title"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#F8FAFC"))
+			draw_string(font_bold, Vector2(r.position.x + 11.0, r.position.y + 20.5), str(ad["sub"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 6, st.lightened(0.3))
 
 
 func _draw_referee_and_stand() -> void:
-	var top_pt: Vector2 = _court_point(0.0, 0.0)
-	var stand_base: Vector2 = top_pt + Vector2(-12.0, 2.0)
-	var plat_y: float = stand_base.y - 12.0
+	# 코트 하단 정중앙(x=320)에 뒤통수 + 양팔 수평 시그널이 보이는 SD 주심 배치
+	var ref_x: float = CENTER_X
+	var ref_y: float = 276.0
+	var is_sig: bool = (not _timeout_active) and (_ref_signal_timer > 0.0 and _ref_signal_team != "")
+	var sig_dir: float = -1.0 if _ref_signal_team == "home" else 1.0
+	var hop_y: float = -absf(sin(_anim_time * 8.0)) * 1.5 if is_sig else 0.0
 
-	# 심판석 (전광판 숫자를 가리지 않는 컴팩트 사다리 + 발판 + 난간)
-	draw_line(stand_base + Vector2(-5.0, 0.0), Vector2(stand_base.x - 4.0, plat_y), Color("#64748B"), 2.0)
-	draw_line(stand_base + Vector2(5.0, 0.0), Vector2(stand_base.x + 4.0, plat_y), Color("#64748B"), 2.0)
-	draw_line(Vector2(stand_base.x - 4.0, stand_base.y - 6.0), Vector2(stand_base.x + 4.0, stand_base.y - 6.0), Color("#94A3B8"), 1.5)
-	draw_rect(Rect2(stand_base.x - 7.0, plat_y, 14.0, 2.5), Color("#CBD5E1"))
-	draw_rect(Rect2(stand_base.x - 7.0, plat_y, 14.0, 2.5), DUNGREED_OUTLINE, false, 1.0)
-	draw_line(Vector2(stand_base.x - 6.0, plat_y), Vector2(stand_base.x - 6.0, plat_y - 7.0), Color("#94A3B8"), 1.5)
-	draw_line(Vector2(stand_base.x + 6.0, plat_y), Vector2(stand_base.x + 6.0, plat_y - 7.0), Color("#94A3B8"), 1.5)
-	draw_line(Vector2(stand_base.x - 6.0, plat_y - 7.0), Vector2(stand_base.x + 6.0, plat_y - 7.0), Color("#CBD5E1"), 1.5)
+	# 바닥 그림자
+	draw_rect(Rect2(ref_x - 7.0, ref_y - 1.0, 14.0, 3.0), Color(0, 0, 0, 0.30))
 
-	# 실제 선수와 동일한 SD 모듈 스프라이트 기반 주심 (흰색 상의 + 네이비 포인트)
-	var ref_dir: float = -1.0 if _ref_signal_team == "home" else 1.0
-	var ref_pose: String = "set" if (_ref_signal_timer > 0.0 and _ref_signal_team != "") else "idle"
-	var ref_pos: Vector2 = Vector2(stand_base.x, plat_y)
-	CourtRenderer.draw_sd_character_sprite(
-		self,
-		ref_pos,
-		Color("#F1F5F9"),
-		Color("#94A3B8"),
-		Color("#1E293B"),
-		DUNGREED_OUTLINE,
-		Color("#F6C9A5"),
-		Color("#1E2430"),
-		ref_dir,
-		ref_pose,
-		0.88,
-		2,
-		0,
-		_anim_time,
-		false
-	)
+	var ay: float = ref_y + hop_y
+	# 하체(네이비 심판 바지 + 운동화, 1.5등신 체급 맞춤)
+	draw_rect(Rect2(ref_x - 5.0, ay - 7.0, 10.0, 7.0), DUNGREED_OUTLINE)
+	draw_rect(Rect2(ref_x - 4.0, ay - 6.0, 3.5, 4.0), Color("#1E293B"))
+	draw_rect(Rect2(ref_x + 0.5, ay - 6.0, 3.5, 4.0), Color("#1E293B"))
+	draw_rect(Rect2(ref_x - 4.0, ay - 2.0, 3.5, 1.5), Color("#E2E8F0"))
+	draw_rect(Rect2(ref_x + 0.5, ay - 2.0, 3.5, 1.5), Color("#E2E8F0"))
 
-	# 득점 시그널 방향 화살표 + 호루라기 반짝임
-	if _ref_signal_timer > 0.0 and _ref_signal_team != "":
-		var sig_dir: float = -1.0 if _ref_signal_team == "home" else 1.0
-		var ax0: float = stand_base.x + sig_dir * 8.0
-		var ax1: float = stand_base.x + sig_dir * 18.0
-		draw_line(Vector2(ax0, plat_y - 12.0), Vector2(ax1, plat_y - 15.0), DUNGREED_OUTLINE, 3.0)
-		draw_line(Vector2(ax0, plat_y - 12.0), Vector2(ax1, plat_y - 15.0), Color("#FACC15"), 1.8)
-		draw_circle(Vector2(ax1, plat_y - 15.0), 2.0, Color("#FACC15"))
-		if fmod(_ref_signal_timer, 0.4) > 0.15:
-			draw_circle(Vector2(stand_base.x, plat_y - 23.0), 2.2, Color("#FACC15"))
+	# 양팔 (대기 시 몸통 옆, 득점 시그널 시 득점 팀 방향으로 수평 길게 뻗기)
+	if is_sig:
+		var arm_x0: float = ref_x + sig_dir * 5.0
+		var arm_x1: float = ref_x + sig_dir * 17.0
+		var left_ax: float = minf(arm_x0, arm_x1)
+		draw_rect(Rect2(left_ax - 1.0, ay - 15.0, 14.0, 4.5), DUNGREED_OUTLINE)
+		draw_rect(Rect2(left_ax, ay - 14.0, 10.0, 2.5), Color("#F8FAFC"))
+		draw_rect(Rect2(arm_x1 - (2.0 if sig_dir > 0.0 else 0.0), ay - 14.0, 3.0, 2.5), Color("#F6C9A5"))
+		# 반대팔은 살짝 아래로 내린 균형 포즈
+		var opp_dir: float = -sig_dir
+		draw_rect(Rect2(ref_x + opp_dir * 6.0 - 2.0, ay - 14.0, 4.0, 7.0), DUNGREED_OUTLINE)
+		draw_rect(Rect2(ref_x + opp_dir * 6.0 - 1.0, ay - 13.0, 2.0, 4.0), Color("#F8FAFC"))
+		draw_rect(Rect2(ref_x + opp_dir * 6.0 - 1.0, ay - 9.0, 2.0, 1.5), Color("#F6C9A5"))
+		# 뻗은 손 끝 방향 LED 화살표 하이라이트
+		var pulse_x: float = ref_x + sig_dir * (20.0 + sin(_anim_time * 14.0) * 1.5)
+		draw_line(Vector2(pulse_x, ay - 12.8), Vector2(pulse_x + sig_dir * 5.0, ay - 12.8), DUNGREED_OUTLINE, 3.5)
+		draw_line(Vector2(pulse_x, ay - 12.8), Vector2(pulse_x + sig_dir * 5.0, ay - 12.8), Color("#FACC15"), 2.0)
+	else:
+		for sx_dir in [-1.0, 1.0]:
+			draw_rect(Rect2(ref_x + sx_dir * 6.0 - 2.0, ay - 14.0, 4.0, 7.0), DUNGREED_OUTLINE)
+			draw_rect(Rect2(ref_x + sx_dir * 6.0 - 1.0, ay - 13.0, 2.0, 4.0), Color("#F8FAFC"))
+			draw_rect(Rect2(ref_x + sx_dir * 6.0 - 1.0, ay - 9.0, 2.0, 1.5), Color("#F6C9A5"))
+
+	# 상체 (뒷모습 심판 흰색/실버 줄무늬 셔츠 + 네이비 칼라)
+	draw_rect(Rect2(ref_x - 6.0, ay - 16.0, 12.0, 10.0), DUNGREED_OUTLINE)
+	draw_rect(Rect2(ref_x - 5.0, ay - 15.0, 10.0, 8.0), Color("#F8FAFC"))
+	draw_rect(Rect2(ref_x - 3.0, ay - 15.0, 1.5, 8.0), Color("#CBD5E1"))
+	draw_rect(Rect2(ref_x + 1.5, ay - 15.0, 1.5, 8.0), Color("#CBD5E1"))
+	draw_rect(Rect2(ref_x - 4.0, ay - 15.0, 8.0, 2.0), Color("#1E293B"))
+
+	# 뒷모습 큰 머리 (1.5등신 비율 + 뒷목/귀 피부톤 + 짙은 머리카락 뒤통수, 눈코입 없음)
+	draw_rect(Rect2(ref_x - 3.0, ay - 16.5, 6.0, 2.0), Color("#F6C9A5"))
+	draw_rect(Rect2(ref_x - 8.0, ay - 26.5, 16.0, 11.5), DUNGREED_OUTLINE)
+	draw_rect(Rect2(ref_x - 7.0, ay - 25.5, 14.0, 9.5), Color("#1E2430"))
+	draw_rect(Rect2(ref_x - 5.0, ay - 25.5, 10.0, 3.0), Color("#334155"))
+	draw_rect(Rect2(ref_x - 6.0, ay - 18.0, 12.0, 2.0), Color("#0F172A"))
+	# 좌우 귀 디테일 + 흰색 심판 호루라기 끈
+	draw_rect(Rect2(ref_x - 8.5, ay - 21.0, 2.0, 2.5), Color("#F6C9A5"))
+	draw_rect(Rect2(ref_x + 6.5, ay - 21.0, 2.0, 2.5), Color("#F6C9A5"))
+	draw_rect(Rect2(ref_x - 1.5, ay - 17.5, 3.0, 1.5), Color("#E2E8F0"))
+
+	# 발밑 주심 배지
+	draw_rect(Rect2(ref_x - 14.0, ref_y + 2.0, 28.0, 9.5), Color(0.06, 0.10, 0.19, 0.88))
+	draw_rect(Rect2(ref_x - 14.0, ref_y + 2.0, 2.5, 9.5), Color("#FACC15"))
+	draw_string(font_bold, Vector2(ref_x - 9.0, ref_y + 9.5), "주심", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#F8FAFC"))
 
 
 func _draw_sideline_coaches() -> void:
-	# 1. 좌하단 홈 감독 (실제 선수와 동일한 SD 모듈 스프라이트 + 팀 컬러 + 고글 + 클립보드)
-	var h_x: float = 42.0
-	var c_y: float = 277.0
-	var h_hop: float = -absf(sin(_anim_time * 9.0)) * 2.5 if (_coach_pose == "cheer" and _coach_pose_timer > 0.0) else 0.0
-	var h_pose: String = "block" if (_coach_pose == "cheer" and _coach_pose_timer > 0.0) else ("receive" if (_coach_pose == "frustrated" and _coach_pose_timer > 0.0) else "idle")
+	# 1. 좌하단 홈 감독 (작전타임 시 허들 앞 x=96으로 이동, 평시 좌우 순찰)
+	var h_x: float = 96.0 if _timeout_active else _home_coach_x
+	var c_y: float = 248.0 if _timeout_active else 276.0
+	var h_dir: float = 1.0 if _timeout_active else _home_coach_dir
+	var h_hop: float = -absf(sin(_anim_time * 9.0)) * 2.5 if (not _timeout_active and _coach_pose == "cheer" and _coach_pose_timer > 0.0) else 0.0
+	var h_pose: String = "set" if (_timeout_active and _timeout_bubble_step != 1) else ("block" if (_coach_pose == "cheer" and _coach_pose_timer > 0.0) else ("receive" if (_coach_pose == "frustrated" and _coach_pose_timer > 0.0) else "idle"))
 	var h_col: Color = (preset["home_primary"] as Color).darkened(0.18)
 	var h_shad: Color = preset["home_shadow"] as Color
 	CourtRenderer.draw_sd_character_sprite(
@@ -1931,70 +2285,61 @@ func _draw_sideline_coaches() -> void:
 		DUNGREED_OUTLINE,
 		Color("#F6C9A5"),
 		Color("#1E2430"),
-		1.0,
+		h_dir,
 		h_pose,
-		1.15,
+		1.12,
 		2,
 		2,
-		_anim_time,
+		_timeout_anim_time if _timeout_active else _anim_time,
 		true
 	)
 	# 작은 작전판 소품
-	draw_rect(Rect2(h_x + 8.0, c_y + h_hop - 12.0, 5.0, 6.0), DUNGREED_OUTLINE)
-	draw_rect(Rect2(h_x + 9.0, c_y + h_hop - 11.0, 3.0, 4.0), Color("#E2A45E"))
+	var cb_x: float = h_x + (7.0 if h_dir >= 0.0 else -12.0)
+	draw_rect(Rect2(cb_x, c_y + h_hop - 12.0, 5.0, 6.0), DUNGREED_OUTLINE)
+	draw_rect(Rect2(cb_x + 1.0, c_y + h_hop - 11.0, 3.0, 4.0), Color("#E2A45E"))
 	# 발밑 홈 감독 배지
 	draw_rect(Rect2(h_x - 16.0, c_y + 2.0, 32.0, 10.0), Color(0.06, 0.10, 0.19, 0.88))
 	draw_rect(Rect2(h_x - 16.0, c_y + 2.0, 2.5, 10.0), Color("#38BDF8"))
 	draw_string(font_bold, Vector2(h_x - 11.0, c_y + 10.0), "홈 감독", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#F8FAFC"))
 
-	if _coach_callout_timer > 0.0 and _coach_callout_text != "":
-		var b_sz: Vector2 = font_bold.get_string_size(_coach_callout_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8)
-		var bw: float = b_sz.x + 12.0
-		var bx: float = 14.0
-		var by: float = c_y - 48.0
-		var brect: Rect2 = Rect2(bx, by, bw, 15.0)
-		draw_rect(brect, Color("#FFFDF7F4"))
-		draw_rect(brect, Color("#0284C7"), false, 1.5)
-		draw_string(font_bold, Vector2(bx + 6.0, by + 11.5), _coach_callout_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#0F172A"))
+	if not _timeout_active and _coach_callout_timer > 0.0 and _coach_callout_text != "":
+		var c_alpha: float = 1.0 if _showcase_frozen else clampf(_coach_callout_timer / 0.25, 0.0, 1.0)
+		_draw_speech_bubble(Vector2(h_x, c_y + h_hop - 29.0), _coach_callout_text, Color("#0284C7"), Color("#38BDF8"), Color("#0F172A"), c_alpha, 8)
 
-	# 2. 우하단 원정 감독 (대칭 배치 + 원정 팀 컬러 + SD 스프라이트)
-	var a_x: float = 598.0
-	var a_hop: float = -absf(sin(_anim_time * 9.0 + 0.6)) * 2.5 if (_away_coach_pose == "cheer" and _away_coach_pose_timer > 0.0) else 0.0
-	var a_pose: String = "block" if (_away_coach_pose == "cheer" and _away_coach_pose_timer > 0.0) else ("receive" if (_away_coach_pose == "frustrated" and _away_coach_pose_timer > 0.0) else "idle")
+	# 2. 우하단 원정 감독 (작전타임 패널 뒤를 피하거나 평시 우하단 순찰)
+	var a_x: float = _away_coach_x
+	var a_y: float = 276.0
+	var a_hop: float = -absf(sin(_anim_time * 9.0 + 0.6)) * 2.5 if (not _timeout_active and _away_coach_pose == "cheer" and _away_coach_pose_timer > 0.0) else 0.0
+	var a_pose: String = "block" if (not _timeout_active and _away_coach_pose == "cheer" and _away_coach_pose_timer > 0.0) else ("receive" if (not _timeout_active and _away_coach_pose == "frustrated" and _away_coach_pose_timer > 0.0) else "idle")
 	var a_col: Color = (preset["away_primary"] as Color).darkened(0.18)
 	var a_shad: Color = preset["away_shadow"] as Color
 	CourtRenderer.draw_sd_character_sprite(
 		self,
-		Vector2(a_x, c_y + a_hop),
+		Vector2(a_x, a_y + a_hop),
 		a_col,
 		a_shad,
 		Color("#FFFFFF"),
 		DUNGREED_OUTLINE,
 		Color("#EAB38A"),
 		Color("#5C3622"),
-		-1.0,
+		_away_coach_dir,
 		a_pose,
-		1.15,
+		1.12,
 		1,
 		0,
 		_anim_time + 0.4,
 		true
 	)
-	draw_rect(Rect2(a_x - 13.0, c_y + a_hop - 12.0, 5.0, 6.0), DUNGREED_OUTLINE)
-	draw_rect(Rect2(a_x - 12.0, c_y + a_hop - 11.0, 3.0, 4.0), Color("#E2A45E"))
-	draw_rect(Rect2(a_x - 18.0, c_y + 2.0, 36.0, 10.0), Color(0.06, 0.10, 0.19, 0.88))
-	draw_rect(Rect2(a_x - 18.0, c_y + 2.0, 2.5, 10.0), Color("#FB7185"))
-	draw_string(font_bold, Vector2(a_x - 13.0, c_y + 10.0), "원정 감독", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#F8FAFC"))
+	var acb_x: float = a_x + (7.0 if _away_coach_dir >= 0.0 else -12.0)
+	draw_rect(Rect2(acb_x, a_y + a_hop - 12.0, 5.0, 6.0), DUNGREED_OUTLINE)
+	draw_rect(Rect2(acb_x + 1.0, a_y + a_hop - 11.0, 3.0, 4.0), Color("#E2A45E"))
+	draw_rect(Rect2(a_x - 18.0, a_y + 2.0, 36.0, 10.0), Color(0.06, 0.10, 0.19, 0.88))
+	draw_rect(Rect2(a_x - 18.0, a_y + 2.0, 2.5, 10.0), Color("#FB7185"))
+	draw_string(font_bold, Vector2(a_x - 13.0, a_y + 10.0), "원정 감독", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#F8FAFC"))
 
-	if _away_coach_callout_timer > 0.0 and _away_coach_callout_text != "":
-		var ab_sz: Vector2 = font_bold.get_string_size(_away_coach_callout_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8)
-		var abw: float = ab_sz.x + 12.0
-		var abx: float = clampf(626.0 - abw, 420.0, 626.0 - abw)
-		var aby: float = c_y - 48.0
-		var abrect: Rect2 = Rect2(abx, aby, abw, 15.0)
-		draw_rect(abrect, Color("#FFFDF7F4"))
-		draw_rect(abrect, Color("#E11D48"), false, 1.5)
-		draw_string(font_bold, Vector2(abx + 6.0, aby + 11.5), _away_coach_callout_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#0F172A"))
+	if not _timeout_active and _away_coach_callout_timer > 0.0 and _away_coach_callout_text != "":
+		var ac_alpha: float = 1.0 if _showcase_frozen else clampf(_away_coach_callout_timer / 0.25, 0.0, 1.0)
+		_draw_speech_bubble(Vector2(a_x, a_y + a_hop - 29.0), _away_coach_callout_text, Color("#E11D48"), Color("#FB7185"), Color("#0F172A"), ac_alpha, 8)
 
 
 func _draw_impact_ring(char_style: String) -> void:
@@ -2008,42 +2353,195 @@ func _draw_impact_ring(char_style: String) -> void:
 		draw_string(font_bold, _impact_pos + Vector2(-12, -10), _impact_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#EF4444"))
 
 
-func _draw_dual_channel_callouts(_char_style: String) -> void:
-	# 동시 최대 2개(홈 1 · 어웨이 1)만 고정 비겹침 슬롯(y=84..96)에 출력하여 배너/네임플레이트와 절대 겹치지 않음
-	var font_size: int = 9
-	var slots: Array[Dictionary] = [
-		{"key": "home", "cx": 166.0, "y": 93.0, "accent": Color("#38BDF8")},
-		{"key": "away", "cx": 474.0, "y": 93.0, "accent": Color("#FB7185")}
+func _draw_speech_bubble(
+	anchor: Vector2,
+	txt: String,
+	border_col: Color,
+	accent_col: Color,
+	txt_col: Color,
+	alpha: float = 1.0,
+	f_sz: int = 8,
+	placed_boxes: Array[Rect2] = []
+) -> Rect2:
+	var txt_size: Vector2 = font_bold.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, f_sz)
+	var pw: float = txt_size.x + 12.0
+	var ph: float = float(f_sz) + 7.0
+	var px: float = clampf(anchor.x - pw * 0.5, 10.0, 630.0 - pw)
+	var py: float = clampf(anchor.y - ph - 5.0, 42.0, 266.0)
+	var rect: Rect2 = Rect2(px, py, pw, ph)
+	for pb in placed_boxes:
+		if rect.intersects(pb):
+			rect.position.y = maxf(42.0, pb.position.y - ph - 4.0)
+	var tip_x: float = clampf(anchor.x, rect.position.x + 6.0, rect.position.x + rect.size.x - 6.0)
+	var tip_y: float = rect.position.y + rect.size.y
+	var bg_col: Color = Color(1.0, 0.992, 0.968, 0.95 * alpha)
+	var bd: Color = Color(border_col.r, border_col.g, border_col.b, alpha)
+	var ac: Color = Color(accent_col.r, accent_col.g, accent_col.b, alpha)
+	var fg: Color = Color(txt_col.r, txt_col.g, txt_col.b, alpha)
+
+	draw_rect(rect, bg_col)
+	draw_rect(Rect2(rect.position.x, rect.position.y, 3.0, rect.size.y), ac)
+	draw_rect(rect, bd, false, 1.5)
+	var tri: PackedVector2Array = PackedVector2Array([
+		Vector2(tip_x - 3.0, tip_y - 0.5),
+		Vector2(tip_x + 3.0, tip_y - 0.5),
+		Vector2(tip_x, tip_y + 4.5)
+	])
+	draw_colored_polygon(tri, bg_col)
+	draw_line(tri[0], tri[2], bd, 1.2)
+	draw_line(tri[1], tri[2], bd, 1.2)
+	draw_string(font_bold, Vector2(rect.position.x + 7.0, rect.position.y + float(f_sz) + 3.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, f_sz, fg)
+	return rect
+
+
+func _draw_single_mopper(mp: Dictionary) -> void:
+	var mx: float = float(mp.get("x", 240.0))
+	var my: float = float(mp.get("base_y", 180.0))
+	var mdir: float = float(mp.get("dir", 1.0))
+	var bob: float = absf(sin(_timeout_anim_time * 9.0 + float(mp.get("phase", 0.0)))) * 1.2
+	var m_pos: Vector2 = Vector2(mx, my)
+
+	# 바닥 물기 닦임 궤적 & 그림자
+	draw_line(Vector2(mx - mdir * 16.0, my + 1.0), Vector2(mx + mdir * 8.0, my + 1.0), Color("#E0F2FE88"), 2.0)
+	draw_rect(Rect2(mx - 6.0, my - 1.0, 12.0, 2.5), Color(0, 0, 0, 0.25))
+
+	CourtRenderer.draw_sd_character_sprite(
+		self,
+		Vector2(mx, my - bob),
+		mp.get("shirt", Color("#0D9488")) as Color,
+		Color("#1E293B"),
+		Color("#FFFFFF"),
+		DUNGREED_OUTLINE,
+		Color("#F6C9A5"),
+		mp.get("hair_col", Color("#1E2430")) as Color,
+		mdir,
+		"receive",
+		0.90,
+		int(mp.get("hair", 0)),
+		0,
+		_timeout_anim_time,
+		true
+	)
+
+	# 픽셀 대걸레(자루 + 마이크로화이버 패드)
+	var hand_pt: Vector2 = Vector2(mx + mdir * 5.0, my - bob - 11.0)
+	var mop_foot: Vector2 = Vector2(mx + mdir * 14.0, my)
+	draw_line(hand_pt, mop_foot, DUNGREED_OUTLINE, 2.5)
+	draw_line(hand_pt, mop_foot, Color("#CBD5E1"), 1.2)
+	draw_rect(Rect2(mop_foot.x - 5.0, mop_foot.y - 2.0, 10.0, 3.5), DUNGREED_OUTLINE)
+	draw_rect(Rect2(mop_foot.x - 4.0, mop_foot.y - 1.0, 8.0, 2.0), Color("#E0F2FE"))
+
+
+func _draw_timeout_huddle_dialogue() -> void:
+	if not _timeout_active:
+		return
+	var scripts: Array[Dictionary] = [
+		{"coach": "모여! 지금 리시브 라인 좀 더 붙자!", "player": "네! 수비 간격 좁힐게요!"},
+		{"coach": "세터! 상대 미들 역동작을 노려!", "player": "알겠습니다, 속공 섞을게요!"},
+		{"coach": "체력 아끼지 말고 5랠리만 몰아치자!", "player": "할 수 있습니다! 파이팅!"}
 	]
-	for sp in slots:
-		var key: String = str(sp["key"])
+	var cur: Dictionary = scripts[_timeout_bubble_step % scripts.size()]
+	var placed: Array[Rect2] = []
+	var c_box: Rect2 = _draw_speech_bubble(
+		Vector2(96.0, 248.0 - 30.0),
+		str(cur["coach"]),
+		Color("#0284C7"),
+		Color("#38BDF8"),
+		Color("#0F172A"),
+		1.0,
+		8,
+		placed
+	)
+	placed.append(c_box)
+	if not _timeout_home_pids.is_empty():
+		var talk_idx: int = _timeout_bubble_step % _timeout_home_pids.size()
+		var talk_pid: String = _timeout_home_pids[talk_idx]
+		var p_pos: Vector2 = _timeout_huddle_pos.get(talk_pid, Vector2(174.0, 198.0)) as Vector2
+		_draw_speech_bubble(
+			p_pos + Vector2(0.0, -28.0),
+			str(cur["player"]),
+			Color("#0EA5E9"),
+			Color("#06B6D4"),
+			Color("#0F172A"),
+			1.0,
+			8,
+			placed
+		)
+
+
+func _draw_celebration_bubbles() -> void:
+	if _celebration_timer <= 0.0 or _celebration_team == "":
+		return
+	var elapsed: float = 1.02 - _celebration_timer
+	var placed: Array[Rect2] = []
+	for pid_var in _celebration_lines.keys():
+		var pid: String = str(pid_var)
+		var entry: Dictionary = _celebration_lines[pid] as Dictionary
+		var dly: float = float(entry.get("delay", 0.0))
+		if not _showcase_frozen and elapsed < dly:
+			continue
+		var p_pos: Vector2 = _find_player_screen_pos(_celebration_team, pid)
+		var jump_h: float = float(_player_jumps.get(pid, 0.0))
+		var b_col: Color = Color("#0284C7") if _celebration_team == "home" else Color("#E11D48")
+		var r: Rect2 = _draw_speech_bubble(
+			p_pos + Vector2(0.0, -jump_h - 27.0),
+			str(entry.get("text", "")),
+			b_col,
+			b_col,
+			Color("#0F172A"),
+			clampf(_celebration_timer / 0.25, 0.0, 1.0) if not _showcase_frozen else 1.0,
+			8,
+			placed
+		)
+		placed.append(r)
+	if not _loser_callout.is_empty():
+		var ldly: float = float(_loser_callout.get("delay", 0.18))
+		if _showcase_frozen or elapsed >= ldly:
+			var l_pid: String = str(_loser_callout.get("pid", ""))
+			var l_team: String = str(_loser_callout.get("team", "away"))
+			var lp_pos: Vector2 = _find_player_screen_pos(l_team, l_pid)
+			_draw_speech_bubble(
+				lp_pos + Vector2(0.0, -27.0),
+				str(_loser_callout.get("text", "")),
+				Color("#64748B"),
+				Color("#94A3B8"),
+				Color("#334155"),
+				clampf(_celebration_timer / 0.25, 0.0, 1.0) if not _showcase_frozen else 1.0,
+				8,
+				placed
+			)
+
+
+func _draw_dual_channel_callouts(_char_style: String) -> void:
+	# 각 행동 선수의 실제 머리 위치 바로 위에 포인터 말풍선을 출력 (홈/어웨이 충돌 시 자동 상하 보정)
+	var placed: Array[Rect2] = []
+	for key in ["home", "away"]:
 		var slot: Dictionary = _callouts.get(key, {}) as Dictionary
 		if slot.is_empty():
 			continue
 		var txt: String = str(slot.get("text", ""))
 		if txt == "":
 			continue
+		var pid: String = str(slot.get("player_id", ""))
 		var style_tag: String = str(slot.get("style", "routine"))
 		var t_left: float = float(slot.get("timer", 1.0))
 		var alpha: float = 1.0 if _showcase_frozen else clampf(t_left / 0.25, 0.0, 1.0)
-
-		var text_size: Vector2 = font_bold.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-		var pw: float = text_size.x + 12.0
-		var ph: float = 14.0
-		var cx: float = float(sp["cx"])
-		var min_x: float = 14.0 if key == "home" else 332.0
-		var max_x: float = (308.0 if key == "home" else 626.0) - pw
-		var px: float = clampf(cx - pw * 0.5, min_x, maxf(min_x, max_x))
-		var py: float = float(sp["y"]) - ph
-
-		var pill_rect: Rect2 = Rect2(px, py, pw, ph)
-		draw_rect(pill_rect, Color(0.06, 0.10, 0.19, 0.86 * alpha))
+		var p_pos: Vector2 = _find_player_screen_pos(key, pid)
+		var jump_h: float = float(_player_jumps.get(pid, 0.0))
 		var ac_col: Color = _get_callout_accent(style_tag, key)
-		ac_col.a = alpha
-		draw_rect(Rect2(px, py, 3.0, ph), ac_col)
-		var fg_col: Color = _get_callout_text_color(style_tag)
-		fg_col.a = alpha
-		draw_string(font_bold, Vector2(px + 6.0, py + 11.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, fg_col)
+		var fg_col: Color = Color("#B45309") if style_tag == "super" else (Color("#B91C1C") if style_tag == "bad" else (Color("#047857") if style_tag == "good" else Color("#0F172A")))
+		var border_col: Color = Color("#0284C7") if key == "home" else Color("#E11D48")
+		var r: Rect2 = _draw_speech_bubble(
+			p_pos + Vector2(0.0, -jump_h - 27.0),
+			txt,
+			border_col,
+			ac_col,
+			fg_col,
+			alpha,
+			8,
+			placed
+		)
+		placed.append(r)
 
 
 func _get_callout_text_color(style_tag: String) -> Color:
@@ -2076,7 +2574,7 @@ func _get_slot_screen_pos(team: String, slot_idx: int, pid: String) -> Vector2:
 	var base: Vector2 = _get_base_slot_norm(team, slot_idx)
 	var nx: float = base.x
 	var ny: float = base.y
-	if not _showcase_frozen and pid != "" and _player_norm_pos.has(pid):
+	if (_showcase_use_norm or not _showcase_frozen) and pid != "" and _player_norm_pos.has(pid):
 		var cur_n: Vector2 = _player_norm_pos[pid] as Vector2
 		nx = cur_n.x
 		ny = cur_n.y
