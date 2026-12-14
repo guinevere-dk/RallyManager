@@ -105,7 +105,7 @@ func _ready() -> void:
 	add_child(court_renderer)
 	add_child(director)
 	add_child(input_handler)
-	director.rally_interval_sec = 0.45
+	director.rally_interval_sec = 0.75
 	director.wait_check = func() -> bool:
 		return court_renderer.is_choreography_busy()
 
