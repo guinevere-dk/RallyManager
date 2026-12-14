@@ -4,6 +4,12 @@ extends Node
 
 var _splash_root: Control = Control.new()
 var _status_lbl: Label = Label.new()
+var _load_bar_fill: ColorRect = ColorRect.new()
+var _load_pct_lbl: Label = Label.new()
+var _tip_lbl: Label = Label.new()
+var _load_prog: float = 0.0
+var _min_splash_elapsed: float = 0.0
+var _update_gate_done: bool = false
 var _update_modal: PanelContainer = PanelContainer.new()
 var _update_desc_lbl: Label = Label.new()
 var _update_status_lbl: Label = Label.new()
@@ -11,6 +17,13 @@ var _update_now_btn: Button = Button.new()
 var _update_later_btn: Button = Button.new()
 var _entered_title: bool = false
 var _timeout_timer: Timer = Timer.new()
+
+const LOADING_TIPS: Array[String] = [
+	"TIP · 상대 전위에 단신 세터가 올라오면 [스트레이트] 공격이 효과적입니다.",
+	"TIP · 18점 이후 지친 주전을 체력 88+ 벤치로 교체하면 +5% 탄력 보너스를 얻습니다.",
+	"TIP · 리베로 교체는 세트당 6회 교체 한도에서 차감되지 않습니다.",
+	"TIP · 2군 선수는 주급 50%만 받으며 매주 1군 대비 30% 속도로 성장합니다."
+]
 
 
 func _ready() -> void:
@@ -29,44 +42,119 @@ func _build_splash_ui() -> void:
 	_splash_root.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_splash_root)
 
+	var bg_layer: CanvasLayer = CanvasLayer.new()
+	bg_layer.layer = -5
+	_splash_root.add_child(bg_layer)
+
 	var bg: ColorRect = ColorRect.new()
 	bg.color = Color("#132038")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_splash_root.add_child(bg)
+	bg_layer.add_child(bg)
 
-	var stage: Control = ThemePreset.attach_responsive_stage(_splash_root, Color("#132038"))
-	for ch in stage.get_parent().get_children():
-		if ch != stage and ch is Control:
-			(ch as Control).visible = false
+	var stage: Control = Control.new()
+	stage.set_anchors_preset(Control.PRESET_CENTER)
+	stage.offset_left = -320.0
+	stage.offset_right = 320.0
+	stage.offset_top = -180.0
+	stage.offset_bottom = 180.0
+	stage.mouse_filter = Control.MOUSE_FILTER_PASS
+	_splash_root.add_child(stage)
 
-	var splash_tex_path: String = "res://assets/icons/splash_1280x720.png"
-	if ResourceLoader.exists(splash_tex_path):
-		var tr: TextureRect = TextureRect.new()
-		tr.texture = ResourceLoader.load(splash_tex_path) as Texture2D
-		tr.set_anchors_preset(Control.PRESET_FULL_RECT)
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		stage.add_child(tr)
+	var emblem_c: _SplashEmblem = _SplashEmblem.new()
+	emblem_c.position = Vector2(256, 38)
+	emblem_c.size = Vector2(128, 128)
+	emblem_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(emblem_c)
 
-	var status_pill: PanelContainer = PanelContainer.new()
-	status_pill.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	status_pill.offset_left = 170.0
-	status_pill.offset_right = -170.0
-	status_pill.offset_top = -36.0
-	status_pill.offset_bottom = -10.0
-	status_pill.add_theme_stylebox_override("panel", ThemePreset.make_ribbon_style(Color("#0F172AE0"), Color("#38BDF8")))
-	stage.add_child(status_pill)
+	var brand_lbl: Label = Label.new()
+	brand_lbl.text = "RALLY MANAGER"
+	brand_lbl.position = Vector2(80, 192)
+	brand_lbl.size = Vector2(480, 32)
+	brand_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ThemePreset.apply_font_token(brand_lbl, "display_pixel", 22)
+	brand_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+	stage.add_child(brand_lbl)
 
-	_status_lbl.text = "최신 버전 확인 중..."
-	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	ThemePreset.apply_font_token(_status_lbl, "section", 9)
-	_status_lbl.add_theme_color_override("font_color", Color("#E0F2FE"))
-	status_pill.add_child(_status_lbl)
+	var sub_b: Label = Label.new()
+	sub_b.text = "PRO VOLLEYBALL MANAGEMENT"
+	sub_b.position = Vector2(80, 224)
+	sub_b.size = Vector2(480, 18)
+	sub_b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ThemePreset.apply_font_token(sub_b, "section", 9)
+	sub_b.add_theme_color_override("font_color", Color("#38BDF8"))
+	stage.add_child(sub_b)
+
+	# 픽셀 블록 로딩 바 + 퍼센트 + 전술 팁
+	var bar_bg: Panel = Panel.new()
+	bar_bg.position = Vector2(160, 260)
+	bar_bg.size = Vector2(320, 18)
+	var b_sb: StyleBoxFlat = StyleBoxFlat.new()
+	b_sb.bg_color = Color("#091122")
+	b_sb.border_color = Color("#38BDF8")
+	b_sb.set_border_width_all(2)
+	b_sb.set_corner_radius_all(2)
+	bar_bg.add_theme_stylebox_override("panel", b_sb)
+	stage.add_child(bar_bg)
+
+	_load_bar_fill.color = Color("#38BDF8")
+	_load_bar_fill.position = Vector2(4, 4)
+	_load_bar_fill.size = Vector2(0, 10)
+	bar_bg.add_child(_load_bar_fill)
+
+	_status_lbl.text = "리소스 초기화 중..."
+	_status_lbl.position = Vector2(160, 282)
+	_status_lbl.size = Vector2(240, 16)
+	ThemePreset.apply_font_token(_status_lbl, "caption", 8)
+	_status_lbl.add_theme_color_override("font_color", Color("#94A3B8"))
+	stage.add_child(_status_lbl)
+
+	_load_pct_lbl.text = "0%"
+	_load_pct_lbl.position = Vector2(400, 282)
+	_load_pct_lbl.size = Vector2(80, 16)
+	_load_pct_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ThemePreset.apply_font_token(_load_pct_lbl, "stat", 8)
+	_load_pct_lbl.add_theme_color_override("font_color", Color("#38BDF8"))
+	stage.add_child(_load_pct_lbl)
+
+	_tip_lbl.text = LOADING_TIPS[int(Time.get_ticks_msec() / 1000) % LOADING_TIPS.size()]
+	_tip_lbl.position = Vector2(60, 310)
+	_tip_lbl.size = Vector2(520, 22)
+	_tip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ThemePreset.apply_font_token(_tip_lbl, "body", 9)
+	_tip_lbl.add_theme_color_override("font_color", Color("#E2E8F0"))
+	stage.add_child(_tip_lbl)
+
+	var ver_lbl: Label = Label.new()
+	ver_lbl.text = "v1.0.9"
+	ver_lbl.position = Vector2(540, 336)
+	ver_lbl.size = Vector2(88, 16)
+	ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ThemePreset.apply_font_token(ver_lbl, "stat", 8)
+	ver_lbl.add_theme_color_override("font_color", Color("#64748B"))
+	stage.add_child(ver_lbl)
 
 	_build_update_modal(stage)
+
+
+func _process(delta: float) -> void:
+	if _entered_title or not is_instance_valid(_splash_root) or not _splash_root.visible:
+		return
+	_min_splash_elapsed += delta
+	var target_prog: float = 0.82 if not _update_gate_done else 1.0
+	_load_prog = move_toward(_load_prog, target_prog, delta * 1.15)
+	_load_bar_fill.size.x = floorf(312.0 * clampf(_load_prog, 0.0, 1.0))
+	_load_pct_lbl.text = "%d%%" % roundi(_load_prog * 100.0)
+	if _update_gate_done and not _update_modal.visible and _min_splash_elapsed >= 0.80 and _load_prog >= 0.99:
+		_go_to_title()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _entered_title or _update_modal.visible:
+		return
+	if _update_gate_done and (event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventKey):
+		if event.is_pressed():
+			_go_to_title()
 
 
 func _build_update_modal(stage: Control) -> void:
@@ -78,7 +166,7 @@ func _build_update_modal(stage: Control) -> void:
 	_update_modal.offset_bottom = 84.0
 	_update_modal.visible = false
 	_update_modal.z_index = 72
-	_update_modal.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#132038")))
+	_update_modal.add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#132038")))
 	ThemePreset.attach_modal_dimmer(_update_modal, 0.76)
 
 	var uv: VBoxContainer = VBoxContainer.new()
@@ -156,6 +244,7 @@ func _start_update_gate() -> void:
 		_timeout_timer.one_shot = true
 		_timeout_timer.wait_time = 3.5
 		_timeout_timer.timeout.connect(func() -> void:
+			_update_gate_done = true
 			if not _update_modal.visible:
 				_go_to_title()
 		)
@@ -163,10 +252,10 @@ func _start_update_gate() -> void:
 		_timeout_timer.start()
 		um.call_deferred("check_for_update")
 	else:
-		_status_lbl.text = "RALLY MANAGER 로딩 중..."
+		_status_lbl.text = "데이터 & 리그 로스터 로딩 중..."
 		_timeout_timer.one_shot = true
-		_timeout_timer.wait_time = 0.35
-		_timeout_timer.timeout.connect(_go_to_title)
+		_timeout_timer.wait_time = 0.80
+		_timeout_timer.timeout.connect(func() -> void: _update_gate_done = true)
 		add_child(_timeout_timer)
 		_timeout_timer.start()
 
@@ -183,10 +272,12 @@ func _on_update_available_detected(ver_code: int, _immediate_allowed: bool) -> v
 
 func _on_update_status_changed(status_code: String, message: String) -> void:
 	if status_code == "up_to_date" or status_code == "error":
+		_update_gate_done = true
 		if not _update_modal.visible:
 			if is_instance_valid(_timeout_timer):
 				_timeout_timer.stop()
-			_go_to_title()
+			if _min_splash_elapsed >= 0.80:
+				_go_to_title()
 	elif status_code == "starting":
 		_update_status_lbl.text = message
 		_update_status_lbl.add_theme_color_override("font_color", Color("#0284C7"))
@@ -259,3 +350,11 @@ func _run_phase3b_capture(cap_dir: String) -> void:
 
 	print("[Main] Captured Phase 3-B screenshots into %s" % cap_dir)
 	get_tree().quit(0)
+
+
+class _SplashEmblem extends Control:
+	var _fb: Font = ThemePreset.create_pixel_font(true)
+
+	func _draw() -> void:
+		var c: Vector2 = size * 0.5
+		ThemePreset.draw_club_emblem(self, c, minf(size.x, size.y) * 0.42, Color("#2563EB"), Color("#38BDF8"), "R", _fb)

@@ -387,9 +387,9 @@ static func get_token_font(token: String) -> Font:
 	match token:
 		"display_pixel":
 			return create_broadcast_font()
-		"title_pixel", "cta_pixel":
+		"cta_pixel":
 			return create_pixel_font(true)
-		"heading", "section", "player_name":
+		"title_pixel", "heading", "section", "player_name":
 			return create_korean_font(true)
 		"stat":
 			return create_stat_font(false)
@@ -459,23 +459,54 @@ static func create_broadcast_font() -> Font:
 	return create_pixel_font(true)
 
 
+static func clear_children(node: Node) -> void:
+	if node == null:
+		return
+	for c in node.get_children():
+		node.remove_child(c)
+		c.queue_free()
+
+
+static func format_money(amount: int) -> String:
+	return "%d만원" % amount
+
+
 static func make_panel_style(preset: Dictionary, bg_override: Color = Color(0, 0, 0, 0), border_override: Color = Color(0, 0, 0, 0)) -> StyleBoxFlat:
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
 	var bg: Color = bg_override if bg_override.a > 0.0 else (preset["hud_bg"] as Color)
-	var bd: Color = border_override if border_override.a > 0.0 else (preset["hud_border"] as Color)
-	var bw: int = int(preset.get("hud_border_width", 2))
-	var cr: int = int(preset.get("hud_corner_radius", 2))
+	var bd: Color = border_override if border_override.a > 0.0 else Color("#64748B")
+	var bw: int = 2 if border_override.a > 0.0 else 1
+	var cr: int = int(preset.get("hud_corner_radius", 2)) + 1
 	sb.bg_color = bg
 	sb.border_color = bd
 	sb.set_border_width_all(bw)
 	sb.set_corner_radius_all(cr)
-	sb.shadow_color = Color(0.06, 0.09, 0.16, 0.14)
-	sb.shadow_size = 1
+	sb.shadow_color = Color(0.06, 0.09, 0.16, 0.12)
+	sb.shadow_size = 2
 	sb.shadow_offset = Vector2(0, 2)
-	sb.content_margin_left = 9.0
-	sb.content_margin_right = 9.0
+	sb.content_margin_left = 10.0
+	sb.content_margin_right = 10.0
 	sb.content_margin_top = 8.0
 	sb.content_margin_bottom = 8.0
+	return sb
+
+
+static func make_modal_style(preset: Dictionary, bg_override: Color = Color(0, 0, 0, 0), border_override: Color = Color(0, 0, 0, 0)) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	var bg: Color = bg_override if bg_override.a > 0.0 else Color("#FFFDF7")
+	var bd: Color = border_override if border_override.a > 0.0 else Color("#132038")
+	var cr: int = int(preset.get("hud_corner_radius", 2)) + 2
+	sb.bg_color = bg
+	sb.border_color = bd
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(cr)
+	sb.shadow_color = Color(0.04, 0.08, 0.16, 0.28)
+	sb.shadow_size = 4
+	sb.shadow_offset = Vector2(0, 3)
+	sb.content_margin_left = 12.0
+	sb.content_margin_right = 12.0
+	sb.content_margin_top = 10.0
+	sb.content_margin_bottom = 10.0
 	return sb
 
 
@@ -554,20 +585,20 @@ static func make_disabled_button_style(preset: Dictionary) -> StyleBoxFlat:
 
 static func make_card_style(is_selected: bool = false, border_override: Color = Color(0, 0, 0, 0)) -> StyleBoxFlat:
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color("#FFF7ED") if is_selected else Color("#FAFBFD")
-	var bd: Color = border_override if border_override.a > 0.0 else (Color("#EA580C") if is_selected else Color("#1E293B"))
+	sb.bg_color = Color("#FFF7ED") if is_selected else Color("#FFFFFF")
+	var bd: Color = border_override if border_override.a > 0.0 else (Color("#EA580C") if is_selected else Color("#CBD5E1"))
 	sb.border_color = bd
-	sb.set_border_width_all(2)
-	sb.border_width_bottom = 3
-	sb.set_corner_radius_all(2)
-	sb.content_margin_left = 9.0
-	sb.content_margin_right = 9.0
-	sb.content_margin_top = 8.0
-	sb.content_margin_bottom = 8.0
+	sb.set_border_width_all(2 if is_selected else 1)
+	sb.border_width_bottom = 3 if is_selected else 2
+	sb.set_corner_radius_all(3)
+	sb.content_margin_left = 8.0
+	sb.content_margin_right = 8.0
+	sb.content_margin_top = 6.0
+	sb.content_margin_bottom = 6.0
 	return sb
 
 
-static func attach_modal_dimmer(modal: Control, alpha: float = 0.68) -> ColorRect:
+static func attach_modal_dimmer(modal: Control, alpha: float = 0.76) -> ColorRect:
 	var dim: ColorRect = ColorRect.new()
 	dim.name = "_ModalDimmer"
 	dim.top_level = false
@@ -643,6 +674,27 @@ static func apply_button_theme(btn: Button, preset: Dictionary, is_active: bool,
 	btn.add_theme_color_override("font_color", col)
 	btn.add_theme_color_override("font_hover_color", col)
 	btn.add_theme_color_override("font_pressed_color", preset["btn_active_text"] as Color)
+	btn.add_theme_color_override("font_disabled_color", preset["hud_text_muted"] as Color)
+
+
+static func apply_danger_button_theme(btn: Button, preset: Dictionary) -> void:
+	btn.add_theme_font_override("font", create_korean_font(true))
+	var sb_n: StyleBoxFlat = make_button_style(preset, false, false, false)
+	sb_n.bg_color = Color("#FEF2F2")
+	sb_n.border_color = Color("#DC2626")
+	var sb_h: StyleBoxFlat = make_button_style(preset, false, true, false)
+	sb_h.bg_color = Color("#FEE2E2")
+	sb_h.border_color = Color("#B91C1C")
+	var sb_p: StyleBoxFlat = make_button_style(preset, false, false, true)
+	sb_p.bg_color = Color("#DC2626")
+	sb_p.border_color = Color("#991B1B")
+	btn.add_theme_stylebox_override("normal", sb_n)
+	btn.add_theme_stylebox_override("hover", sb_h)
+	btn.add_theme_stylebox_override("pressed", sb_p)
+	btn.add_theme_stylebox_override("disabled", make_disabled_button_style(preset))
+	btn.add_theme_color_override("font_color", Color("#B91C1C"))
+	btn.add_theme_color_override("font_hover_color", Color("#991B1B"))
+	btn.add_theme_color_override("font_pressed_color", Color("#FFFFFF"))
 	btn.add_theme_color_override("font_disabled_color", preset["hud_text_muted"] as Color)
 
 

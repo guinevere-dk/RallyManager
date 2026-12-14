@@ -20,8 +20,8 @@ func _init() -> void:
 	visible = false
 	z_index = 68
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#132038")))
-	ThemePreset.attach_modal_dimmer(self, 0.68)
+	add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#132038")))
+	ThemePreset.attach_modal_dimmer(self, 0.76)
 
 	var root_v: VBoxContainer = VBoxContainer.new()
 	root_v.add_theme_constant_override("separation", 6)
@@ -36,9 +36,9 @@ func _init() -> void:
 	hdr.add_child(hdr_r)
 
 	var hl: Label = Label.new()
-	hl.text = "통산 명예의 전당 (HALL OF FAME)"
+	hl.text = "통산 명예의 전당"
 	hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ThemePreset.apply_font_token(hl, "title_pixel", 12)
+	ThemePreset.apply_font_token(hl, "heading", 12)
 	hl.add_theme_color_override("font_color", Color("#FACC15"))
 	hdr_r.add_child(hl)
 
@@ -83,8 +83,7 @@ func close() -> void:
 
 
 func _render(state: Dictionary) -> void:
-	for c in _records_vbox.get_children():
-		c.queue_free()
+	ThemePreset.clear_children(_records_vbox)
 
 	var narr: Dictionary = state.get("narrative_and_analytics", {}) as Dictionary
 	var hof: Array = narr.get("hall_of_fame", []) as Array

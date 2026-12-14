@@ -73,8 +73,8 @@ func _init() -> void:
 	visible = false
 	z_index = 69
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#132038")))
-	ThemePreset.attach_modal_dimmer(self, 0.68)
+	add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#132038")))
+	ThemePreset.attach_modal_dimmer(self, 0.76)
 
 	var root_v: VBoxContainer = VBoxContainer.new()
 	root_v.add_theme_constant_override("separation", 6)
@@ -89,9 +89,9 @@ func _init() -> void:
 	hdr.add_child(hdr_r)
 
 	var hl: Label = Label.new()
-	hl.text = "감독 빠른 가이드 (RALLY MANAGER GUIDE)"
+	hl.text = "감독 빠른 가이드"
 	hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ThemePreset.apply_font_token(hl, "title_pixel", 12)
+	ThemePreset.apply_font_token(hl, "heading", 12)
 	hl.add_theme_color_override("font_color", Color("#FFFFFF"))
 	hdr_r.add_child(hl)
 
@@ -163,8 +163,7 @@ func close() -> void:
 func _render_tab() -> void:
 	for i in range(_tab_btns.size()):
 		ThemePreset.apply_button_theme(_tab_btns[i], preset, i == _active_idx)
-	for c in _bullets_vbox.get_children():
-		c.queue_free()
+	ThemePreset.clear_children(_bullets_vbox)
 
 	var t: Dictionary = GUIDE_TABS[_active_idx]
 	_sec_title_lbl.text = str(t.get("title", ""))

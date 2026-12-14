@@ -85,14 +85,15 @@ func _draw() -> void:
 	if show_bg:
 		draw_rect(Rect2(0, 0, w, hh), Color("#E0F2FE"))
 		draw_rect(Rect2(0, hh * 0.72, w, hh * 0.28), Color("#F2C98F"))
-		draw_rect(Rect2(0, 0, w, hh), Color("#93C5FD"), false, 1.5)
+		draw_rect(Rect2(0, 0, w, hh), Color("#CBD5E1"), false, 1.0)
 	var min_d: float = minf(w, hh)
-	# 도트 규칙 옵션 A: 정확히 0.5x(24px, s=1), 1x(48px, s=2), 2x(96px, s=4) 배율만 사용
-	var s: float = 4.0 if min_d >= 90.0 else (2.0 if min_d >= 46.0 else 1.0)
-	var foot: Vector2 = Vector2(floorf(w * 0.5), floorf(hh - 1.0))
+	var is_detail: bool = (min_d >= 88.0)
+	var s: float = 3.2 if is_detail else (2.0 if min_d >= 46.0 else 1.0)
+	var body_ratio: float = 1.24 if is_detail else 1.0
+	var foot: Vector2 = Vector2(floorf(w * 0.5), floorf(hh * 0.88))
 	CourtRenderer.draw_sd_character_sprite(
 		self, foot, jersey_primary, jersey_shadow, jersey_trim, Color("#1E1624"),
-		skin_col, hair_col, dir_x, pose, s, hair_style, accessory, _t, false, -1
+		skin_col, hair_col, dir_x, pose, s, hair_style, accessory, _t, true, -1, body_ratio
 	)
 
 

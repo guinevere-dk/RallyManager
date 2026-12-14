@@ -24,11 +24,17 @@ var _my_roster_pos_lbl: Label = Label.new()
 var _my_roster_vbox: VBoxContainer = VBoxContainer.new()
 
 var _selected_prospect_id: String = ""
+var _selected_coach_candidate: Dictionary = {}
 var _draft_executed: bool = false
 var _detail_modal: PlayerDetailModal = PlayerDetailModal.new()
 var _reveal_overlay: PlayerRevealOverlay = PlayerRevealOverlay.new()
 var _newspaper_modal: NewspaperModal = NewspaperModal.new()
 var _pending_breaking: Dictionary = {}
+var _confirm_modal: PanelContainer = PanelContainer.new()
+var _confirm_title_lbl: Label = Label.new()
+var _confirm_body_lbl: Label = Label.new()
+var _confirm_ok_btn: Button = Button.new()
+var _confirm_callback: Callable = Callable()
 
 
 func _ready() -> void:
@@ -84,6 +90,15 @@ func _build_ui() -> void:
 		btn.add_theme_font_override("font", _font_bold)
 		btn.add_theme_font_size_override("font_size", 8)
 		var tk: String = str(ts["key"])
+		var ul: ColorRect = ColorRect.new()
+		ul.name = "Underline"
+		ul.color = Color("#38BDF8")
+		ul.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		ul.offset_top = -2.0
+		ul.offset_bottom = 0.0
+		ul.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ul.visible = false
+		btn.add_child(ul)
 		btn.pressed.connect(func() -> void:
 			_play_click()
 			_active_tab = tk
@@ -100,7 +115,11 @@ func _build_ui() -> void:
 	_style_button(back_btn, false)
 	back_btn.pressed.connect(func() -> void:
 		_play_click()
-		get_tree().change_scene_to_file("res://ui/Views/HubView.tscn")
+		var gs_b: Object = get_node_or_null("/root/GameState")
+		if gs_b != null and gs_b.has_method("change_scene_smooth"):
+			gs_b.call("change_scene_smooth", "res://ui/Views/HubView.tscn")
+		else:
+			get_tree().change_scene_to_file("res://ui/Views/HubView.tscn")
 	)
 	top_hbox.add_child(back_btn)
 
@@ -130,6 +149,7 @@ func _build_ui() -> void:
 	left_vbox.add_child(_left_head_lbl)
 
 	var l_scroll: ScrollContainer = ScrollContainer.new()
+	l_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	l_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left_vbox.add_child(l_scroll)
 
@@ -180,6 +200,7 @@ func _build_ui() -> void:
 	right_vbox.add_child(_my_roster_pos_lbl)
 
 	var r_scroll: ScrollContainer = ScrollContainer.new()
+	r_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	r_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right_vbox.add_child(r_scroll)
 
@@ -194,6 +215,7 @@ func _build_ui() -> void:
 	_status_lbl.add_theme_font_size_override("font_size", 9)
 	_status_lbl.add_theme_color_override("font_color", Color("#16A34A"))
 	stage.add_child(_status_lbl)
+	_build_confirm_modal(stage)
 	stage.add_child(_detail_modal)
 	stage.add_child(_newspaper_modal)
 	stage.add_child(_reveal_overlay)
@@ -226,35 +248,45 @@ func _refresh_market() -> void:
 	var roster_cnt: int = sim.get_total_roster_count(state)
 	var reserves: Dictionary = (state.get("roster_management", {}) as Dictionary).get("reserves", {}) as Dictionary
 
-	_top_info_lbl.text = "이적시장 | 자금 %d만 | 신뢰 %d | 1군 %d / 2군 %d" % [funds, cur_trust, roster_cnt, reserves.size()]
+	_top_info_lbl.text = "이적시장 | 자금 %s | 신뢰 %d | 1군 %d / 2군 %d" % [ThemePreset.format_money(funds), cur_trust, roster_cnt, reserves.size()]
 	if ban_weeks > 0:
 		_ban_banner_lbl.text = "⚠️ 구단주 긴급 지원 패널티: %d주간 FA 영입 제한 (2군 승격·매각 가능)" % ban_weeks
 		_ban_banner_lbl.add_theme_color_override("font_color", Color("#DC2626"))
 	elif roster_cnt <= 7:
 		_ban_banner_lbl.text = "⚠️ 1군 최소 인원(7명) 상태: 추가 2군 이동·매각이 차단됩니다."
 		_ban_banner_lbl.add_theme_color_override("font_color", Color("#B45309"))
+	elif _active_tab == "coach":
+		_ban_banner_lbl.text = "좌측 영입 후보를 선택하면 우측 현재 코치진 4자리와 비교 후 바로 선임할 수 있습니다."
+		_ban_banner_lbl.add_theme_color_override("font_color", Color("#64748B"))
 	else:
 		_ban_banner_lbl.text = "좌측 시장/2군과 우측 내 1군 선수를 비교하며 팀을 구성하세요. (SD 초상화 터치 시 능력치)"
 		_ban_banner_lbl.add_theme_color_override("font_color", Color("#64748B"))
 
 	for k_var in _tab_buttons.keys():
 		var k: String = str(k_var)
-		_style_button(_tab_buttons[k] as Button, k == _active_tab)
+		var is_act: bool = (k == _active_tab)
+		var tbtn: Button = _tab_buttons[k] as Button
+		_style_button(tbtn, is_act)
+		var ul_node: Node = tbtn.get_node_or_null("Underline")
+		if ul_node is Control:
+			(ul_node as Control).visible = is_act
 
-	for c in _list_vbox.get_children():
-		c.queue_free()
+	ThemePreset.clear_children(_list_vbox)
+	ThemePreset.clear_children(_my_roster_vbox)
 	_draft_footer.visible = (_active_tab == "draft")
 
 	if _active_tab == "fa":
 		_build_fa_tab(gs, state, ai, funds, ban_weeks, cur_trust)
+		_refresh_my_roster_panel(gs, state, ai)
 	elif _active_tab == "coach":
-		_build_coach_tab(gs, state, club, ai, funds)
+		_build_coach_tab(club, funds)
+		_refresh_coach_roster_panel(gs, state, club, ai, funds)
 	elif _active_tab == "draft":
 		_build_draft_tab(gs, state, ai)
+		_refresh_my_roster_panel(gs, state, ai)
 	else:
 		_build_reserve_tab(gs, state, ai)
-
-	_refresh_my_roster_panel(gs, state, ai)
+		_refresh_my_roster_panel(gs, state, ai)
 
 
 func _build_fa_tab(gs: Object, state: Dictionary, ai: AiDirector, funds: int, ban_weeks: int, cur_trust: int) -> void:
@@ -283,12 +315,12 @@ func _build_fa_tab(gs: Object, state: Dictionary, ai: AiDirector, funds: int, ba
 		var lbl: Label = Label.new()
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		lbl.text = "[%s] %s (%d세 · 잠재 %s · OVR %d)\n계약 %d만 / 주급 %d만%s" % [
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.text = "[%s] %s (%d세 · 잠재 %s · OVR %d)\n계약 %s / 주급 %s%s" % [
 			str(fa.get("pos", "OH")), str(fa.get("name", "")), int(fa.get("age", 25)),
-			pot, avg_ovr, fee, int(fa.get("wage", 25)), trust_tag
+			pot, avg_ovr, ThemePreset.format_money(fee), ThemePreset.format_money(int(fa.get("wage", 25))), trust_tag
 		]
-		lbl.add_theme_font_override("font", _font_bold if pot == "S" else _font_reg)
-		lbl.add_theme_font_size_override("font_size", 8)
+		ThemePreset.apply_font_token(lbl, "stat", 8)
 		lbl.add_theme_color_override("font_color", Color("#C2410C") if pot == "S" else Color("#1E293B"))
 		row.add_child(lbl)
 
@@ -317,64 +349,48 @@ func _build_fa_tab(gs: Object, state: Dictionary, ai: AiDirector, funds: int, ba
 		row.add_child(sign_btn)
 
 
-func _build_coach_tab(gs: Object, state: Dictionary, club: Dictionary, ai: AiDirector, funds: int) -> void:
-	_left_head_lbl.text = "4인 코치 사단 (전술 해금 및 스탯 성장 보정)"
+func _coach_role_effect_desc(dm: Object, role_key: String, cd: Dictionary = {}) -> String:
+	var pb_id: String = str(cd.get("unlock_playbook_id", ""))
+	var pb_str: String = ""
+	if pb_id != "":
+		pb_str = " · 해금:%s" % _resolve_playbook_name(dm, pb_id)
+	if role_key == "head":
+		return "전술 해금 · 실시간 경기 조언" + pb_str
+	if role_key == "offense":
+		return "공격 훈련 성장률 +15%" + pb_str
+	if role_key == "defense":
+		return "수비 훈련 성장률 +15%" + pb_str
+	return "주간 훈련 피로도 -40%" + pb_str
+
+
+func _is_coach_already_hired(club: Dictionary, cand: Dictionary) -> bool:
 	var coaches: Dictionary = club.get("coaches", {}) as Dictionary
-	var role_names: Dictionary = {"head": "수석", "offense": "공격", "defense": "수비", "fitness": "피지컬"}
-	for role_key in ["head", "offense", "defense", "fitness"]:
-		var cur_c: Variant = coaches.get(role_key, null)
-		var is_hired: bool = typeof(cur_c) == TYPE_DICTIONARY
-		var c_card: PanelContainer = PanelContainer.new()
-		c_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(is_hired, Color("#0EA5E9") if is_hired else Color("#CBD5E1")))
-		_list_vbox.add_child(c_card)
+	var r_key: String = str(cand.get("role", "head"))
+	var cur_v: Variant = coaches.get(r_key, null)
+	if typeof(cur_v) != TYPE_DICTIONARY:
+		return false
+	var cur: Dictionary = cur_v as Dictionary
+	var cid: String = str(cand.get("id", ""))
+	var cname: String = str(cand.get("name", ""))
+	return (cid != "" and cid == str(cur.get("id", ""))) or (cname != "" and cname == str(cur.get("name", "")))
 
-		var row: HBoxContainer = HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		c_card.add_child(row)
 
-		var c_txt: String = "공석"
-		if is_hired:
-			var cd: Dictionary = cur_c as Dictionary
-			var c_port: SdPortrait = SdPortrait.new(28.0)
-			c_port.clickable = false
-			c_port.configure_coach(cd, role_key)
-			c_port.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			row.add_child(c_port)
-			c_txt = "[%s급] %s (주급 %d만)" % [str(cd.get("grade", "B")), str(cd.get("name", "")), int(cd.get("wage", 0))]
-		var lbl: Label = Label.new()
-		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		lbl.text = "현재 %s코치: %s" % [str(role_names[role_key]), c_txt]
-		lbl.add_theme_font_override("font", _font_bold)
-		lbl.add_theme_font_size_override("font_size", 8)
-		lbl.add_theme_color_override("font_color", Color("#0284C7") if is_hired else Color("#64748B"))
-		row.add_child(lbl)
-
-		if is_hired:
-			var fire_btn: Button = Button.new()
-			fire_btn.text = "해고"
-			InputHandler.ensure_touch_target(fire_btn, 44.0, 22.0)
-			fire_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			fire_btn.add_theme_font_override("font", _font_bold)
-			fire_btn.add_theme_font_size_override("font_size", 8)
-			_style_button(fire_btn, false)
-			var rk: String = role_key
-			fire_btn.pressed.connect(func() -> void:
-				_play_click()
-				ai.fire_coach(state, rk)
-				gs.call("save_current")
-				_set_status("%s코치 해고 완료" % str(role_names[rk]), true)
-				_refresh_market()
-			)
-			row.add_child(fire_btn)
-
+func _build_coach_tab(club: Dictionary, funds: int) -> void:
+	_left_head_lbl.text = "코치 영입 후보 (후보 선택 시 우측 현재 코치진과 비교)"
 	var dm: Object = get_node_or_null("/root/DataManager")
 	var pool: Array = (dm.call("get_coach_pool", "") as Array) if (dm != null and dm.has_method("get_coach_pool")) else []
+	var role_names: Dictionary = {"head": "수석", "offense": "공격", "defense": "수비", "fitness": "피지컬"}
+	var sel_key: String = str(_selected_coach_candidate.get("id", _selected_coach_candidate.get("name", "")))
+
 	for c_var in pool:
 		var cd: Dictionary = c_var as Dictionary
 		var r_key: String = str(cd.get("role", "head"))
+		var already_hired: bool = _is_coach_already_hired(club, cd)
+		var c_key: String = str(cd.get("id", cd.get("name", "")))
+		var is_sel: bool = (not already_hired and sel_key != "" and sel_key == c_key)
+
 		var card2: PanelContainer = PanelContainer.new()
-		card2.add_theme_stylebox_override("panel", ThemePreset.make_card_style(false))
+		card2.add_theme_stylebox_override("panel", ThemePreset.make_card_style(is_sel))
 		_list_vbox.add_child(card2)
 
 		var row2: HBoxContainer = HBoxContainer.new()
@@ -387,40 +403,166 @@ func _build_coach_tab(gs: Object, state: Dictionary, club: Dictionary, ai: AiDir
 		p_coach.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row2.add_child(p_coach)
 
-		var pb_name: String = _resolve_playbook_name(dm, str(cd.get("unlock_playbook_id", "")))
-		var unlock_str: String = (" | 해금: %s" % pb_name) if pb_name != "" else ""
+		var fee_v: int = int(cd.get("signing_fee", 300))
+		var wage_v: int = int(cd.get("wage", 30))
+		var eff_desc: String = _coach_role_effect_desc(dm, r_key, cd)
 		var lbl2: Label = Label.new()
 		lbl2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl2.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		lbl2.text = "[%s급 %s] %s\n계약 %d만 / 주급 %d만%s" % [
+		lbl2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl2.text = "[%s급 %s] %s\n계약 %s / 주급 %s · %s" % [
 			str(cd.get("grade", "B")), str(role_names.get(r_key, r_key)), str(cd.get("name", "")),
-			int(cd.get("signing_fee", 300)), int(cd.get("wage", 30)), unlock_str
+			ThemePreset.format_money(fee_v), ThemePreset.format_money(wage_v), eff_desc
 		]
-		lbl2.add_theme_font_override("font", _font_reg)
-		lbl2.add_theme_font_size_override("font_size", 8)
-		lbl2.add_theme_color_override("font_color", Color("#1E293B"))
+		ThemePreset.apply_font_token(lbl2, "stat", 8)
+		lbl2.add_theme_color_override("font_color", Color("#64748B") if already_hired else Color("#1E293B"))
 		row2.add_child(lbl2)
 
-		var hire_btn: Button = Button.new()
-		hire_btn.text = "고용"
-		InputHandler.ensure_touch_target(hire_btn, 44.0, 22.0)
-		hire_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		hire_btn.add_theme_font_override("font", _font_bold)
-		hire_btn.add_theme_font_size_override("font_size", 8)
-		hire_btn.disabled = (funds < int(cd.get("signing_fee", 300)))
-		_style_button(hire_btn, not hire_btn.disabled)
-		var cd_copy: Dictionary = cd
-		hire_btn.pressed.connect(func() -> void:
+		var pick_btn: Button = Button.new()
+		if already_hired:
+			pick_btn.text = "고용 중"
+			pick_btn.disabled = true
+			_style_button(pick_btn, false)
+		else:
+			pick_btn.text = "✓ 비교중" if is_sel else ("비교" if funds >= fee_v else "자금부족")
+			ThemePreset.apply_button_theme(pick_btn, preset, is_sel, true)
+		InputHandler.ensure_touch_target(pick_btn, 52.0, 22.0)
+		pick_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pick_btn.add_theme_font_size_override("font_size", 8)
+		var cd_copy: Dictionary = cd.duplicate(true)
+		pick_btn.pressed.connect(func() -> void:
 			_play_click()
-			var res: Dictionary = ai.hire_coach(state, r_key, cd_copy, 4)
-			if bool(res.get("ok", false)):
-				gs.call("save_current")
-				_set_status("코치 선임 완료: %s" % str(cd_copy.get("name", "")), true)
-			else:
-				_set_status(str(res.get("message", "고용 실패")), false)
+			_selected_coach_candidate = cd_copy
 			_refresh_market()
 		)
-		row2.add_child(hire_btn)
+		row2.add_child(pick_btn)
+
+
+func _refresh_coach_roster_panel(gs: Object, state: Dictionary, club: Dictionary, ai: AiDirector, funds: int) -> void:
+	ThemePreset.clear_children(_my_roster_vbox)
+	_my_roster_head_lbl.text = "현재 코치진 (4자리)"
+	_my_roster_pos_lbl.text = "수석 · 공격 · 수비 · 피지컬 전담 스태프"
+
+	var dm: Object = get_node_or_null("/root/DataManager")
+	var coaches: Dictionary = club.get("coaches", {}) as Dictionary
+	var role_names: Dictionary = {"head": "수석코치", "offense": "공격코치", "defense": "수비코치", "fitness": "피지컬코치"}
+	var grade_rank: Dictionary = {"S": 4, "A": 3, "B": 2, "C": 1}
+	var cand_role: String = str(_selected_coach_candidate.get("role", ""))
+
+	for role_key in ["head", "offense", "defense", "fitness"]:
+		var cur_v: Variant = coaches.get(role_key, null)
+		var is_hired: bool = typeof(cur_v) == TYPE_DICTIONARY
+		var matches_cand: bool = (not _selected_coach_candidate.is_empty() and cand_role == role_key)
+
+		var slot_card: PanelContainer = PanelContainer.new()
+		slot_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(matches_cand, Color("#0284C7") if (is_hired and not matches_cand) else Color(0, 0, 0, 0)))
+		_my_roster_vbox.add_child(slot_card)
+
+		var slot_v: VBoxContainer = VBoxContainer.new()
+		slot_v.add_theme_constant_override("separation", 4)
+		slot_card.add_child(slot_v)
+
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 5)
+		slot_v.add_child(row)
+
+		if is_hired:
+			var cd: Dictionary = cur_v as Dictionary
+			var port: SdPortrait = SdPortrait.new(28.0)
+			port.clickable = false
+			port.configure_coach(cd, role_key)
+			port.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(port)
+
+			var c_lbl: Label = Label.new()
+			c_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			c_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			c_lbl.text = "%s · [%s급] %s\n주급 %s · %s" % [
+				str(role_names[role_key]), str(cd.get("grade", "B")), str(cd.get("name", "")),
+				ThemePreset.format_money(int(cd.get("wage", 0))), _coach_role_effect_desc(dm, role_key, cd)
+			]
+			ThemePreset.apply_font_token(c_lbl, "stat", 8)
+			c_lbl.add_theme_color_override("font_color", Color("#0F172A"))
+			row.add_child(c_lbl)
+
+			var fire_btn: Button = Button.new()
+			fire_btn.text = "해고"
+			InputHandler.ensure_touch_target(fire_btn, 42.0, 22.0)
+			fire_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			fire_btn.add_theme_font_size_override("font_size", 8)
+			ThemePreset.apply_danger_button_theme(fire_btn, preset)
+			var rk: String = role_key
+			var cname: String = str(cd.get("name", ""))
+			fire_btn.pressed.connect(func() -> void:
+				_play_click()
+				_open_confirm_modal(
+					"코치 해고 확인",
+					"[%s] %s 코치를 해고하시겠습니까?\n계약금 환급 없이 즉시 공석 처리됩니다." % [str(role_names[rk]), cname],
+					"해고 확정",
+					func() -> void:
+						ai.fire_coach(state, rk)
+						gs.call("save_current")
+						_set_status("%s 해고 완료" % cname, true)
+						_refresh_market()
+				)
+			)
+			row.add_child(fire_btn)
+		else:
+			var emp_lbl: Label = Label.new()
+			emp_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			emp_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			emp_lbl.text = "%s · 공석\n고용 시: %s" % [str(role_names[role_key]), _coach_role_effect_desc(dm, role_key)]
+			ThemePreset.apply_font_token(emp_lbl, "body", 8)
+			emp_lbl.add_theme_color_override("font_color", Color("#64748B"))
+			row.add_child(emp_lbl)
+
+		if matches_cand:
+			var cand: Dictionary = _selected_coach_candidate
+			var c_grade: String = str(cand.get("grade", "B"))
+			var c_wage: int = int(cand.get("wage", 30))
+			var c_fee: int = int(cand.get("signing_fee", 300))
+			var cmp_str: String = ""
+			if is_hired:
+				var cur_d: Dictionary = cur_v as Dictionary
+				var d_w: int = c_wage - int(cur_d.get("wage", 0))
+				var g_diff: int = int(grade_rank.get(c_grade, 2)) - int(grade_rank.get(str(cur_d.get("grade", "B")), 2))
+				var g_tag: String = "등급↑" if g_diff > 0 else ("등급↓" if g_diff < 0 else "동일등급")
+				cmp_str = "▶ 후보: [%s급] %s (%s · 주급 %+d만원)" % [c_grade, str(cand.get("name", "")), g_tag, d_w]
+			else:
+				cmp_str = "▶ 후보: [%s급] %s (계약 %s / 주급 %s)" % [c_grade, str(cand.get("name", "")), ThemePreset.format_money(c_fee), ThemePreset.format_money(c_wage)]
+
+			var cmp_row: HBoxContainer = HBoxContainer.new()
+			cmp_row.add_theme_constant_override("separation", 4)
+			slot_v.add_child(cmp_row)
+
+			var cmp_lbl: Label = Label.new()
+			cmp_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cmp_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			cmp_lbl.text = cmp_str
+			ThemePreset.apply_font_token(cmp_lbl, "stat", 8)
+			cmp_lbl.add_theme_color_override("font_color", Color("#C2410C"))
+			cmp_row.add_child(cmp_lbl)
+
+			var hire_btn: Button = Button.new()
+			hire_btn.text = "선임" if not is_hired else "교체 선임"
+			InputHandler.ensure_touch_target(hire_btn, 56.0, 22.0)
+			hire_btn.add_theme_font_size_override("font_size", 8)
+			hire_btn.disabled = (funds < c_fee)
+			ThemePreset.apply_button_theme(hire_btn, preset, not hire_btn.disabled, true)
+			var rk_h: String = role_key
+			var cd_h: Dictionary = cand.duplicate(true)
+			hire_btn.pressed.connect(func() -> void:
+				_play_click()
+				var res: Dictionary = ai.hire_coach(state, rk_h, cd_h, 4)
+				if bool(res.get("ok", false)):
+					gs.call("save_current")
+					_selected_coach_candidate = {}
+					_set_status("코치 선임 완료: %s" % str(cd_h.get("name", "")), true)
+				else:
+					_set_status(str(res.get("message", "고용 실패")), false)
+				_refresh_market()
+			)
+			cmp_row.add_child(hire_btn)
 
 
 func _build_draft_tab(gs: Object, state: Dictionary, ai: AiDirector) -> void:
@@ -488,6 +630,7 @@ func _build_draft_tab(gs: Object, state: Dictionary, ai: AiDirector) -> void:
 		var lbl: Label = Label.new()
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lbl.text = "[%s] %s (%d세) | 점%d 속%d 체%d\n잠재[%s] 특성[%s]" % [
 			str(p.get("pos", "OH")), str(p.get("name", pid)), int(p.get("age", 18)),
 			int(pub.get("jmp", 60)), int(pub.get("spd", 60)), int(pub.get("sta", 60)),
@@ -585,12 +728,12 @@ func _build_reserve_tab(gs: Object, state: Dictionary, ai: AiDirector) -> void:
 		var lbl: Label = Label.new()
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		lbl.text = "[%s] %s (%d세 · 잠재 %s · OVR %d)\n2군 주급 %d만 / 매각가 +%d만" % [
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.text = "[%s] %s (%d세 · 잠재 %s · OVR %d)\n2군 주급 %s / 매각가 +%s" % [
 			str(rp.get("pos", "OH")), str(rp.get("name", rid)), int(rp.get("age", 19)),
-			pot, ovr, res_wage, sale_price
+			pot, ovr, ThemePreset.format_money(res_wage), ThemePreset.format_money(sale_price)
 		]
-		lbl.add_theme_font_override("font", _font_bold if pot == "S" else _font_reg)
-		lbl.add_theme_font_size_override("font_size", 8)
+		ThemePreset.apply_font_token(lbl, "stat", 8)
 		lbl.add_theme_color_override("font_color", Color("#C2410C") if pot == "S" else Color("#1E293B"))
 		row.add_child(lbl)
 
@@ -616,30 +759,41 @@ func _build_reserve_tab(gs: Object, state: Dictionary, ai: AiDirector) -> void:
 
 		var sell_btn: Button = Button.new()
 		sell_btn.text = "매각"
-		sell_btn.tooltip_text = "이적시장 매각 (+%d만 원)" % sale_price
+		sell_btn.tooltip_text = "이적시장 매각 (+%s)" % ThemePreset.format_money(sale_price)
 		InputHandler.ensure_touch_target(sell_btn, 42.0, 24.0)
 		sell_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		sell_btn.add_theme_font_override("font", _font_bold)
 		sell_btn.add_theme_font_size_override("font_size", 8)
-		ThemePreset.apply_button_theme(sell_btn, preset, true, true)
+		ThemePreset.apply_danger_button_theme(sell_btn, preset)
+		var rp_copy: Dictionary = rp
+		var rid_copy: String = rid
+		var s_price_copy: int = sale_price
 		sell_btn.pressed.connect(func() -> void:
 			_play_click()
-			var res: Dictionary = ai.sell_player(state, rid, true)
-			if bool(res.get("ok", false)):
-				var brk: Dictionary = NewsService.generate_transfer_breaking(state, "sell", rp, int(res.get("price", 0)))
-				gs.call("save_current")
-				_set_status("2군 선수 매각: %s (+%d만 원)" % [str(res.get("player_name", "")), int(res.get("price", 0))], true)
-				_newspaper_modal.open_breaking(brk, state)
-			else:
-				_set_status(str(res.get("message", "매각 실패")), false)
-			_refresh_market()
+			_open_confirm_modal(
+				"선수 매각 확인",
+				"2군 선수 %s(%s)을(를) 매각하시겠습니까?\n예상 이적료 수입: +%s" % [
+					str(rp_copy.get("name", rid_copy)),
+					str(rp_copy.get("pos", "OH")),
+					ThemePreset.format_money(s_price_copy)
+				],
+				"매각 확정",
+				func() -> void:
+					var res: Dictionary = ai.sell_player(state, rid_copy, true)
+					if bool(res.get("ok", false)):
+						var brk: Dictionary = NewsService.generate_transfer_breaking(state, "sell", rp_copy, int(res.get("price", 0)))
+						gs.call("save_current")
+						_set_status("2군 선수 매각: %s (+%s)" % [str(res.get("player_name", "")), ThemePreset.format_money(int(res.get("price", 0)))], true)
+						_newspaper_modal.open_breaking(brk, state)
+					else:
+						_set_status(str(res.get("message", "매각 실패")), false)
+					_refresh_market()
+			)
 		)
 		row.add_child(sell_btn)
 
 
 func _refresh_my_roster_panel(gs: Object, state: Dictionary, ai: AiDirector) -> void:
-	for c in _my_roster_vbox.get_children():
-		c.queue_free()
+	ThemePreset.clear_children(_my_roster_vbox)
 	var roster: Dictionary = state.get("roster_management", {}) as Dictionary
 	var players: Dictionary = roster.get("players", {}) as Dictionary
 	var libero_id: String = str(roster.get("libero_id", ""))
@@ -677,12 +831,12 @@ func _refresh_my_roster_panel(gs: Object, state: Dictionary, ai: AiDirector) -> 
 		var lbl: Label = Label.new()
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		lbl.text = "[%s] %s%s\nOVR %d · %s · %d만" % [
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.text = "[%s] %s%s\nOVR %d · %s · %s" % [
 			str(p.get("pos", "OH")), _short_name(str(p.get("name", pid))),
-			"★" if pid == libero_id else "", ovr, str(p.get("potential", "B")), int(p.get("wage", 20))
+			"★" if pid == libero_id else "", ovr, str(p.get("potential", "B")), ThemePreset.format_money(int(p.get("wage", 20)))
 		]
-		lbl.add_theme_font_override("font", _font_reg)
-		lbl.add_theme_font_size_override("font_size", 8)
+		ThemePreset.apply_font_token(lbl, "stat", 8)
 		lbl.add_theme_color_override("font_color", Color("#1E293B"))
 		row.add_child(lbl)
 
@@ -713,25 +867,104 @@ func _refresh_my_roster_panel(gs: Object, state: Dictionary, ai: AiDirector) -> 
 
 		var sell_btn: Button = Button.new()
 		sell_btn.text = "매각"
-		sell_btn.tooltip_text = "이적시장 매각 (+%d만 원)" % sale_price
-		InputHandler.ensure_touch_target(sell_btn, 34.0, 22.0)
-		sell_btn.add_theme_font_override("font", _font_bold)
+		sell_btn.tooltip_text = "이적시장 매각 (+%s)" % ThemePreset.format_money(sale_price)
+		InputHandler.ensure_touch_target(sell_btn, 36.0, 22.0)
 		sell_btn.add_theme_font_size_override("font_size", 7)
 		sell_btn.disabled = not can_move_out
-		_style_button(sell_btn, false)
+		ThemePreset.apply_danger_button_theme(sell_btn, preset)
+		var p_copy: Dictionary = p
+		var pid_copy: String = pid
+		var s_price_p: int = sale_price
 		sell_btn.pressed.connect(func() -> void:
 			_play_click()
-			var res: Dictionary = ai.sell_player(state, pid, false)
-			if bool(res.get("ok", false)):
-				var brk: Dictionary = NewsService.generate_transfer_breaking(state, "sell", p, int(res.get("price", 0)))
-				gs.call("save_current")
-				_set_status("1군 선수 매각: %s (+%d만 원)" % [str(res.get("player_name", "")), int(res.get("price", 0))], true)
-				_newspaper_modal.open_breaking(brk, state)
-			else:
-				_set_status(str(res.get("message", "매각 불가")), false)
-			_refresh_market()
+			_open_confirm_modal(
+				"1군 선수 매각 확인",
+				"%s(%s) 선수를 이적시장에 매각하시겠습니까?\n예상 이적료 수입: +%s" % [
+					str(p_copy.get("name", pid_copy)),
+					str(p_copy.get("pos", "OH")),
+					ThemePreset.format_money(s_price_p)
+				],
+				"매각 확정",
+				func() -> void:
+					var res: Dictionary = ai.sell_player(state, pid_copy, false)
+					if bool(res.get("ok", false)):
+						var brk: Dictionary = NewsService.generate_transfer_breaking(state, "sell", p_copy, int(res.get("price", 0)))
+						gs.call("save_current")
+						_set_status("1군 선수 매각: %s (+%s)" % [str(res.get("player_name", "")), ThemePreset.format_money(int(res.get("price", 0)))], true)
+						_newspaper_modal.open_breaking(brk, state)
+					else:
+						_set_status(str(res.get("message", "매각 불가")), false)
+					_refresh_market()
+			)
 		)
 		act_col.add_child(sell_btn)
+
+
+func _build_confirm_modal(stage: Control) -> void:
+	_confirm_modal.set_anchors_preset(Control.PRESET_CENTER)
+	_confirm_modal.offset_left = -190.0
+	_confirm_modal.offset_right = 190.0
+	_confirm_modal.offset_top = -76.0
+	_confirm_modal.offset_bottom = 76.0
+	_confirm_modal.visible = false
+	_confirm_modal.z_index = 68
+	_confirm_modal.add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#DC2626")))
+	ThemePreset.attach_modal_dimmer(_confirm_modal, 0.76)
+
+	var cv: VBoxContainer = VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 8)
+	_confirm_modal.add_child(cv)
+
+	_confirm_title_lbl.text = "조치 확인"
+	ThemePreset.apply_font_token(_confirm_title_lbl, "heading", 11)
+	_confirm_title_lbl.add_theme_color_override("font_color", Color("#B91C1C"))
+	cv.add_child(_confirm_title_lbl)
+
+	_confirm_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_confirm_body_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	ThemePreset.apply_font_token(_confirm_body_lbl, "body", 9)
+	_confirm_body_lbl.add_theme_color_override("font_color", Color("#1E293B"))
+	cv.add_child(_confirm_body_lbl)
+
+	var br: HBoxContainer = HBoxContainer.new()
+	br.alignment = BoxContainer.ALIGNMENT_END
+	br.add_theme_constant_override("separation", 8)
+	cv.add_child(br)
+
+	var cancel_b: Button = Button.new()
+	cancel_b.text = "취소"
+	InputHandler.ensure_touch_target(cancel_b, 84.0, 26.0)
+	cancel_b.add_theme_font_size_override("font_size", 9)
+	ThemePreset.apply_button_theme(cancel_b, preset, false)
+	cancel_b.pressed.connect(func() -> void:
+		_play_click()
+		_confirm_modal.visible = false
+		_confirm_callback = Callable()
+	)
+	br.add_child(cancel_b)
+
+	_confirm_ok_btn.text = "확정"
+	InputHandler.ensure_touch_target(_confirm_ok_btn, 96.0, 26.0)
+	_confirm_ok_btn.add_theme_font_size_override("font_size", 9)
+	ThemePreset.apply_danger_button_theme(_confirm_ok_btn, preset)
+	_confirm_ok_btn.pressed.connect(func() -> void:
+		_play_click()
+		var cb: Callable = _confirm_callback
+		_confirm_modal.visible = false
+		_confirm_callback = Callable()
+		if cb.is_valid():
+			cb.call()
+	)
+	br.add_child(_confirm_ok_btn)
+	stage.add_child(_confirm_modal)
+
+
+func _open_confirm_modal(title_txt: String, body_txt: String, ok_label: String, on_confirm: Callable) -> void:
+	_confirm_title_lbl.text = title_txt
+	_confirm_body_lbl.text = body_txt
+	_confirm_ok_btn.text = ok_label
+	_confirm_callback = on_confirm
+	_confirm_modal.visible = true
 
 
 func _on_execute_draft_pressed() -> void:

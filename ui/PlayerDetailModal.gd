@@ -30,8 +30,8 @@ func _init() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 50
-	add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#0EA5E9")))
-	ThemePreset.attach_modal_dimmer(self, 0.65)
+	add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#0EA5E9")))
+	ThemePreset.attach_modal_dimmer(self, 0.76)
 
 	var root: VBoxContainer = VBoxContainer.new()
 	root.add_theme_constant_override("separation", 6)
@@ -92,8 +92,7 @@ func open_player(p: Dictionary, is_away: bool = false, effective_stats: Dictiona
 	var nick_str: String = "  「%s」" % nick if nick != "" else ""
 	_title_lbl.text = "[%s] #%d %s%s" % [pos_str, int(p.get("num", 0)), str(p.get("name", "선수")), nick_str]
 
-	for c in _info_vbox.get_children():
-		c.queue_free()
+	ThemePreset.clear_children(_info_vbox)
 	var pot: String = str(p.get("potential", "C"))
 	var pot_txt: String = "? (미조사)" if hide_unscouted else pot
 	var pot_col: Color = Color("#64748B") if hide_unscouted else (POT_COLORS.get(pot, Color("#64748B")) as Color)
@@ -105,10 +104,10 @@ func open_player(p: Dictionary, is_away: bool = false, effective_stats: Dictiona
 		var init_ovr: int = int(p.get("initial_ovr", cur_ovr))
 		var diff: int = cur_ovr - init_ovr
 		if diff > 0:
-			_add_info("성장: OVR %d (▲ +%d)" % [cur_ovr, diff], Color("#16A34A"))
+			_add_info("성장: OVR %d (입단 대비 ▲ +%d)" % [cur_ovr, diff], Color("#16A34A"))
 		else:
 			_add_info("현재 OVR: %d" % cur_ovr, Color("#0284C7"))
-	_add_info("주급: %d만 원" % int(p.get("wage", 0)), Color("#475569"))
+	_add_info("주급: %s" % ThemePreset.format_money(int(p.get("wage", 0))), Color("#475569"))
 
 	_live_bar.visible = (live_stat_text != "" and not hide_unscouted)
 	if _live_bar.visible:
@@ -143,8 +142,7 @@ func open_player(p: Dictionary, is_away: bool = false, effective_stats: Dictiona
 			bio_lbl.add_theme_color_override("font_color", Color("#475569"))
 			bio_card.add_child(bio_lbl)
 
-	for c in _gauge_vbox.get_children():
-		c.queue_free()
+	ThemePreset.clear_children(_gauge_vbox)
 	var st: Dictionary = p.get("stats", {}) as Dictionary
 	var pub: Dictionary = p.get("public_stats", {}) as Dictionary
 	var stam: float = float(p.get("stamina", 100.0))

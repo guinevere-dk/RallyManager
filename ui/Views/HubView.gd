@@ -60,11 +60,11 @@ func _refresh_locale_texts() -> void:
 	var lm: Object = get_node_or_null("/root/LocaleManager")
 	if lm == null:
 		return
-	_btn_news.text = str(lm.call("tr_key", "nav_news", "신문"))
-	_btn_hof.text = str(lm.call("tr_key", "nav_hof", "전당"))
-	_btn_locker.text = str(lm.call("tr_key", "nav_locker", "라커룸"))
-	_btn_market.text = str(lm.call("tr_key", "nav_market", "이적시장"))
-	_btn_settings.text = str(lm.call("tr_key", "settings", "설정"))
+	_btn_news.text = "📰 " + str(lm.call("tr_key", "nav_news", "신문"))
+	_btn_hof.text = "🏆 " + str(lm.call("tr_key", "nav_hof", "전당"))
+	_btn_locker.text = "👕 " + str(lm.call("tr_key", "nav_locker", "라커룸"))
+	_btn_market.text = "💼 " + str(lm.call("tr_key", "nav_market", "이적시장"))
+	_btn_settings.text = "⚙ " + str(lm.call("tr_key", "settings", "설정"))
 
 
 func _check_guide_onboarding_hint() -> void:
@@ -112,25 +112,26 @@ func _build_ui() -> void:
 	_step_badge_label.add_theme_color_override("font_color", Color("#38BDF8"))
 	info_col.add_child(_step_badge_label)
 
-	_top_info_label.add_theme_font_override("font", _font_bold)
-	_top_info_label.add_theme_font_size_override("font_size", 10)
+	_top_info_label.clip_text = true
+	_top_info_label.add_theme_font_override("font", ThemePreset.create_stat_font(true))
+	_top_info_label.add_theme_font_size_override("font_size", 9)
 	_top_info_label.add_theme_color_override("font_color", Color("#F8FAFC"))
 	info_col.add_child(_top_info_label)
 
-	_btn_news.text = "신문"
-	_btn_hof.text = "전당"
-	_btn_locker.text = "라커룸"
-	_btn_market.text = "이적시장"
-	_btn_guide.text = "?"
-	_btn_settings.text = "설정"
-	top_hbox.add_theme_constant_override("separation", 5)
+	_btn_news.text = "📰 신문"
+	_btn_hof.text = "🏆 전당"
+	_btn_locker.text = "👕 라커룸"
+	_btn_market.text = "💼 이적시장"
+	_btn_guide.text = "❓"
+	_btn_settings.text = "⚙ 설정"
+	top_hbox.add_theme_constant_override("separation", 4)
 	for pair in [
-		{"b": _btn_news, "w": 42.0},
-		{"b": _btn_hof, "w": 42.0},
-		{"b": _btn_locker, "w": 52.0},
-		{"b": _btn_market, "w": 60.0},
-		{"b": _btn_guide, "w": 24.0},
-		{"b": _btn_settings, "w": 36.0}
+		{"b": _btn_news, "w": 48.0},
+		{"b": _btn_hof, "w": 48.0},
+		{"b": _btn_locker, "w": 58.0},
+		{"b": _btn_market, "w": 66.0},
+		{"b": _btn_guide, "w": 26.0},
+		{"b": _btn_settings, "w": 46.0}
 	]:
 		var b: Button = pair["b"] as Button
 		InputHandler.ensure_touch_target(b, float(pair["w"]), 24.0)
@@ -156,11 +157,20 @@ func _build_ui() -> void:
 	)
 	_btn_settings.pressed.connect(func() -> void: _settings_modal.open(true))
 
-	_btn_locker.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://ui/Views/LockerRoomView.tscn"))
+	_btn_locker.pressed.connect(func() -> void:
+		var gs_l: Object = get_node_or_null("/root/GameState")
+		if gs_l != null and gs_l.has_method("change_scene_smooth"):
+			gs_l.call("change_scene_smooth", "res://ui/Views/LockerRoomView.tscn")
+		else:
+			get_tree().change_scene_to_file("res://ui/Views/LockerRoomView.tscn")
+	)
 	_btn_market.pressed.connect(func() -> void:
 		var gs_m: Object = get_node_or_null("/root/GameState")
 		if gs_m != null:
 			gs_m.set("market_initial_tab", "fa")
+			if gs_m.has_method("change_scene_smooth"):
+				gs_m.call("change_scene_smooth", "res://ui/Views/MarketView.tscn")
+				return
 		get_tree().change_scene_to_file("res://ui/Views/MarketView.tscn")
 	)
 	_attach_dot_badge(_btn_market, _dot_market)
@@ -213,9 +223,8 @@ func _build_ui() -> void:
 	squad_ribbon.add_theme_stylebox_override("panel", ThemePreset.make_ribbon_style(Color("#132038"), Color("#06B6D4")))
 	squad_vbox.add_child(squad_ribbon)
 	var squad_title: Label = Label.new()
-	squad_title.text = "CLUBHOUSE // 주전 6인 라이브 훈련장 (터치 시 스탯)"
-	squad_title.add_theme_font_override("font", _font_bold)
-	squad_title.add_theme_font_size_override("font_size", 8)
+	squad_title.text = "주전 6인 라이브 훈련장 (터치 시 능력치)"
+	ThemePreset.apply_font_token(squad_title, "section", 8)
 	squad_title.add_theme_color_override("font_color", Color("#F8FAFC"))
 	squad_ribbon.add_child(squad_title)
 
@@ -229,7 +238,7 @@ func _build_ui() -> void:
 	gym_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	gym_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gym_stage.add_child(gym_bg)
-	_squad_row.add_theme_constant_override("separation", 6)
+	_squad_row.add_theme_constant_override("separation", 10)
 	_squad_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	gym_stage.add_child(_squad_row)
 
@@ -286,9 +295,8 @@ func _build_ui() -> void:
 	rv.add_child(r_ribbon)
 
 	var r_title: Label = Label.new()
-	r_title.text = "RALLY LEAGUE // 8개 구단 정규리그 순위표"
-	r_title.add_theme_font_override("font", _font_bold)
-	r_title.add_theme_font_size_override("font_size", 9)
+	r_title.text = "정규리그 순위표 (8개 구단)"
+	ThemePreset.apply_font_token(r_title, "section", 9)
 	r_title.add_theme_color_override("font_color", Color("#F8FAFC"))
 	r_ribbon.add_child(r_title)
 
@@ -310,8 +318,7 @@ func _build_ui() -> void:
 
 
 func _refresh_squad(state: Dictionary) -> void:
-	for c in _squad_row.get_children():
-		c.queue_free()
+	ThemePreset.clear_children(_squad_row)
 	var roster: Dictionary = state.get("roster_management", {}) as Dictionary
 	var players: Dictionary = roster.get("players", {}) as Dictionary
 	var starters: Array = roster.get("starter_ids", []) as Array
@@ -320,16 +327,21 @@ func _refresh_squad(state: Dictionary) -> void:
 		if p.is_empty():
 			continue
 		var col: VBoxContainer = VBoxContainer.new()
-		col.add_theme_constant_override("separation", 0)
+		col.custom_minimum_size = Vector2(40, 0)
+		col.add_theme_constant_override("separation", 1)
 		_squad_row.add_child(col)
-		var portrait: SdPortrait = SdPortrait.new(34.0)
+		var portrait: SdPortrait = SdPortrait.new(32.0)
 		portrait.configure_player(p, false, "idle")
+		portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		portrait.show_bg = false
 		portrait.animate = true
 		portrait.portrait_clicked.connect(func(d: Dictionary) -> void: _detail_modal.open_player(d, false))
 		col.add_child(portrait)
 		var tag: Label = Label.new()
-		tag.text = "%s %s" % [str(p.get("pos", "OH")), str(p.get("name", "")).split(" ")[-1]]
+		var p_short: String = str(p.get("name", "")).split(" ")[-1]
+		if p_short.length() > 3:
+			p_short = p_short.substr(0, 3)
+		tag.text = "%s %s" % [str(p.get("pos", "OH")), p_short]
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tag.add_theme_font_override("font", _font_bold)
 		tag.add_theme_font_size_override("font_size", 7)
@@ -353,8 +365,8 @@ func _build_event_modal(stage: Control) -> void:
 	vbox.add_theme_constant_override("separation", 8)
 	_event_modal.add_child(vbox)
 
-	_event_title_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
-	_event_title_lbl.add_theme_font_size_override("font_size", 12)
+	_event_title_lbl.add_theme_font_override("font", ThemePreset.create_korean_font(true))
+	_event_title_lbl.add_theme_font_size_override("font_size", 11)
 	_event_title_lbl.add_theme_color_override("font_color", Color("#B45309"))
 	vbox.add_child(_event_title_lbl)
 
@@ -389,9 +401,9 @@ func _refresh_view() -> void:
 	if phase == "offseason":
 		step_desc = "비시즌 드래프트"
 	_step_badge_label.text = "SEASON %d · %d주차 · %s" % [season, week, step_desc]
-	_top_info_label.text = "%s | 자금 %d만 원 | 신뢰 %d | 로스터 %d/%d명" % [
+	_top_info_label.text = "%s | %s | 신뢰 %d | 로스터 %d/%d명" % [
 		str(club.get("club_name", "블루 스톰 VC")),
-		int(club.get("funds", 0)),
+		ThemePreset.format_money(int(club.get("funds", 0))),
 		int(club.get("owner_trust", 75)),
 		avail_cnt,
 		total_cnt
@@ -461,8 +473,7 @@ func _attach_dot_badge(btn: Button, dot: ColorRect) -> void:
 
 
 func _refresh_calendar(state: Dictionary, cur_week: int) -> void:
-	for c in _calendar_row.get_children():
-		c.queue_free()
+	ThemePreset.clear_children(_calendar_row)
 
 	var schedule: Array = (state.get("league_state", {}) as Dictionary).get("schedule", []) as Array
 	var start_r: int = 8 if cur_week > 7 else 1
@@ -527,8 +538,7 @@ func _refresh_news(state: Dictionary) -> void:
 
 
 func _refresh_standings(state: Dictionary) -> void:
-	for c in _standings_vbox.get_children():
-		c.queue_free()
+	ThemePreset.clear_children(_standings_vbox)
 
 	var standings: Array = (state.get("league_state", {}) as Dictionary).get("standings", []) as Array
 	var pre_season: bool = true

@@ -28,6 +28,7 @@ var _confirm_start_btn: Button = Button.new()
 var _club_name_edit: LineEdit = LineEdit.new()
 var _hero_canvas: Control = _TitleHeroCanvas.new()
 var _btn_settings: Button = Button.new()
+var _btn_lang: Button = Button.new()
 var _save_slot_modal: SaveSlotModal = SaveSlotModal.new()
 var _settings_modal: SettingsModal = SettingsModal.new()
 
@@ -110,30 +111,35 @@ func _build_ui() -> void:
 	_sub_lbl.add_theme_color_override("font_color", Color("#38BDF8"))
 	hdr_v.add_child(_sub_lbl)
 
-	# 메인 메뉴 버튼 박스
-	_main_menu_box.position = Vector2(180, 224)
-	_main_menu_box.size = Vector2(280, 96)
-	_main_menu_box.add_theme_constant_override("separation", 8)
+	# 메인 메뉴 버튼 박스 (계층: 1순위 [이어하기] 크게 -> 2순위 [새 커리어] -> 하단 [설정/언어])
+	_main_menu_box.position = Vector2(170, 214)
+	_main_menu_box.size = Vector2(300, 102)
+	_main_menu_box.add_theme_constant_override("separation", 7)
 	stage.add_child(_main_menu_box)
 
 	_btn_continue.text = "이어하기"
-	InputHandler.ensure_touch_target(_btn_continue, 280.0, 34.0)
-	_btn_continue.add_theme_font_size_override("font_size", 11)
-	ThemePreset.apply_button_theme(_btn_continue, preset, true, false, true)
+	InputHandler.ensure_touch_target(_btn_continue, 300.0, 44.0)
+	_btn_continue.add_theme_font_size_override("font_size", 10)
+	ThemePreset.apply_button_theme(_btn_continue, preset, true, true, false)
 	_btn_continue.pressed.connect(_on_continue_pressed)
 	_main_menu_box.add_child(_btn_continue)
 
 	_btn_new_career.text = "새 커리어 시작 (구단 창단)"
-	InputHandler.ensure_touch_target(_btn_new_career, 280.0, 34.0)
-	_btn_new_career.add_theme_font_size_override("font_size", 11)
-	ThemePreset.apply_button_theme(_btn_new_career, preset, false, false, true)
+	InputHandler.ensure_touch_target(_btn_new_career, 300.0, 32.0)
+	_btn_new_career.add_theme_font_size_override("font_size", 10)
+	ThemePreset.apply_button_theme(_btn_new_career, preset, false, false, false)
 	_btn_new_career.pressed.connect(_open_scenario_selector)
 	_main_menu_box.add_child(_btn_new_career)
 
-	_btn_settings.position = Vector2(564, 18)
-	_btn_settings.size = Vector2(68, 24)
-	_btn_settings.text = "설정"
-	InputHandler.ensure_touch_target(_btn_settings, 68.0, 24.0)
+	var util_row: HBoxContainer = HBoxContainer.new()
+	util_row.position = Vector2(210, 324)
+	util_row.size = Vector2(220, 26)
+	util_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	util_row.add_theme_constant_override("separation", 8)
+	stage.add_child(util_row)
+
+	_btn_settings.text = "⚙ 설정"
+	InputHandler.ensure_touch_target(_btn_settings, 96.0, 24.0)
 	_btn_settings.add_theme_font_size_override("font_size", 8)
 	ThemePreset.apply_button_theme(_btn_settings, preset, false)
 	_btn_settings.pressed.connect(func() -> void:
@@ -142,7 +148,23 @@ func _build_ui() -> void:
 			snd.call("play_click")
 		_settings_modal.open(false)
 	)
-	stage.add_child(_btn_settings)
+	util_row.add_child(_btn_settings)
+
+	_btn_lang.text = "🌐 KR / EN"
+	InputHandler.ensure_touch_target(_btn_lang, 96.0, 24.0)
+	_btn_lang.add_theme_font_size_override("font_size", 8)
+	ThemePreset.apply_button_theme(_btn_lang, preset, false)
+	_btn_lang.pressed.connect(func() -> void:
+		var snd: Object = get_node_or_null("/root/SoundManager")
+		if snd != null:
+			snd.call("play_click")
+		var gs_l: Object = get_node_or_null("/root/GameState")
+		if gs_l != null:
+			var cur_us: Dictionary = gs_l.get("user_settings") as Dictionary
+			var next_loc: String = "en" if str(cur_us.get("locale", "ko")) == "ko" else "ko"
+			gs_l.call("apply_and_save_settings", {"locale": next_loc})
+	)
+	util_row.add_child(_btn_lang)
 
 	# 3대 창단 시나리오 선택 패널
 	_build_scenario_panel(stage)
@@ -150,7 +172,10 @@ func _build_ui() -> void:
 	_save_slot_modal.slot_selected.connect(func(sid: int) -> void:
 		var gs: Object = get_node_or_null("/root/GameState")
 		if gs != null and bool(gs.call("load_career", sid)):
-			get_tree().change_scene_to_file("res://ui/Views/HubView.tscn")
+			if gs.has_method("change_scene_smooth"):
+				gs.call("change_scene_smooth", "res://ui/Views/HubView.tscn")
+			else:
+				get_tree().change_scene_to_file("res://ui/Views/HubView.tscn")
 	)
 	_save_slot_modal.slot_deleted.connect(func(_sid: int) -> void:
 		_refresh_continue_button()
@@ -428,16 +453,25 @@ func _refresh_continue_button() -> void:
 			if is_en and disp_club == "블루 스톰 VC":
 				disp_club = "Blue Storm VC"
 			_btn_continue.disabled = false
-			_btn_continue.text = "%s (%d · %s)" % [
+			var s_n: int = int(latest.get("season", 1))
+			var w_n: int = int(latest.get("week", 1))
+			var r_n: int = int(latest.get("rank", 1))
+			var w_cnt: int = int(latest.get("wins", 0))
+			var l_cnt: int = int(latest.get("losses", 0))
+			var rec_txt: String = "개막 전" if (w_cnt == 0 and l_cnt == 0) else ("%d위 (%d승 %d패)" % [r_n, w_cnt, l_cnt])
+			_btn_continue.text = "%s (%d) ▶\n%s · S%d %d주차 · %s" % [
 				_tr("continue_slots", "이어하기"),
 				count_used,
-				disp_club
+				disp_club,
+				s_n,
+				w_n,
+				rec_txt
 			]
-			_style_button(_btn_continue, true)
+			ThemePreset.apply_button_theme(_btn_continue, preset, true, true, false)
 			return
 	_btn_continue.disabled = true
 	_btn_continue.text = _tr("continue_none", "이어하기 (저장된 커리어 없음)")
-	_style_button(_btn_continue, false)
+	ThemePreset.apply_button_theme(_btn_continue, preset, false, false, false)
 
 
 func _open_scenario_selector() -> void:
@@ -466,7 +500,10 @@ func _start_new_career(scenario_id: String) -> void:
 	if cname == "":
 		cname = "블루 스톰 VC"
 	gs.call("new_career", scenario_id, _selected_slot_id, cname, _selected_division)
-	get_tree().change_scene_to_file("res://ui/Views/HubView.tscn")
+	if gs.has_method("change_scene_smooth"):
+		gs.call("change_scene_smooth", "res://ui/Views/HubView.tscn")
+	else:
+		get_tree().change_scene_to_file("res://ui/Views/HubView.tscn")
 
 
 func _style_button(btn: Button, is_active: bool) -> void:
@@ -487,33 +524,52 @@ class _TitleHeroCanvas extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
-		# 과하지 않은 절제된 코트 디오라마 + 중앙 로고 교체용 여백(x=200..440, y=72..210) 확보
-		var court_rect: Rect2 = Rect2(96, 86, 448, 122)
-		draw_rect(Rect2(88, 80, 464, 134), Color("#D48A6A"))
-		draw_rect(court_rect, Color("#E2A45E"))
-		for i in range(4):
-			if i % 2 == 1:
-				draw_rect(Rect2(96, 86 + float(i) * 30.5, 448, 30.5), Color("#DA9952"))
-		draw_rect(Rect2(246, 86, 148, 122), Color("#D28E47"))
-		draw_rect(court_rect, Color("#FFFDF8"), false, 2.0)
-		draw_line(Vector2(246, 86), Vector2(246, 208), Color("#FFFDF8AA"), 1.5)
-		draw_line(Vector2(394, 86), Vector2(394, 208), Color("#FFFDF8AA"), 1.5)
-		draw_line(Vector2(320, 82), Vector2(320, 212), Color("#FFFFFFCC"), 2.0)
+		# 전체 폭 밝은 스카이 + 체육관 원경 실루엣 + 사다리꼴 코트 디오라마
+		draw_rect(Rect2(0, 64, 640, 26), Color("#DBEAFE"))
+		for sx in range(16, 632, 14):
+			var sh: float = 6.0 + float((sx * 7) % 5)
+			draw_rect(Rect2(sx, 86.0 - sh, 8.0, sh), Color("#93C5FD66"))
+		var apron_poly: PackedVector2Array = PackedVector2Array([
+			Vector2(58, 90), Vector2(582, 90), Vector2(618, 212), Vector2(22, 212)
+		])
+		draw_colored_polygon(apron_poly, Color("#245C8F"))
+		var court_poly: PackedVector2Array = PackedVector2Array([
+			Vector2(96, 94), Vector2(544, 94), Vector2(574, 206), Vector2(66, 206)
+		])
+		draw_colored_polygon(court_poly, Color("#E2A45E"))
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(246, 94), Vector2(394, 94), Vector2(404, 206), Vector2(236, 206)
+		]), Color("#D28E47"))
+		draw_line(Vector2(96, 94), Vector2(544, 94), Color("#FFFDF8"), 2.0)
+		draw_line(Vector2(66, 206), Vector2(574, 206), Color("#FFFDF8"), 2.0)
+		draw_line(Vector2(96, 94), Vector2(66, 206), Color("#FFFDF8"), 2.0)
+		draw_line(Vector2(544, 94), Vector2(574, 206), Color("#FFFDF8"), 2.0)
+		draw_line(Vector2(246, 94), Vector2(236, 206), Color("#FFFDF8AA"), 1.5)
+		draw_line(Vector2(394, 94), Vector2(404, 206), Color("#FFFDF8AA"), 1.5)
+		draw_line(Vector2(320, 86), Vector2(320, 208), Color("#FFFFFFDD"), 2.5)
 
 		if logo_occupied:
 			return
 
 		var anim_t: float = float(Time.get_ticks_msec()) * 0.001
-		# 로고 중앙 영역(x=200..440)을 비워두고 좌/우 코트 외곽에 캐릭터 배치
+		# 로고 중앙 영역(x=210..430, y=72..190)은 비워두고 좌/우 캐릭터 + 가벼운 공 튀기기 idle 연출
 		CourtRenderer.draw_sd_character_sprite(
-			self, Vector2(152, 202),
+			self, Vector2(148, 200),
 			Color("#2563EB"), Color("#1E3A8A"), Color("#FFFFFF"), Color("#131E33"),
 			Color("#F6C9A5"), Color("#1E2430"), 1.0, "idle", 3.0,
-			0, 1, anim_t
+			0, 1, anim_t, true
 		)
 		CourtRenderer.draw_sd_character_sprite(
-			self, Vector2(488, 202),
+			self, Vector2(492, 200),
 			Color("#E11D48"), Color("#9F1239"), Color("#FDE047"), Color("#3B1020"),
 			Color("#EAB38A"), Color("#5C3622"), -1.0, "receive", 3.0,
-			3, 2, anim_t + 0.8
+			3, 2, anim_t + 0.8, true
 		)
+		var ball_x: float = 176.0 + (sin(anim_t * 2.2) * 0.5 + 0.5) * 288.0
+		var ball_arc: float = absf(cos(anim_t * 2.2)) * 28.0
+		var bc: Vector2 = Vector2(ball_x, 184.0 - ball_arc)
+		draw_circle(Vector2(ball_x, 198.0), 5.0, Color(0.06, 0.09, 0.16, 0.22))
+		draw_circle(bc, 7.0, Color("#0F172A"))
+		draw_circle(bc, 5.6, Color("#FFFFFF"))
+		draw_rect(Rect2(bc.x - 4.0, bc.y - 2.5, 4.0, 5.0), Color("#2563EB"))
+		draw_rect(Rect2(bc.x, bc.y - 1.5, 4.0, 4.0), Color("#FACC15"))

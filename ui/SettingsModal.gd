@@ -34,8 +34,8 @@ func _init() -> void:
 	visible = false
 	z_index = 69
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#132038")))
-	ThemePreset.attach_modal_dimmer(self, 0.68)
+	add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#132038")))
+	ThemePreset.attach_modal_dimmer(self, 0.76)
 
 	var root_v: VBoxContainer = VBoxContainer.new()
 	root_v.add_theme_constant_override("separation", 6)
@@ -49,9 +49,9 @@ func _init() -> void:
 	hdr_r.add_theme_constant_override("separation", 6)
 	hdr.add_child(hdr_r)
 
-	_title_lbl.text = "환경 설정 (SETTINGS)"
+	_title_lbl.text = "환경 설정"
 	_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ThemePreset.apply_font_token(_title_lbl, "title_pixel", 12)
+	ThemePreset.apply_font_token(_title_lbl, "heading", 12)
 	_title_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
 	hdr_r.add_child(_title_lbl)
 
@@ -247,7 +247,7 @@ func _refresh_ui() -> void:
 	var st: Dictionary = _get_settings()
 	var sfx_m: bool = bool(st.get("sfx_muted", false))
 	var bgm_m: bool = bool(st.get("bgm_muted", false))
-	_title_lbl.text = _tr("settings_title", "환경 설정 (SETTINGS)")
+	_title_lbl.text = _tr("settings_title", "환경 설정")
 	_close_btn.text = _tr("close_btn", "닫기 [X]")
 	_sfx_lbl.text = _tr("sfx_label", "효과음 (SFX)")
 	_bgm_lbl.text = _tr("bgm_label", "배경음악 (BGM)")

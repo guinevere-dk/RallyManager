@@ -2528,7 +2528,8 @@ static func draw_sd_character_sprite(
 	accessory: int = 0,
 	anim_time: float = 0.0,
 	draw_ground_shadow: bool = true,
-	sprite_frame: int = -1
+	sprite_frame: int = -1,
+	portrait_body_ratio: float = 1.0
 ) -> void:
 	var ol: Color = DUNGREED_OUTLINE
 
@@ -2546,10 +2547,12 @@ static func draw_sd_character_sprite(
 		sx = 0.95
 		sy = 1.06
 
-	# 2. 발바닥 그림자 (매치뷰 외부 호출용)
+	# 2. 발바닥 접지 타원 그림자 (카드/상세 초상에서도 붕 뜨지 않게 고정)
 	if draw_ground_shadow:
-		canvas.draw_rect(Rect2(pos.x - 6.0 * s, pos.y - 1.0 * s, 12.0 * s, 2.5 * s), Color(0, 0, 0, 0.28))
-		canvas.draw_rect(Rect2(pos.x - 4.0 * s, pos.y - 1.5 * s, 8.0 * s, 3.5 * s), Color(0, 0, 0, 0.18))
+		var sh_w: float = 14.0 * s
+		var sh_h: float = maxf(2.5, 3.6 * s)
+		canvas.draw_rect(Rect2(floorf(pos.x - sh_w * 0.5), floorf(pos.y - sh_h * 0.4), roundf(sh_w), roundf(sh_h * 0.7)), Color(0.06, 0.09, 0.16, 0.26))
+		canvas.draw_rect(Rect2(floorf(pos.x - sh_w * 0.36), floorf(pos.y - sh_h * 0.55), roundf(sh_w * 0.72), roundf(sh_h)), Color(0.06, 0.09, 0.16, 0.16))
 
 	# 2-A. 모듈 조립형 48px 스프라이트 (레이어 1: 마네킹 바디+팀컬러 유니폼 / 레이어 2: 헤어+액세서리)
 	if _ensure_modular_sheets_loaded():
@@ -2569,28 +2572,47 @@ static func draw_sd_character_sprite(
 
 		var fw: float = 48.0
 		var fh: float = 48.0
-		# 도트 규칙 옵션 A: 비정수 스트레치/회전 제거 + 정수 스냅(1x=48, 2x=96, 코트 0.5x=24)
-		var draw_size: float = maxf(12.0, roundf(fw * MODULAR_BASE_SCALE * s))
-		var foot_pad: float = roundf(2.0 * MODULAR_BASE_SCALE * s)
-		var idle_hop: float = roundf(-absf(sin(anim_time * 3.8)) * 1.0 * s) if pose == "idle" else 0.0
-		# 2차 동작(Secondary Action): 헤어는 몸통보다 0.06초 한 박자 늦게 추종
-		var hair_lag_y: float = roundf(-absf(sin((anim_time - 0.06) * 3.8)) * 1.0 * s) if pose == "idle" else roundf(cos(anim_time * 8.0) * 0.6 * s)
+		var sf: float = MODULAR_BASE_SCALE * s
+		var draw_size: float = maxf(12.0, roundf(fw * sf))
+		var foot_pad: float = roundf(2.0 * sf)
+		var idle_hop: float = roundf(-absf(sin(anim_time * 3.8)) * 0.8 * s) if pose == "idle" else 0.0
 		var snap_x: float = floorf(pos.x)
 		var snap_y: float = floorf(pos.y)
 		var dest_w: float = draw_size if dir_x >= 0.0 else -draw_size
 
 		var hair_off: Vector2 = Vector2(0.0, -4.0) if pose_idx == 3 else Vector2.ZERO
-		var body_rect: Rect2 = Rect2(snap_x - draw_size * 0.5, snap_y - draw_size + foot_pad + idle_hop, dest_w, draw_size)
-		var body_src: Rect2 = Rect2(float(pose_idx) * fw, 0.0, fw, fh)
 		var body_tex: Texture2D = _get_tinted_body_texture(jersey_col, skin_col)
-		canvas.draw_texture_rect_region(body_tex, body_rect, body_src, Color.WHITE)
-
-		var ox: float = roundf(hair_off.x * (draw_size / fw) * (1.0 if dir_x >= 0.0 else -1.0))
-		var oy: float = roundf(hair_off.y * (draw_size / fh)) + hair_lag_y
-		var hair_rect: Rect2 = Rect2(snap_x - draw_size * 0.5 + ox, snap_y - draw_size + foot_pad + oy, dest_w, draw_size)
-		var hair_src: Rect2 = Rect2(float(hair_idx) * fw, 0.0, fw, fh)
 		var hair_tex: Texture2D = _get_tinted_hair_texture(hair_col)
-		canvas.draw_texture_rect_region(hair_tex, hair_rect, hair_src, Color.WHITE)
+		var ox: float = roundf(hair_off.x * (draw_size / fw) * (1.0 if dir_x >= 0.0 else -1.0))
+		var oy: float = roundf(hair_off.y * (draw_size / fh))
+
+		if portrait_body_ratio > 1.02:
+			# 상세 초상 모드: 몸통·다리 비율 확장(약 1:1.2) + 머리·헤어 목 이음매 100% 직결
+			var torso_h: float = roundf(18.0 * sf * portrait_body_ratio)
+			var torso_top: float = snap_y + foot_pad + idle_hop - torso_h
+			var torso_rect: Rect2 = Rect2(snap_x - draw_size * 0.5, torso_top, dest_w, torso_h)
+			var torso_src: Rect2 = Rect2(float(pose_idx) * fw, 30.0, fw, 18.0)
+			canvas.draw_texture_rect_region(body_tex, torso_rect, torso_src, Color.WHITE)
+
+			var head_h: float = roundf(31.0 * sf)
+			var head_top: float = torso_top - roundf(30.0 * sf)
+			var head_rect: Rect2 = Rect2(snap_x - draw_size * 0.5, head_top, dest_w, head_h)
+			var head_src: Rect2 = Rect2(float(pose_idx) * fw, 0.0, fw, 31.0)
+			canvas.draw_texture_rect_region(body_tex, head_rect, head_src, Color.WHITE)
+
+			var hair_rect: Rect2 = Rect2(snap_x - draw_size * 0.5 + ox, head_top + oy, dest_w, draw_size)
+			var hair_src: Rect2 = Rect2(float(hair_idx) * fw, 0.0, fw, fh)
+			canvas.draw_texture_rect_region(hair_tex, hair_rect, hair_src, Color.WHITE)
+		else:
+			var base_top: float = snap_y - draw_size + foot_pad + idle_hop
+			var body_rect: Rect2 = Rect2(snap_x - draw_size * 0.5, base_top, dest_w, draw_size)
+			var body_src: Rect2 = Rect2(float(pose_idx) * fw, 0.0, fw, fh)
+			canvas.draw_texture_rect_region(body_tex, body_rect, body_src, Color.WHITE)
+
+			# 머리카락을 머리 베이스에 밀착 동기화 (부유/분리 현상 차단)
+			var hair_rect: Rect2 = Rect2(snap_x - draw_size * 0.5 + ox, base_top + oy, dest_w, draw_size)
+			var hair_src: Rect2 = Rect2(float(hair_idx) * fw, 0.0, fw, fh)
+			canvas.draw_texture_rect_region(hair_tex, hair_rect, hair_src, Color.WHITE)
 		return
 
 	# 2-B. 단일 외부 PNG 스프라이트 시트(crisp_ready_sheet_48px.png) 감지 및 렌더링 (폴백 1)

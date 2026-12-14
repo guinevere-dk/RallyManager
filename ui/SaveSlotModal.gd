@@ -25,8 +25,8 @@ func _init() -> void:
 	visible = false
 	z_index = 68
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#132038")))
-	ThemePreset.attach_modal_dimmer(self, 0.68)
+	add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#132038")))
+	ThemePreset.attach_modal_dimmer(self, 0.76)
 
 	var root_v: VBoxContainer = VBoxContainer.new()
 	root_v.add_theme_constant_override("separation", 6)
@@ -88,8 +88,7 @@ func close() -> void:
 
 
 func _render_slots() -> void:
-	for c in _slots_vbox.get_children():
-		c.queue_free()
+	ThemePreset.clear_children(_slots_vbox)
 
 	var sm: Object = get_node_or_null("/root/SaveManager")
 	var slots: Array[Dictionary] = []
@@ -115,10 +114,11 @@ func _render_slots() -> void:
 
 		var badge: PanelContainer = PanelContainer.new()
 		badge.custom_minimum_size = Vector2(46.0, 40.0)
+		var slot_tint: Color = Color("#2563EB") if sid == 1 else (Color("#0EA5E9") if sid == 2 else Color("#F97316"))
 		badge.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(
 			preset,
 			Color("#132038") if exists else Color("#E2E8F0"),
-			Color("#06B6D4") if exists else Color("#94A3B8")
+			slot_tint if exists else Color("#CBD5E1")
 		))
 		row.add_child(badge)
 
@@ -139,18 +139,19 @@ func _render_slots() -> void:
 		var sub_l: Label = Label.new()
 		if exists:
 			var div_s: String = "남자부" if str(s_info.get("division", "women")) == "men" else "여자부"
-			top_l.text = "%s [%s] · %d위 (%d승 %d패)" % [
+			var w_s: int = int(s_info.get("wins", 0))
+			var l_s: int = int(s_info.get("losses", 0))
+			var rec_tag: String = "시즌 개막 전" if (w_s == 0 and l_s == 0) else ("%d위 (%d승 %d패)" % [int(s_info.get("rank", 1)), w_s, l_s])
+			top_l.text = "%s [%s] · %s" % [
 				str(s_info.get("club_name", "홈 구단")),
 				div_s,
-				int(s_info.get("rank", 1)),
-				int(s_info.get("wins", 0)),
-				int(s_info.get("losses", 0))
+				rec_tag
 			]
 			var dt_s: String = str(s_info.get("last_saved_utc", "")).left(16).replace("T", " ")
-			sub_l.text = "시즌 %d · %d주차 · 자금 %d만 원%s" % [
+			sub_l.text = "시즌 %d · %d주차 · 자금 %s%s" % [
 				int(s_info.get("season", 1)),
 				int(s_info.get("week", 1)),
-				int(s_info.get("funds", 0)),
+				ThemePreset.format_money(int(s_info.get("funds", 0))),
 				(" · " + dt_s) if dt_s != "" else ""
 			]
 		else:
@@ -191,7 +192,7 @@ func _render_slots() -> void:
 			del_btn.text = "정말 삭제?" if is_confirm else "삭제"
 			InputHandler.ensure_touch_target(del_btn, 64.0, 26.0)
 			del_btn.add_theme_font_size_override("font_size", 8)
-			ThemePreset.apply_button_theme(del_btn, preset, is_confirm, true)
+			ThemePreset.apply_danger_button_theme(del_btn, preset)
 			del_btn.pressed.connect(func() -> void:
 				var snd: Object = get_node_or_null("/root/SoundManager")
 				if snd != null:

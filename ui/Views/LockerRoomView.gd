@@ -73,8 +73,7 @@ func _build_ui() -> void:
 	var title_lbl: Label = Label.new()
 	title_lbl.text = "라커룸 — 6:6 로테이션 & 선발 라인업"
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
-	title_lbl.add_theme_font_size_override("font_size", 11)
+	ThemePreset.apply_font_token(title_lbl, "heading", 11)
 	title_lbl.add_theme_color_override("font_color", Color("#F8FAFC"))
 	top_hbox.add_child(title_lbl)
 
@@ -102,7 +101,13 @@ func _build_ui() -> void:
 	btn_back.add_theme_font_override("font", _font_bold)
 	btn_back.add_theme_font_size_override("font_size", 9)
 	_style_button(btn_back, false)
-	btn_back.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://ui/Views/HubView.tscn"))
+	btn_back.pressed.connect(func() -> void:
+		var gs_b: Object = get_node_or_null("/root/GameState")
+		if gs_b != null and gs_b.has_method("change_scene_smooth"):
+			gs_b.call("change_scene_smooth", "res://ui/Views/HubView.tscn")
+		else:
+			get_tree().change_scene_to_file("res://ui/Views/HubView.tscn")
+	)
 	top_hbox.add_child(btn_back)
 
 	# 2. 전위 매치업 힌트 바 (y: 44..66)
@@ -152,7 +157,7 @@ func _build_ui() -> void:
 	away_panel.add_child(av)
 
 	var a_title: Label = Label.new()
-	a_title.text = "상대 예상 라인업 (좌: 전위 2·3·4 | 우: 후위 1·6·5)"
+	a_title.text = "상대 예상 라인업 (스카우팅: 전위 블로킹만 공개)"
 	a_title.add_theme_font_override("font", _font_bold)
 	a_title.add_theme_font_size_override("font_size", 8)
 	a_title.add_theme_color_override("font_color", Color("#BE123C"))
@@ -231,12 +236,9 @@ func _refresh_locker() -> void:
 	_start_btn.text = "경기 출전 ▶" if can_play else "주간 분석·훈련 완료 후 경기 출전 가능 (선수단 열람 모드)"
 	ThemePreset.apply_button_theme(_start_btn, preset, can_play, true, true)
 
-	for c in _home_grid.get_children():
-		c.queue_free()
-	for c in _away_grid.get_children():
-		c.queue_free()
-	for c in _bench_hbox.get_children():
-		c.queue_free()
+	ThemePreset.clear_children(_home_grid)
+	ThemePreset.clear_children(_away_grid)
+	ThemePreset.clear_children(_bench_hbox)
 
 	# 우리 코트 2열 배치: (후위5, 전위4), (후위6, 전위3), (후위1, 전위2)
 	var home_order: Array[int] = [4, 3, 5, 2, 0, 1]

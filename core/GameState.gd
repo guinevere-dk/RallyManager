@@ -327,11 +327,11 @@ func handle_back_request() -> bool:
 
 	if scene_file.ends_with("MarketView.tscn") or scene_file.ends_with("LockerRoomView.tscn") or scene_file.ends_with("ScoutingView.tscn"):
 		save_current()
-		tree.change_scene_to_file("res://ui/Views/HubView.tscn")
+		change_scene_smooth("res://ui/Views/HubView.tscn")
 		return true
 	if scene_file.ends_with("HubView.tscn"):
 		save_current()
-		tree.change_scene_to_file("res://ui/Views/TitleView.tscn")
+		change_scene_smooth("res://ui/Views/TitleView.tscn")
 		return true
 	if scene_file.ends_with("TitleView.tscn"):
 		var sp: Variant = cur.get("_scenario_panel")
@@ -381,7 +381,7 @@ func _ensure_exit_confirm_ui() -> void:
 	card.offset_right = 168.0
 	card.offset_top = -72.0
 	card.offset_bottom = 72.0
-	card.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#132038")))
+	card.add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#132038")))
 	_exit_layer.add_child(card)
 
 	var vbox: VBoxContainer = VBoxContainer.new()
@@ -455,3 +455,37 @@ func _close_exit_confirm() -> void:
 	if _exit_layer != null and is_instance_valid(_exit_layer):
 		_exit_layer.visible = false
 	_exit_action = Callable()
+
+
+var _fade_layer: CanvasLayer = null
+var _fade_rect: ColorRect = null
+var _is_transitioning: bool = false
+
+
+func change_scene_smooth(scene_path: String) -> void:
+	var tree: SceneTree = get_tree()
+	if tree == null or _is_transitioning:
+		return
+	if _fade_layer == null or not is_instance_valid(_fade_layer):
+		_fade_layer = CanvasLayer.new()
+		_fade_layer.layer = 115
+		add_child(_fade_layer)
+		_fade_rect = ColorRect.new()
+		_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_fade_rect.color = Color(0.075, 0.125, 0.22, 0.0)
+		_fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP
+		_fade_layer.add_child(_fade_rect)
+	_is_transitioning = true
+	_fade_layer.visible = true
+	_fade_rect.color = Color(0.075, 0.125, 0.22, 0.0)
+	var tw_out: Tween = create_tween()
+	tw_out.tween_property(_fade_rect, "color:a", 1.0, 0.09)
+	await tw_out.finished
+	tree.change_scene_to_file(scene_path)
+	await tree.process_frame
+	var tw_in: Tween = create_tween()
+	tw_in.tween_property(_fade_rect, "color:a", 0.0, 0.12)
+	await tw_in.finished
+	if _fade_layer != null and is_instance_valid(_fade_layer):
+		_fade_layer.visible = false
+	_is_transitioning = false
