@@ -27,6 +27,11 @@ var _hero_canvas: Control = _TitleHeroCanvas.new()
 var _btn_settings: Button = Button.new()
 var _save_slot_modal: SaveSlotModal = SaveSlotModal.new()
 var _settings_modal: SettingsModal = SettingsModal.new()
+var _update_modal: PanelContainer = PanelContainer.new()
+var _update_desc_lbl: Label = Label.new()
+var _update_status_lbl: Label = Label.new()
+var _update_now_btn: Button = Button.new()
+var _update_later_btn: Button = Button.new()
 
 
 func _ready() -> void:
@@ -44,6 +49,16 @@ func _ready() -> void:
 			_refresh_locale_texts()
 			_refresh_continue_button()
 		)
+	var um: Object = get_node_or_null("/root/UpdateManager")
+	if um != null:
+		var cb_avail: Callable = Callable(self, "_on_update_available_detected")
+		if um.has_signal("update_available_detected") and not um.is_connected("update_available_detected", cb_avail):
+			um.connect("update_available_detected", cb_avail)
+		var cb_stat: Callable = Callable(self, "_on_update_status_changed")
+		if um.has_signal("update_status_changed") and not um.is_connected("update_status_changed", cb_stat):
+			um.connect("update_status_changed", cb_stat)
+		if um.has_method("check_for_update"):
+			um.call_deferred("check_for_update")
 
 
 func _build_ui() -> void:
@@ -129,6 +144,101 @@ func _build_ui() -> void:
 	)
 	stage.add_child(_save_slot_modal)
 	stage.add_child(_settings_modal)
+	_build_update_modal(stage)
+
+
+func _build_update_modal(stage: Control) -> void:
+	_update_modal.set_anchors_preset(Control.PRESET_CENTER)
+	_update_modal.offset_left = -210.0
+	_update_modal.offset_right = 210.0
+	_update_modal.offset_top = -84.0
+	_update_modal.offset_bottom = 84.0
+	_update_modal.visible = false
+	_update_modal.z_index = 72
+	_update_modal.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#132038")))
+	ThemePreset.attach_modal_dimmer(_update_modal, 0.72)
+
+	var uv: VBoxContainer = VBoxContainer.new()
+	uv.add_theme_constant_override("separation", 8)
+	_update_modal.add_child(uv)
+
+	var hdr: PanelContainer = PanelContainer.new()
+	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#38BDF8")))
+	uv.add_child(hdr)
+
+	var title_l: Label = Label.new()
+	title_l.text = "새 버전 업데이트 (GOOGLE PLAY)"
+	ThemePreset.apply_font_token(title_l, "title_pixel", 11)
+	title_l.add_theme_color_override("font_color", Color("#FFFFFF"))
+	hdr.add_child(title_l)
+
+	_update_desc_lbl.text = "새로운 업데이트가 있습니다.\n스토어 이동 없이 앱 안에서 바로 업데이트할까요?"
+	_update_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ThemePreset.apply_font_token(_update_desc_lbl, "body", 9)
+	_update_desc_lbl.add_theme_color_override("font_color", Color("#1E293B"))
+	uv.add_child(_update_desc_lbl)
+
+	_update_status_lbl.visible = false
+	_update_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ThemePreset.apply_font_token(_update_status_lbl, "section", 8)
+	_update_status_lbl.add_theme_color_override("font_color", Color("#0284C7"))
+	uv.add_child(_update_status_lbl)
+
+	var brow: HBoxContainer = HBoxContainer.new()
+	brow.add_theme_constant_override("separation", 8)
+	uv.add_child(brow)
+
+	_update_now_btn.text = "지금 앱 내 업데이트"
+	_update_now_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	InputHandler.ensure_touch_target(_update_now_btn, 180.0, 30.0)
+	_update_now_btn.add_theme_font_size_override("font_size", 9)
+	ThemePreset.apply_button_theme(_update_now_btn, preset, true, true, true)
+	_update_now_btn.pressed.connect(func() -> void:
+		var snd: Object = get_node_or_null("/root/SoundManager")
+		if snd != null:
+			snd.call("play_click")
+		var um: Object = get_node_or_null("/root/UpdateManager")
+		if um != null:
+			_update_now_btn.disabled = true
+			um.call("start_in_app_update")
+	)
+	brow.add_child(_update_now_btn)
+
+	_update_later_btn.text = "나중에"
+	InputHandler.ensure_touch_target(_update_later_btn, 88.0, 30.0)
+	_update_later_btn.add_theme_font_size_override("font_size", 9)
+	ThemePreset.apply_button_theme(_update_later_btn, preset, false)
+	_update_later_btn.pressed.connect(func() -> void:
+		var snd: Object = get_node_or_null("/root/SoundManager")
+		if snd != null:
+			snd.call("play_click")
+		_update_modal.visible = false
+	)
+	brow.add_child(_update_later_btn)
+
+	stage.add_child(_update_modal)
+
+
+func _on_update_available_detected(ver_code: int, _immediate_allowed: bool) -> void:
+	_update_desc_lbl.text = "새 버전(빌드 %d)이 출시되었습니다!\n플레이스토어 이동 없이 앱 안에서 바로 업데이트할까요?" % ver_code
+	_update_status_lbl.visible = false
+	_update_now_btn.disabled = false
+	_update_modal.visible = true
+
+
+func _on_update_status_changed(status_code: String, message: String) -> void:
+	if status_code == "starting":
+		_update_status_lbl.text = message
+		_update_status_lbl.add_theme_color_override("font_color", Color("#0284C7"))
+		_update_status_lbl.visible = true
+	elif status_code == "canceled" or status_code == "error":
+		_update_now_btn.disabled = false
+		if _update_modal.visible and message != "":
+			_update_status_lbl.text = message
+			_update_status_lbl.add_theme_color_override("font_color", Color("#DC2626"))
+			_update_status_lbl.visible = true
+	elif status_code == "ok":
+		_update_modal.visible = false
 
 
 func _build_scenario_panel(stage: Control) -> void:

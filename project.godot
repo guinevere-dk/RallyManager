@@ -26,10 +26,11 @@ GameState="*res://core/GameState.gd"
 SoundManager="*res://ui/SoundManager.gd"
 LocaleManager="*res://core/LocaleManager.gd"
 PurchaseManager="*res://core/PurchaseManager.gd"
+UpdateManager="*res://core/UpdateManager.gd"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/GodotGooglePlayBilling/plugin.cfg")
+enabled=PackedStringArray("res://addons/GodotGooglePlayBilling/plugin.cfg", "res://addons/RallyInAppUpdate/plugin.cfg")
 
 [display]
 

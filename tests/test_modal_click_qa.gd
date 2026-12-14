@@ -257,5 +257,34 @@ func _run_test() -> void:
 	mv.queue_free()
 	await process_frame
 
-	print("[ALL PASSED] 7종 모달 실제 마우스 클릭 · 128스텝 BGM · 12인 유기적 랠리 안무 QA 통과!")
+	# 6. UpdateManager 오토로드 & TitleView 인앱 업데이트 모달 실제 클릭 닫기 검증
+	var um_node: Object = root.get_node_or_null("UpdateManager")
+	if um_node == null:
+		_fail("UpdateManager autoload missing")
+		return
+	um_node.call("check_for_update", true)
+	var tv_scene: PackedScene = load("res://ui/Views/TitleView.tscn") as PackedScene
+	var tv: Control = tv_scene.instantiate() as Control
+	root.add_child(tv)
+	await process_frame
+	await process_frame
+	tv.call("_on_update_available_detected", 99, true)
+	await process_frame
+	await process_frame
+	var upd_modal: Control = tv.get("_update_modal") as Control
+	if upd_modal == null or not upd_modal.visible:
+		_fail("TitleView _update_modal did not open")
+		return
+	var later_btn: Button = _find_button_by_text(upd_modal, "나중에")
+	if later_btn == null:
+		_fail("TitleView update modal [나중에] button not found")
+		return
+	await _click_control_center(later_btn)
+	if upd_modal.visible:
+		_fail("TitleView update modal [나중에] button click was blocked!")
+		return
+	tv.queue_free()
+	await process_frame
+
+	print("[ALL PASSED] 7종 모달+업데이트 모달 실제 클릭 · 128스텝 BGM · 12인 유기적 랠리 안무 QA 통과!")
 	quit(0)
