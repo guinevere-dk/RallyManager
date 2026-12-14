@@ -6,6 +6,7 @@ extends RefCounted
 ## AI 구단 간 고속 헤드리스(Headless) 시뮬레이션과 실전 매치 모두에서 동일하게 작동합니다.
 
 signal rally_scored(winner_team: String, home_score: int, away_score: int, reason: String)
+signal rally_choreography_ready(steps: Array)
 signal callout_emitted(team: String, channel: String, player_id: String, text: String, style: String)
 signal shake_triggered(team: String, player_id: String, shake_gauge: int)
 signal set_finished(set_num: int, winner_team: String, home_sets: int, away_sets: int)
@@ -43,6 +44,8 @@ var tactics: Dictionary = {
 var home_rot: RotationManager = RotationManager.new()
 var away_rot: RotationManager = RotationManager.new()
 var players_db: Dictionary = {}
+
+var _pending_choreography: Array[Dictionary] = []
 
 var set_history: Array[Dictionary] = []
 var shake_events_this_set: int = 0
@@ -238,6 +241,7 @@ func simulate_single_rally() -> Dictionary:
 	if is_match_over:
 		return {}
 
+	_pending_choreography.clear()
 	var atk_team: String = serving_team
 	var def_team: String = "away" if atk_team == "home" else "home"
 	var atk_court: Array[String] = _get_court(atk_team)
@@ -282,6 +286,17 @@ func simulate_single_rally() -> Dictionary:
 
 	if randf() < err_prob:
 		_stat_inc(server_id, "srv_err")
+		_pending_choreography.append({
+			"type": "serve",
+			"team": atk_team,
+			"channel": "offense",
+			"actor": server_id,
+			"target_team": def_team,
+			"target_actor": "",
+			"outcome": "error",
+			"callout_text": "서브 범실!",
+			"callout_style": "bad"
+		})
 		_emit_callout(atk_team, "offense", server_id, "서브 범실!", "bad")
 		return _finish_rally(def_team, "%s 서브 범실" % str(server.get("name", server_id)), action_counts, shaken_this_rally)
 
@@ -305,27 +320,69 @@ func simulate_single_rally() -> Dictionary:
 		+ get_effective_stat(receiver_id, "cmp") * 0.10
 	) - eff_srv
 	var r_val: float = raw_r_diff * 0.65 + _rand_norm(11.5)
+	var def_setter_id: String = _find_setter_on_court(def_court)
+
+	_pending_choreography.append({
+		"type": "serve",
+		"team": atk_team,
+		"channel": "offense",
+		"actor": server_id,
+		"target_team": def_team,
+		"target_actor": receiver_id,
+		"outcome": "ace" if r_val <= -24.0 else "ok",
+		"callout_text": "",
+		"callout_style": ""
+	})
 
 	if r_val <= -24.0:
 		_stat_inc(receiver_id, "rcv_err")
 		_stat_inc(server_id, "srv_ace")
 		_stat_inc(server_id, "pts")
+		_pending_choreography.append({
+			"type": "receive",
+			"team": def_team,
+			"channel": "defense",
+			"actor": receiver_id,
+			"target_team": def_team,
+			"target_actor": "",
+			"grade": "err",
+			"callout_text": "리시브 튕김!!",
+			"callout_style": "bad"
+		})
 		_emit_callout(def_team, "defense", receiver_id, "리시브 튕김!!", "bad")
 		_add_shake(def_team, receiver_id, 38, shaken_this_rally)
 		return _finish_rally(atk_team, "%s 서브 에이스!!" % str(server.get("name", server_id)), action_counts, shaken_this_rally)
 
 	var pass_grade: String = "A"
+	var rcv_txt: String = "완벽 A패스!"
+	var rcv_sty: String = "good"
 	if r_val <= 2.0 or randf() < 0.14:
 		pass_grade = "C"
-		_emit_callout(def_team, "defense", receiver_id, "리시브 흔들림!", "warn")
+		rcv_txt = "리시브 흔들림!"
+		rcv_sty = "warn"
+		_emit_callout(def_team, "defense", receiver_id, rcv_txt, rcv_sty)
 		_add_shake(def_team, receiver_id, 14, shaken_this_rally)
 	elif r_val <= 15.0:
 		pass_grade = "B"
+		rcv_txt = "리시브 연결"
+		rcv_sty = "routine"
 		_stat_inc(receiver_id, "rcv_good")
-		_emit_callout(def_team, "defense", receiver_id, "리시브 연결", "routine")
+		_emit_callout(def_team, "defense", receiver_id, rcv_txt, rcv_sty)
 	else:
 		_stat_inc(receiver_id, "rcv_good")
-		_emit_callout(def_team, "defense", receiver_id, "완벽 A패스!", "good")
+		_emit_callout(def_team, "defense", receiver_id, rcv_txt, rcv_sty)
+
+	_pending_choreography.append({
+		"type": "receive",
+		"team": def_team,
+		"channel": "defense",
+		"actor": receiver_id,
+		"target_team": def_team,
+		"target_actor": def_setter_id,
+		"grade": pass_grade,
+		"callout_text": rcv_txt,
+		"callout_style": rcv_sty
+	})
 
 	# 공수 전환 루프
 	var cur_off_team: String = def_team
@@ -368,11 +425,20 @@ func simulate_single_rally() -> Dictionary:
 		) + pass_pen - d_play + _rand_norm(8.5)
 
 		var tactic_ok: bool = x_set >= 0.0
-		if not tactic_ok:
-			_emit_callout(cur_off_team, "offense", setter_id, "작전 불발 → 2단 연결!", "warn")
-		else:
-			var call_txt: String = "A속공 토스!" if spiker_pos == "MB" else "오픈 토스!"
-			_emit_callout(cur_off_team, "offense", setter_id, call_txt, "good")
+		var set_txt: String = "작전 불발 → 2단 연결!" if not tactic_ok else ("A속공 토스!" if spiker_pos == "MB" else "오픈 토스!")
+		var set_sty: String = "warn" if not tactic_ok else "good"
+		_emit_callout(cur_off_team, "offense", setter_id, set_txt, set_sty)
+		_pending_choreography.append({
+			"type": "set",
+			"team": cur_off_team,
+			"channel": "offense",
+			"actor": setter_id,
+			"target_team": cur_off_team,
+			"target_actor": spiker_id,
+			"tactic_ok": tactic_ok,
+			"callout_text": set_txt,
+			"callout_style": set_sty
+		})
 
 		# --- [4단계: 스파이크 vs 블로킹 (Attack & Block)] ---
 		_record_action(action_counts, spiker_id)
@@ -398,6 +464,18 @@ func simulate_single_rally() -> Dictionary:
 
 		if randf() < atk_err_prob:
 			_stat_inc(spiker_id, "atk_err")
+			_pending_choreography.append({
+				"type": "spike",
+				"team": cur_off_team,
+				"channel": "offense",
+				"actor": spiker_id,
+				"target_team": cur_def_team,
+				"target_actor": "",
+				"blockers": [def_court_now[1], def_court_now[2], def_court_now[3]],
+				"outcome": "out",
+				"callout_text": "공격 라인 아웃!",
+				"callout_style": "bad"
+			})
 			_emit_callout(cur_off_team, "offense", spiker_id, "공격 라인 아웃!", "bad")
 			_add_shake(cur_off_team, spiker_id, 30, shaken_this_rally)
 			return _finish_rally(cur_def_team, "%s 공격 범실" % str(spiker.get("name", spiker_id)), action_counts, shaken_this_rally)
@@ -426,6 +504,21 @@ func simulate_single_rally() -> Dictionary:
 			var lead_blocker_name: String = str((players_db.get(lead_blocker_id, {}) as Dictionary).get("name", lead_blocker_id))
 			_stat_inc(lead_blocker_id, "blk")
 			_stat_inc(lead_blocker_id, "pts")
+			_pending_choreography.append({
+				"type": "spike",
+				"team": cur_off_team,
+				"channel": "offense",
+				"actor": spiker_id,
+				"target_team": cur_def_team,
+				"target_actor": lead_blocker_id,
+				"lead_blocker": lead_blocker_id,
+				"blockers": [def_court_now[1], def_court_now[2], def_court_now[3]],
+				"outcome": "blocked",
+				"callout_team": cur_def_team,
+				"callout_actor": lead_blocker_id,
+				"callout_text": "셧아웃 블로킹!!",
+				"callout_style": "super"
+			})
 			_emit_callout(cur_def_team, "offense", lead_blocker_id, "셧아웃 블로킹!!", "super")
 			_add_shake(cur_off_team, spiker_id, 35, shaken_this_rally)
 			return _finish_rally(cur_def_team, "%s 셧아웃 블로킹!!" % lead_blocker_name, action_counts, shaken_this_rally)
@@ -450,6 +543,29 @@ func simulate_single_rally() -> Dictionary:
 			_stat_inc(digger_id, "dig_ok")
 			var dig_txt: String = "발 디그!! 슈퍼 세이브!" if d_val <= 3.5 else "디그 성공! 반격!"
 			var dig_sty: String = "super" if d_val <= 3.5 else "good"
+			var next_setter: String = _find_setter_on_court(def_court_now)
+			_pending_choreography.append({
+				"type": "spike",
+				"team": cur_off_team,
+				"channel": "offense",
+				"actor": spiker_id,
+				"target_team": cur_def_team,
+				"target_actor": digger_id,
+				"blockers": [def_court_now[1], def_court_now[2], def_court_now[3]],
+				"outcome": "dug",
+				"callout_text": "",
+				"callout_style": ""
+			})
+			_pending_choreography.append({
+				"type": "dig",
+				"team": cur_def_team,
+				"channel": "defense",
+				"actor": digger_id,
+				"target_team": cur_def_team,
+				"target_actor": next_setter,
+				"callout_text": dig_txt,
+				"callout_style": dig_sty
+			})
 			_emit_callout(cur_def_team, "defense", digger_id, dig_txt, dig_sty)
 			pass_grade = "A" if d_val > 14.0 else "B"
 			var tmp: String = cur_off_team
@@ -459,6 +575,18 @@ func simulate_single_rally() -> Dictionary:
 			_stat_inc(spiker_id, "atk_kill")
 			_stat_inc(spiker_id, "pts")
 			var move_label: String = "A속공" if spiker_pos == "MB" else ("스트레이트" if is_straight else "스파이크")
+			_pending_choreography.append({
+				"type": "spike",
+				"team": cur_off_team,
+				"channel": "offense",
+				"actor": spiker_id,
+				"target_team": cur_def_team,
+				"target_actor": digger_id,
+				"blockers": [def_court_now[1], def_court_now[2], def_court_now[3]],
+				"outcome": "kill",
+				"callout_text": "%s 강타!" % move_label,
+				"callout_style": "super" if spiker_pos == "MB" else "good"
+			})
 			return _finish_rally(cur_off_team, "%s %s 득점!" % [str(spiker.get("name", spiker_id)), move_label], action_counts, shaken_this_rally)
 
 	return _finish_rally(cur_off_team, "장기 랠리 끝 득점!", action_counts, shaken_this_rally)
@@ -511,6 +639,16 @@ func _finish_rally(winner_team: String, reason: String, action_counts: Dictionar
 		else:
 			away_rot.rotate_clockwise()
 
+	_pending_choreography.append({
+		"type": "score",
+		"winner": winner_team,
+		"home_score": home_score,
+		"away_score": away_score,
+		"reason": reason,
+		"is_out": (reason.find("범실") != -1 or reason.find("라인 아웃") != -1)
+	})
+	emit_signal("rally_choreography_ready", _pending_choreography.duplicate(true))
+	_pending_choreography.clear()
 	emit_signal("rally_scored", winner_team, home_score, away_score, reason)
 	_check_set_and_match_end()
 

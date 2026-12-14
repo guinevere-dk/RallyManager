@@ -105,6 +105,9 @@ func _ready() -> void:
 	add_child(court_renderer)
 	add_child(director)
 	add_child(input_handler)
+	director.rally_interval_sec = 0.45
+	director.wait_check = func() -> bool:
+		return court_renderer.is_choreography_busy()
 
 	_build_ui_layout()
 	_update_court_center()
@@ -748,34 +751,34 @@ func _connect_signals() -> void:
 	if sm != null and sm.has_signal("mute_changed"):
 		sm.connect("mute_changed", func(_m: bool) -> void: _refresh_mute_button())
 
-	director.engine.callout_emitted.connect(func(_team: String, channel: String, _pid: String, text: String, style: String) -> void:
+	court_renderer.choreography_beat.connect(func(beat_type: String, _team: String, winner_team: String) -> void:
 		var spd: float = maxf(1.0, court_renderer.playback_speed)
-		if channel == "defense":
-			_play_sfx("play_receive", spd)
-		elif text.find("블로킹") != -1:
-			_play_sfx("play_block", spd)
-		elif text.find("서브") != -1:
+		if beat_type == "serve":
 			_play_sfx("play_serve", spd)
-		elif style == "super" or text.find("스파이크") != -1 or text.find("속공") != -1:
-			_play_sfx("play_spike", spd)
-		else:
+		elif beat_type == "receive":
 			_play_sfx("play_receive", spd)
+		elif beat_type == "spike":
+			_play_sfx("play_spike", spd)
+		elif beat_type == "block":
+			_play_sfx("play_block", spd)
+		elif beat_type == "score":
+			_play_sfx("play_score", winner_team == "home")
 	)
-	director.engine.rally_scored.connect(func(winner: String, _h: int, _a: int, reason: String) -> void:
+	court_renderer.rally_visual_finished.connect(func() -> void:
+		if not director.engine.is_match_over:
+			_refresh_scoreboard()
+			_refresh_tactic_buttons()
+			if _inspector_panel.visible and _inspected_pid != "":
+				_populate_inspector(_inspected_pid, "")
+	)
+	director.engine.rally_scored.connect(func(_winner: String, _h: int, _a: int, reason: String) -> void:
 		_ticker_label.text = reason
-		_refresh_scoreboard()
-		_refresh_tactic_buttons()
 		_check_opponent_weak_blocker_advice()
-		var spd: float = maxf(1.0, court_renderer.playback_speed)
-		if reason.find("블로킹") != -1:
-			_play_sfx("play_block", spd)
-		elif reason.find("서브") != -1:
-			_play_sfx("play_serve", spd)
-		elif reason.find("스파이크") != -1 or reason.find("속공") != -1:
-			_play_sfx("play_spike", spd)
-		_play_sfx("play_score", winner == "home")
-		if _inspector_panel.visible and _inspected_pid != "":
-			_populate_inspector(_inspected_pid, "")
+		if not court_renderer.is_choreography_busy():
+			_refresh_scoreboard()
+			_refresh_tactic_buttons()
+			if _inspector_panel.visible and _inspected_pid != "":
+				_populate_inspector(_inspected_pid, "")
 	)
 	director.engine.set_finished.connect(func(s_num: int, winner: String, _hs: int, _as: int) -> void:
 		_ticker_label.text = "제 %d세트 종료! (%s 승리)" % [s_num, _home_club_name if winner == "home" else _away_club_name]
@@ -1497,6 +1500,8 @@ func _on_skip_match_pressed() -> void:
 	if director.engine.is_match_over:
 		return
 	director.set_speed(0.0)
+	court_renderer.set_playback_speed(0.0)
+	court_renderer.flush_choreography()
 	director.engine.simulate_full_match_headless()
 
 

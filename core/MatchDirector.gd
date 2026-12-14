@@ -10,12 +10,15 @@ signal coach_advice_triggered(badge: String, message: String, action_id: String)
 var engine: MatchEngine = MatchEngine.new()
 var playback_speed: float = 0.0  # 0.0: 일시정지, 1.0: 1x, 2.0: 2x, 3.0: 3x
 var rally_interval_sec: float = 2.6
+var wait_check: Callable = Callable()
 var _elapsed_timer: float = 0.0
 var _last_advice_key: String = ""
 
 
 func _process(delta: float) -> void:
 	if playback_speed <= 0.0 or engine.is_match_over:
+		return
+	if wait_check.is_valid() and bool(wait_check.call()):
 		return
 
 	_elapsed_timer += delta * playback_speed

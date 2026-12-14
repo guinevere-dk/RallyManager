@@ -570,17 +570,48 @@ static func make_card_style(is_selected: bool = false, border_override: Color = 
 static func attach_modal_dimmer(modal: Control, alpha: float = 0.68) -> ColorRect:
 	var dim: ColorRect = ColorRect.new()
 	dim.name = "_ModalDimmer"
-	dim.top_level = true
-	dim.position = Vector2(-200.0, -200.0)
-	dim.size = Vector2(2000.0, 1200.0)
+	dim.top_level = false
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.offset_left = -400.0
+	dim.offset_right = 400.0
+	dim.offset_top = -200.0
+	dim.offset_bottom = 200.0
 	dim.color = Color(0.04, 0.08, 0.16, alpha)
 	dim.z_index = maxi(0, modal.z_index - 1)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.visible = modal.visible
-	modal.add_child(dim)
+
+	var sync_dimmer: Callable = func() -> void:
+		if not is_instance_valid(modal) or not is_instance_valid(dim):
+			return
+		var p: Node = modal.get_parent()
+		if p != null:
+			if dim.get_parent() != p:
+				if dim.get_parent() != null:
+					dim.get_parent().remove_child(dim)
+				p.add_child(dim)
+			var m_idx: int = modal.get_index()
+			var d_idx: int = dim.get_index()
+			if d_idx > m_idx:
+				p.move_child(dim, m_idx)
+			elif d_idx < m_idx - 1:
+				p.move_child(dim, m_idx - 1)
+			if not (p is Control):
+				dim.set_anchors_preset(Control.PRESET_TOP_LEFT)
+				dim.position = Vector2(-200.0, -200.0)
+				dim.size = Vector2(2000.0, 1200.0)
+		dim.z_index = maxi(0, modal.z_index - 1)
+		dim.visible = modal.visible
+
+	modal.tree_entered.connect(func() -> void:
+		sync_dimmer.call_deferred()
+	)
 	modal.visibility_changed.connect(func() -> void:
+		sync_dimmer.call()
+	)
+	modal.tree_exiting.connect(func() -> void:
 		if is_instance_valid(dim):
-			dim.visible = modal.visible
+			dim.queue_free()
 	)
 	return dim
 
