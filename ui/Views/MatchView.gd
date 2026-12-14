@@ -14,12 +14,17 @@ var _font_stat: Font = ThemePreset.create_stat_font(false)
 var _font_broadcast: Font = ThemePreset.create_broadcast_font()
 var _font_pixel: Font = ThemePreset.create_pixel_font(true)
 
-# 상단 TV 중계 스코어버그 & 제어 바
+# 상단 좌측 TV 중계 스코어버그 & 우측 제어 바
 var _top_panel: PanelContainer = PanelContainer.new()
+var _ctrl_panel: PanelContainer = PanelContainer.new()
 var _home_name_lbl: Label = Label.new()
 var _away_name_lbl: Label = Label.new()
 var _home_sets_lbl: Label = Label.new()
 var _away_sets_lbl: Label = Label.new()
+var _home_score_lbl: Label = Label.new()
+var _away_score_lbl: Label = Label.new()
+var _home_serve_dot: Label = Label.new()
+var _away_serve_dot: Label = Label.new()
 var _set_label: Label = Label.new()
 var _score_label: Label = Label.new()
 var _serve_label: Label = Label.new()
@@ -154,139 +159,203 @@ func _is_mobile_ui() -> bool:
 
 
 func _process(delta: float) -> void:
-	if not _is_paused and _coach_panel.visible and _coach_timer > 0.0:
-		_coach_timer -= delta
-		_coach_progress.value = maxf(0.0, _coach_timer)
-		if _coach_timer <= 0.0:
-			_coach_panel.visible = false
-			_active_advice_action = ""
+	var cutin_busy: bool = court_renderer.is_cutin_active()
+	if _coach_timer > 0.0:
+		_coach_panel.visible = not cutin_busy
+		if not _is_paused and not cutin_busy:
+			_coach_timer -= delta
+			_coach_progress.value = maxf(0.0, _coach_timer)
+			if _coach_timer <= 0.0:
+				_coach_panel.visible = false
+				_active_advice_action = ""
+	elif _coach_panel.visible:
+		_coach_panel.visible = false
 
 
 func _build_ui_layout() -> void:
-	# 1. 상단 V-리그 TV 중계 스코어버그 & 배속 바 (전체 폭 상단 고정)
-	_top_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_top_panel.offset_top = 0.0
+	# 1. 좌상단 방송국 중계 스타일 스코어버그 (고정 컴팩트 2단 스코어박스)
+	_top_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_top_panel.offset_left = 8.0
+	_top_panel.offset_top = 4.0
+	_top_panel.offset_right = 222.0
 	_top_panel.offset_bottom = 44.0
-	_top_panel.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#06B6D4")))
+	var bug_sb: StyleBoxFlat = StyleBoxFlat.new()
+	bug_sb.bg_color = Color(0.039, 0.075, 0.141, 0.94)
+	bug_sb.border_color = Color("#06B6D4")
+	bug_sb.border_width_left = 3
+	bug_sb.border_width_top = 1
+	bug_sb.border_width_right = 1
+	bug_sb.border_width_bottom = 1
+	bug_sb.set_corner_radius_all(3)
+	bug_sb.content_margin_left = 5.0
+	bug_sb.content_margin_right = 5.0
+	bug_sb.content_margin_top = 3.0
+	bug_sb.content_margin_bottom = 3.0
+	_top_panel.add_theme_stylebox_override("panel", bug_sb)
 	add_child(_top_panel)
 
-	var top_hbox: HBoxContainer = HBoxContainer.new()
-	top_hbox.add_theme_constant_override("separation", 5)
-	_top_panel.add_child(top_hbox)
+	var bug_root: HBoxContainer = HBoxContainer.new()
+	bug_root.add_theme_constant_override("separation", 5)
+	_top_panel.add_child(bug_root)
 
-	# 1-A. TV 중계 스코어버그 영역
-	var bug_hbox: HBoxContainer = HBoxContainer.new()
-	bug_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bug_hbox.add_theme_constant_override("separation", 4)
-	top_hbox.add_child(bug_hbox)
+	var set_col: VBoxContainer = VBoxContainer.new()
+	set_col.custom_minimum_size = Vector2(34, 0)
+	set_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	set_col.add_theme_constant_override("separation", 1)
+	bug_root.add_child(set_col)
+
+	_set_label.text = "SET 1"
+	_set_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_set_label.add_theme_font_override("font", _font_bold)
+	_set_label.add_theme_font_size_override("font_size", 8)
+	_set_label.add_theme_color_override("font_color", Color("#38BDF8"))
+	set_col.add_child(_set_label)
+
+	var live_tag: Label = Label.new()
+	live_tag.text = "● LIVE"
+	live_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	live_tag.add_theme_font_override("font", _font_bold)
+	live_tag.add_theme_font_size_override("font_size", 6)
+	live_tag.add_theme_color_override("font_color", Color("#FACC15"))
+	set_col.add_child(live_tag)
+
+	var v_div: ColorRect = ColorRect.new()
+	v_div.custom_minimum_size = Vector2(1, 28)
+	v_div.color = Color("#1E293B")
+	v_div.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bug_root.add_child(v_div)
+
+	var teams_vbox: VBoxContainer = VBoxContainer.new()
+	teams_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	teams_vbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	teams_vbox.add_theme_constant_override("separation", 2)
+	bug_root.add_child(teams_vbox)
+
+	var score_pill_sb: StyleBoxFlat = StyleBoxFlat.new()
+	score_pill_sb.bg_color = Color("#13233F")
+	score_pill_sb.set_corner_radius_all(2)
+	score_pill_sb.content_margin_left = 4.0
+	score_pill_sb.content_margin_right = 4.0
+	score_pill_sb.content_margin_top = 0.0
+	score_pill_sb.content_margin_bottom = 0.0
+
+	# 홈 팀 행
+	var h_row: HBoxContainer = HBoxContainer.new()
+	h_row.add_theme_constant_override("separation", 4)
+	teams_vbox.add_child(h_row)
 
 	var h_strip: ColorRect = ColorRect.new()
-	h_strip.custom_minimum_size = Vector2(4, 28)
+	h_strip.custom_minimum_size = Vector2(3, 13)
 	h_strip.color = preset["home_highlight"] as Color
 	h_strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bug_hbox.add_child(h_strip)
-
-	var h_vbox: VBoxContainer = VBoxContainer.new()
-	h_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h_vbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h_vbox.add_theme_constant_override("separation", 0)
-	bug_hbox.add_child(h_vbox)
+	h_row.add_child(h_strip)
 
 	_home_name_lbl.text = _home_club_name
+	_home_name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_home_name_lbl.clip_text = true
 	_home_name_lbl.add_theme_font_override("font", _font_bold)
 	_home_name_lbl.add_theme_font_size_override("font_size", 9)
 	_home_name_lbl.add_theme_color_override("font_color", Color("#F8FAFC"))
-	h_vbox.add_child(_home_name_lbl)
+	h_row.add_child(_home_name_lbl)
 
 	_home_sets_lbl.text = "○○○"
 	_home_sets_lbl.add_theme_font_override("font", _font_bold)
-	_home_sets_lbl.add_theme_font_size_override("font_size", 8)
+	_home_sets_lbl.add_theme_font_size_override("font_size", 7)
 	_home_sets_lbl.add_theme_color_override("font_color", Color("#38BDF8"))
-	h_vbox.add_child(_home_sets_lbl)
+	h_row.add_child(_home_sets_lbl)
 
-	# 중앙 네이비-시안 스코어 박스
-	var score_box: PanelContainer = PanelContainer.new()
-	score_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var sc_sb: StyleBoxFlat = StyleBoxFlat.new()
-	sc_sb.bg_color = Color("#091122")
-	sc_sb.border_color = Color("#06B6D4")
-	sc_sb.set_border_width_all(2)
-	sc_sb.set_corner_radius_all(2)
-	sc_sb.content_margin_left = 7.0
-	sc_sb.content_margin_right = 7.0
-	sc_sb.content_margin_top = 1.0
-	sc_sb.content_margin_bottom = 1.0
-	score_box.add_theme_stylebox_override("panel", sc_sb)
-	bug_hbox.add_child(score_box)
+	_home_serve_dot.text = "●"
+	_home_serve_dot.custom_minimum_size = Vector2(8, 0)
+	_home_serve_dot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_home_serve_dot.add_theme_font_override("font", _font_bold)
+	_home_serve_dot.add_theme_font_size_override("font_size", 7)
+	_home_serve_dot.add_theme_color_override("font_color", Color("#FACC15"))
+	h_row.add_child(_home_serve_dot)
 
-	var sc_inner: VBoxContainer = VBoxContainer.new()
-	sc_inner.add_theme_constant_override("separation", 0)
-	score_box.add_child(sc_inner)
+	_home_score_lbl.text = "00"
+	_home_score_lbl.custom_minimum_size = Vector2(22, 0)
+	_home_score_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_home_score_lbl.add_theme_font_override("font", _font_broadcast)
+	_home_score_lbl.add_theme_font_size_override("font_size", 11)
+	_home_score_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+	_home_score_lbl.add_theme_stylebox_override("normal", score_pill_sb)
+	h_row.add_child(_home_score_lbl)
 
-	var sc_top_row: HBoxContainer = HBoxContainer.new()
-	sc_top_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	sc_top_row.add_theme_constant_override("separation", 4)
-	sc_inner.add_child(sc_top_row)
+	# 원정 팀 행
+	var a_row: HBoxContainer = HBoxContainer.new()
+	a_row.add_theme_constant_override("separation", 4)
+	teams_vbox.add_child(a_row)
 
-	_set_label.text = "SET 1"
-	_set_label.add_theme_font_override("font", _font_bold)
-	_set_label.add_theme_font_size_override("font_size", 7)
-	_set_label.add_theme_color_override("font_color", Color("#38BDF8"))
-	sc_top_row.add_child(_set_label)
-
-	_serve_label.text = "◀ 서브"
-	_serve_label.add_theme_font_override("font", _font_bold)
-	_serve_label.add_theme_font_size_override("font_size", 7)
-	_serve_label.add_theme_color_override("font_color", Color("#FACC15"))
-	sc_top_row.add_child(_serve_label)
-
-	_score_label.text = "00 : 00"
-	_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_score_label.add_theme_font_override("font", _font_broadcast)
-	_score_label.add_theme_font_size_override("font_size", 14)
-	_score_label.add_theme_color_override("font_color", Color("#FFFFFF"))
-	sc_inner.add_child(_score_label)
-
-	var a_vbox: VBoxContainer = VBoxContainer.new()
-	a_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	a_vbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	a_vbox.add_theme_constant_override("separation", 0)
-	bug_hbox.add_child(a_vbox)
+	var a_strip: ColorRect = ColorRect.new()
+	a_strip.custom_minimum_size = Vector2(3, 13)
+	a_strip.color = preset["away_highlight"] as Color
+	a_strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	a_row.add_child(a_strip)
 
 	_away_name_lbl.text = _away_club_name
-	_away_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_away_name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_away_name_lbl.clip_text = true
 	_away_name_lbl.add_theme_font_override("font", _font_bold)
 	_away_name_lbl.add_theme_font_size_override("font_size", 9)
 	_away_name_lbl.add_theme_color_override("font_color", Color("#F8FAFC"))
-	a_vbox.add_child(_away_name_lbl)
+	a_row.add_child(_away_name_lbl)
 
 	_away_sets_lbl.text = "○○○"
-	_away_sets_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_away_sets_lbl.add_theme_font_override("font", _font_bold)
-	_away_sets_lbl.add_theme_font_size_override("font_size", 8)
+	_away_sets_lbl.add_theme_font_size_override("font_size", 7)
 	_away_sets_lbl.add_theme_color_override("font_color", Color("#FB7185"))
-	a_vbox.add_child(_away_sets_lbl)
+	a_row.add_child(_away_sets_lbl)
 
-	var a_strip: ColorRect = ColorRect.new()
-	a_strip.custom_minimum_size = Vector2(4, 28)
-	a_strip.color = preset["away_highlight"] as Color
-	a_strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bug_hbox.add_child(a_strip)
+	_away_serve_dot.text = " "
+	_away_serve_dot.custom_minimum_size = Vector2(8, 0)
+	_away_serve_dot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_away_serve_dot.add_theme_font_override("font", _font_bold)
+	_away_serve_dot.add_theme_font_size_override("font_size", 7)
+	_away_serve_dot.add_theme_color_override("font_color", Color("#FACC15"))
+	a_row.add_child(_away_serve_dot)
 
+	_away_score_lbl.text = "00"
+	_away_score_lbl.custom_minimum_size = Vector2(22, 0)
+	_away_score_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_away_score_lbl.add_theme_font_override("font", _font_broadcast)
+	_away_score_lbl.add_theme_font_size_override("font_size", 11)
+	_away_score_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+	_away_score_lbl.add_theme_stylebox_override("normal", score_pill_sb)
+	a_row.add_child(_away_score_lbl)
+
+	# 작전타임 버프 배지 (스코어버그 하단 플로팅)
 	_buff_badge_lbl.visible = false
-	_buff_badge_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_buff_badge_lbl.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_buff_badge_lbl.offset_left = 8.0
+	_buff_badge_lbl.offset_top = 47.0
 	_buff_badge_lbl.add_theme_font_override("font", _font_bold)
 	_buff_badge_lbl.add_theme_font_size_override("font_size", 8)
 	_buff_badge_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
 	_buff_badge_lbl.add_theme_stylebox_override("normal", ThemePreset.make_ribbon_style(Color("#C2410C"), Color("#FACC15")))
-	bug_hbox.add_child(_buff_badge_lbl)
+	add_child(_buff_badge_lbl)
+
+	# 1-B. 우상단 플로팅 배속·스킵·음소거 제어 바
+	_ctrl_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_ctrl_panel.offset_left = -268.0
+	_ctrl_panel.offset_top = 4.0
+	_ctrl_panel.offset_right = -8.0
+	_ctrl_panel.offset_bottom = 35.0
+	var ctrl_sb: StyleBoxFlat = StyleBoxFlat.new()
+	ctrl_sb.bg_color = Color(0.039, 0.075, 0.141, 0.88)
+	ctrl_sb.border_color = Color("#334155")
+	ctrl_sb.set_border_width_all(1)
+	ctrl_sb.set_corner_radius_all(3)
+	ctrl_sb.content_margin_left = 4.0
+	ctrl_sb.content_margin_right = 4.0
+	ctrl_sb.content_margin_top = 3.0
+	ctrl_sb.content_margin_bottom = 3.0
+	_ctrl_panel.add_theme_stylebox_override("panel", ctrl_sb)
+	add_child(_ctrl_panel)
 
 	var ctrl_hbox: HBoxContainer = HBoxContainer.new()
 	ctrl_hbox.add_theme_constant_override("separation", 3)
 	ctrl_hbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top_hbox.add_child(ctrl_hbox)
+	_ctrl_panel.add_child(ctrl_hbox)
 
 	var speed_specs: Array[Dictionary] = [
 		{"key": "pause", "label": "⏸", "spd": 0.0, "w": 28.0},
@@ -338,10 +407,10 @@ func _build_ui_layout() -> void:
 	_coach_panel.anchor_right = 0.5
 	_coach_panel.anchor_top = 1.0
 	_coach_panel.anchor_bottom = 1.0
-	_coach_panel.offset_left = -248.0
-	_coach_panel.offset_right = 248.0
-	_coach_panel.offset_top = -101.0
-	_coach_panel.offset_bottom = -69.0
+	_coach_panel.offset_left = -200.0
+	_coach_panel.offset_right = 200.0
+	_coach_panel.offset_top = -98.0
+	_coach_panel.offset_bottom = -68.0
 	_coach_panel.visible = false
 	_coach_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(
 		preset, preset["coach_bg"] as Color, preset["coach_border"] as Color
@@ -1414,6 +1483,10 @@ func _refresh_scoreboard() -> void:
 	_away_name_lbl.text = _away_club_name
 	_home_sets_lbl.text = _make_set_dots(e.home_sets)
 	_away_sets_lbl.text = _make_set_dots(e.away_sets)
+	_home_score_lbl.text = "%02d" % e.home_score
+	_away_score_lbl.text = "%02d" % e.away_score
+	_home_serve_dot.text = "●" if e.serving_team == "home" else " "
+	_away_serve_dot.text = "●" if e.serving_team == "away" else " "
 	_set_label.text = "SET %d" % e.set_num
 	_serve_label.text = "◀ 서브" if e.serving_team == "home" else "서브 ▶"
 	_score_label.text = "%02d : %02d" % [e.home_score, e.away_score]

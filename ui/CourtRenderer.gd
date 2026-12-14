@@ -127,6 +127,10 @@ var _coach_pose: String = "idle"
 var _coach_pose_timer: float = 0.0
 var _coach_callout_text: String = ""
 var _coach_callout_timer: float = 0.0
+var _away_coach_pose: String = "idle"
+var _away_coach_pose_timer: float = 0.0
+var _away_coach_callout_text: String = ""
+var _away_coach_callout_timer: float = 0.0
 
 var _shake_timer: float = 0.0
 var _shake_duration: float = 0.15
@@ -185,6 +189,10 @@ func trigger_coach_callout(text: String, pose: String = "shout", duration: float
 	_coach_pose = pose
 	_coach_pose_timer = maxf(0.4, duration)
 	queue_redraw()
+
+
+func is_cutin_active() -> bool:
+	return _cutin_timer > 0.0 and _cutin_title != ""
 
 
 func trigger_cutin(
@@ -322,6 +330,16 @@ func _process(delta: float) -> void:
 		_coach_callout_timer = maxf(0.0, _coach_callout_timer - delta)
 		if _coach_callout_timer <= 0.0:
 			_coach_callout_text = ""
+
+	if _away_coach_pose_timer > 0.0:
+		_away_coach_pose_timer = maxf(0.0, _away_coach_pose_timer - delta)
+		if _away_coach_pose_timer <= 0.0:
+			_away_coach_pose = "idle"
+
+	if _away_coach_callout_timer > 0.0:
+		_away_coach_callout_timer = maxf(0.0, _away_coach_callout_timer - delta)
+		if _away_coach_callout_timer <= 0.0:
+			_away_coach_callout_text = ""
 
 	if _shake_timer > 0.0:
 		_shake_timer = maxf(0.0, _shake_timer - delta)
@@ -569,6 +587,10 @@ func setup_showcase_freeze_frame(show_all_statuses: bool = false) -> void:
 			_coach_pose_timer = 1.2
 			_coach_callout_text = "블로킹 커버 집중!"
 			_coach_callout_timer = 1.2
+			_away_coach_pose = "cheer"
+			_away_coach_pose_timer = 1.2
+			_away_coach_callout_text = "블로킹 타이밍!"
+			_away_coach_callout_timer = 1.2
 
 	queue_redraw()
 
@@ -672,6 +694,11 @@ func _on_rally_scored(winner_team: String, h: int, a: int, reason: String) -> vo
 	_ref_signal_timer = 1.35
 	_coach_pose = "cheer" if winner_team == "home" else "frustrated"
 	_coach_pose_timer = 1.25
+	_away_coach_pose = "cheer" if winner_team == "away" else "frustrated"
+	_away_coach_pose_timer = 1.25
+	if winner_team == "away" and (a % 3 == 0 or reason.find("블로킹") != -1 or reason.find("에이스") != -1):
+		_away_coach_callout_text = "좋아! 이 기세 유지!" if a % 2 == 0 else "수비 라인 유지해!"
+		_away_coach_callout_timer = 1.4
 	var lose_side: float = 0.65 if winner_team == "home" else -0.65
 	var is_out: bool = reason.find("범실") != -1 or reason.find("라인 아웃") != -1
 	var target_pt: Vector2 = _court_point(lose_side * (1.10 if is_out else 0.72), 0.25 + randf() * 0.5)
@@ -995,6 +1022,13 @@ func _play_beat(beat: Dictionary) -> void:
 		_ref_signal_timer = 1.35
 		_coach_pose = "cheer" if winner_team == "home" else "frustrated"
 		_coach_pose_timer = 1.25
+		_away_coach_pose = "cheer" if winner_team == "away" else "frustrated"
+		_away_coach_pose_timer = 1.25
+		var a_sc: int = int(beat.get("away_score", 0))
+		var b_rsn: String = str(beat.get("reason", ""))
+		if winner_team == "away" and (a_sc % 3 == 0 or b_rsn.find("블로킹") != -1 or b_rsn.find("에이스") != -1):
+			_away_coach_callout_text = "좋아! 이 기세 유지!" if a_sc % 2 == 0 else "수비 라인 유지해!"
+			_away_coach_callout_timer = 1.4
 		var h: int = int(beat.get("home_score", 0))
 		var a: int = int(beat.get("away_score", 0))
 		var reason: String = str(beat.get("reason", ""))
@@ -1140,6 +1174,7 @@ func _draw() -> void:
 		)
 	draw_set_transform(shake_offset, 0.0, Vector2.ONE)
 	_draw_arena_backdrop(char_style)
+	_draw_stadium_scoreboard()
 	_draw_court_surface(char_style)
 	_draw_referee_and_stand()
 	_draw_impact_ring(char_style)
@@ -1147,7 +1182,7 @@ func _draw() -> void:
 	_draw_player_nameplates()
 	_draw_ball_and_trajectory(char_style)
 	_draw_particles()
-	_draw_sideline_coach()
+	_draw_sideline_coaches()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_dual_channel_callouts(char_style)
 	_draw_cutin_banner()
@@ -1176,8 +1211,8 @@ func _draw_cutin_banner() -> void:
 		slide_x = 260.0 * ((prog - 0.80) / 0.20)
 		alpha = 1.0 - ((prog - 0.80) / 0.20)
 
-	var y_top: float = 54.0
-	var y_bot: float = 82.0
+	var y_top: float = 250.0
+	var y_bot: float = 280.0
 	var slant: float = 14.0
 	var x0: float = 136.0 + slide_x
 	var x1: float = 504.0 + slide_x
@@ -1206,7 +1241,7 @@ func _draw_cutin_banner() -> void:
 	else:
 		# 도트 규칙 + 등장 연출 #3-6: 사선 컷인 좌측 선수 확대 초상화(1x = 48px)
 		var port_x: float = x0 + 36.0
-		var port_y: float = y_bot + 2.0
+		var port_y: float = y_bot + 1.0
 		var vis_c: Dictionary = CourtRenderer.resolve_player_visual(_cutin_player)
 		var role_c: String = str(_cutin_player.get("pos", "OH"))
 		var j_col: Color = Color("#E11D48") if _cutin_away else Color("#2563EB")
@@ -1741,7 +1776,8 @@ func _draw_player_nameplates() -> void:
 	if _nameplate_items.is_empty():
 		return
 	var placed: Array[Rect2] = [
-		Rect2(10.0, 246.0, 96.0, 72.0) # 좌하단 감독 연출 영역 보호
+		Rect2(10.0, 246.0, 92.0, 72.0),  # 좌하단 홈 감독 연출 영역 보호
+		Rect2(538.0, 246.0, 92.0, 72.0)  # 우하단 원정 감독 연출 영역 보호
 	]
 	for item in _nameplate_items:
 		var team: String = str(item.get("team", "home"))
@@ -1797,98 +1833,162 @@ func _draw_player_nameplates() -> void:
 		draw_string(font_bold, Vector2(chosen_rect.position.x + 4.0, chosen_rect.position.y + 8.0), draw_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, f_sz, Color("#F8FAFC"))
 
 
+func _draw_stadium_scoreboard() -> void:
+	# 상단 벽면 중앙(심판 뒤쪽, 네트 안테나 x=320 좌우 양옆으로 숫자 배치 & 우상단 패널 x>=372 회피)
+	var bx: float = 228.0
+	var by: float = 36.0
+	var bw: float = 142.0
+	var bh: float = 30.0
+	var board_rect: Rect2 = Rect2(bx, by, bw, bh)
+	draw_rect(board_rect, Color("#070D19"))
+	draw_rect(board_rect, Color("#475569"), false, 1.5)
+	draw_rect(Rect2(bx + 2.0, by + 2.0, bw - 4.0, 8.0), Color("#13233F"))
+	draw_rect(Rect2(bx + 2.0, by + 11.0, 3.0, bh - 13.0), Color("#38BDF8"))
+	draw_rect(Rect2(bx + bw - 5.0, by + 11.0, 3.0, bh - 13.0), Color("#FB7185"))
+
+	var set_n: int = engine.set_num if engine != null else 1
+	var h_sc: int = engine.home_score if engine != null else 0
+	var a_sc: int = engine.away_score if engine != null else 0
+	var h_sets: int = engine.home_sets if engine != null else 0
+	var a_sets: int = engine.away_sets if engine != null else 0
+
+	draw_string(font_bold, Vector2(bx + 33.0, by + 8.5), "SET %d · ARENA" % set_n, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color("#38BDF8"))
+	draw_string(font_bold, Vector2(bx + 9.0, by + 23.0), "HOME(%d)" % h_sets, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color("#93C5FD"))
+	draw_string(_broadcast_font, Vector2(bx + 54.0, by + 24.5), "%02d" % h_sc, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#FACC15"))
+	draw_string(_broadcast_font, Vector2(bx + 97.0, by + 24.5), "%02d" % a_sc, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#FACC15"))
+	draw_string(font_bold, Vector2(bx + 116.0, by + 23.0), "(%d)AW" % a_sets, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color("#FDA4AF"))
+
+
 func _draw_referee_and_stand() -> void:
 	var top_pt: Vector2 = _court_point(0.0, 0.0)
 	var stand_base: Vector2 = top_pt + Vector2(-12.0, 2.0)
-	var plat_y: float = stand_base.y - 22.0
+	var plat_y: float = stand_base.y - 12.0
 
-	# 심판석 (픽셀 사다리/기둥 + 발판 + 난간)
+	# 심판석 (전광판 숫자를 가리지 않는 컴팩트 사다리 + 발판 + 난간)
 	draw_line(stand_base + Vector2(-5.0, 0.0), Vector2(stand_base.x - 4.0, plat_y), Color("#64748B"), 2.0)
 	draw_line(stand_base + Vector2(5.0, 0.0), Vector2(stand_base.x + 4.0, plat_y), Color("#64748B"), 2.0)
-	for step_y in [stand_base.y - 6.0, stand_base.y - 13.0]:
-		draw_line(Vector2(stand_base.x - 4.0, step_y), Vector2(stand_base.x + 4.0, step_y), Color("#94A3B8"), 1.5)
-	draw_rect(Rect2(stand_base.x - 7.0, plat_y, 14.0, 3.0), Color("#CBD5E1"))
-	draw_rect(Rect2(stand_base.x - 7.0, plat_y, 14.0, 3.0), DUNGREED_OUTLINE, false, 1.0)
-	draw_line(Vector2(stand_base.x - 6.0, plat_y), Vector2(stand_base.x - 6.0, plat_y - 10.0), Color("#94A3B8"), 1.5)
-	draw_line(Vector2(stand_base.x + 6.0, plat_y), Vector2(stand_base.x + 6.0, plat_y - 10.0), Color("#94A3B8"), 1.5)
-	draw_line(Vector2(stand_base.x - 6.0, plat_y - 10.0), Vector2(stand_base.x + 6.0, plat_y - 10.0), Color("#CBD5E1"), 1.5)
+	draw_line(Vector2(stand_base.x - 4.0, stand_base.y - 6.0), Vector2(stand_base.x + 4.0, stand_base.y - 6.0), Color("#94A3B8"), 1.5)
+	draw_rect(Rect2(stand_base.x - 7.0, plat_y, 14.0, 2.5), Color("#CBD5E1"))
+	draw_rect(Rect2(stand_base.x - 7.0, plat_y, 14.0, 2.5), DUNGREED_OUTLINE, false, 1.0)
+	draw_line(Vector2(stand_base.x - 6.0, plat_y), Vector2(stand_base.x - 6.0, plat_y - 7.0), Color("#94A3B8"), 1.5)
+	draw_line(Vector2(stand_base.x + 6.0, plat_y), Vector2(stand_base.x + 6.0, plat_y - 7.0), Color("#94A3B8"), 1.5)
+	draw_line(Vector2(stand_base.x - 6.0, plat_y - 7.0), Vector2(stand_base.x + 6.0, plat_y - 7.0), Color("#CBD5E1"), 1.5)
 
-	# 주심 픽셀 캐릭터 (옆/정면 심판복)
-	var rx: float = stand_base.x
-	var ry: float = plat_y
-	# 하의 (네이비 슬랙스)
-	draw_rect(Rect2(rx - 3.0, ry - 8.0, 6.0, 8.0), DUNGREED_OUTLINE)
-	draw_rect(Rect2(rx - 2.0, ry - 7.0, 4.0, 6.0), Color("#1E293B"))
-	# 상의 (화이트 칼라 셔츠)
-	draw_rect(Rect2(rx - 4.0, ry - 15.0, 8.0, 8.0), DUNGREED_OUTLINE)
-	draw_rect(Rect2(rx - 3.0, ry - 14.0, 6.0, 6.0), Color("#F8FAFC"))
-	draw_rect(Rect2(rx - 1.0, ry - 14.0, 2.0, 3.0), Color("#38BDF8"))
-	# 머리 + 심판 모자
-	draw_rect(Rect2(rx - 3.5, ry - 22.0, 7.0, 7.0), DUNGREED_OUTLINE)
-	draw_rect(Rect2(rx - 2.5, ry - 21.0, 5.0, 5.0), Color("#F6C9A5"))
-	draw_rect(Rect2(rx - 3.5, ry - 23.0, 7.0, 2.5), Color("#1E293B"))
-	draw_rect(Rect2(rx - 1.0, ry - 18.0, 1.0, 1.5), DUNGREED_OUTLINE)
-	draw_rect(Rect2(rx + 1.0, ry - 18.0, 1.0, 1.5), DUNGREED_OUTLINE)
+	# 실제 선수와 동일한 SD 모듈 스프라이트 기반 주심 (흰색 상의 + 네이비 포인트)
+	var ref_dir: float = -1.0 if _ref_signal_team == "home" else 1.0
+	var ref_pose: String = "set" if (_ref_signal_timer > 0.0 and _ref_signal_team != "") else "idle"
+	var ref_pos: Vector2 = Vector2(stand_base.x, plat_y)
+	CourtRenderer.draw_sd_character_sprite(
+		self,
+		ref_pos,
+		Color("#F1F5F9"),
+		Color("#94A3B8"),
+		Color("#1E293B"),
+		DUNGREED_OUTLINE,
+		Color("#F6C9A5"),
+		Color("#1E2430"),
+		ref_dir,
+		ref_pose,
+		0.88,
+		2,
+		0,
+		_anim_time,
+		false
+	)
 
-	# 득점 시그널: 득점 팀 방향으로 팔 뻗기 + 호루라기 반짝임
+	# 득점 시그널 방향 화살표 + 호루라기 반짝임
 	if _ref_signal_timer > 0.0 and _ref_signal_team != "":
 		var sig_dir: float = -1.0 if _ref_signal_team == "home" else 1.0
-		var ax0: float = rx + sig_dir * 3.0
-		var ax1: float = rx + sig_dir * 13.0
-		draw_line(Vector2(ax0, ry - 13.0), Vector2(ax1, ry - 16.0), DUNGREED_OUTLINE, 3.5)
-		draw_line(Vector2(ax0, ry - 13.0), Vector2(ax1, ry - 16.0), Color("#F8FAFC"), 2.0)
-		draw_rect(Rect2(ax1 - 1.0, ry - 17.0, 3.0, 3.0), Color("#F6C9A5"))
+		var ax0: float = stand_base.x + sig_dir * 8.0
+		var ax1: float = stand_base.x + sig_dir * 18.0
+		draw_line(Vector2(ax0, plat_y - 12.0), Vector2(ax1, plat_y - 15.0), DUNGREED_OUTLINE, 3.0)
+		draw_line(Vector2(ax0, plat_y - 12.0), Vector2(ax1, plat_y - 15.0), Color("#FACC15"), 1.8)
+		draw_circle(Vector2(ax1, plat_y - 15.0), 2.0, Color("#FACC15"))
 		if fmod(_ref_signal_timer, 0.4) > 0.15:
-			draw_circle(Vector2(rx, ry - 25.0), 2.5, Color("#FACC15"))
+			draw_circle(Vector2(stand_base.x, plat_y - 23.0), 2.2, Color("#FACC15"))
 
 
-func _draw_sideline_coach() -> void:
-	# 코트 바깥 좌하단 전경(하단 HUD y=294 위, 코트 좌하단 바깥) — 뒷모습/3/4측면 ~1.6배 스케일
-	var cx: float = 42.0
-	var cy: float = 284.0
-	var hop: float = -absf(sin(_anim_time * 10.0)) * 3.0 if (_coach_pose == "cheer" and _coach_pose_timer > 0.0) else 0.0
-	var drop_y: float = 2.0 if (_coach_pose == "frustrated" and _coach_pose_timer > 0.0) else 0.0
-	var base_y: float = cy + hop + drop_y
-	var j_col: Color = preset["home_primary"] as Color
-	var j_dark: Color = preset["home_shadow"] as Color
+func _draw_sideline_coaches() -> void:
+	# 1. 좌하단 홈 감독 (실제 선수와 동일한 SD 모듈 스프라이트 + 팀 컬러 + 고글 + 클립보드)
+	var h_x: float = 42.0
+	var c_y: float = 277.0
+	var h_hop: float = -absf(sin(_anim_time * 9.0)) * 2.5 if (_coach_pose == "cheer" and _coach_pose_timer > 0.0) else 0.0
+	var h_pose: String = "block" if (_coach_pose == "cheer" and _coach_pose_timer > 0.0) else ("receive" if (_coach_pose == "frustrated" and _coach_pose_timer > 0.0) else "idle")
+	var h_col: Color = (preset["home_primary"] as Color).darkened(0.18)
+	var h_shad: Color = preset["home_shadow"] as Color
+	CourtRenderer.draw_sd_character_sprite(
+		self,
+		Vector2(h_x, c_y + h_hop),
+		h_col,
+		h_shad,
+		Color("#FFFFFF"),
+		DUNGREED_OUTLINE,
+		Color("#F6C9A5"),
+		Color("#1E2430"),
+		1.0,
+		h_pose,
+		1.15,
+		2,
+		2,
+		_anim_time,
+		true
+	)
+	# 작은 작전판 소품
+	draw_rect(Rect2(h_x + 8.0, c_y + h_hop - 12.0, 5.0, 6.0), DUNGREED_OUTLINE)
+	draw_rect(Rect2(h_x + 9.0, c_y + h_hop - 11.0, 3.0, 4.0), Color("#E2A45E"))
+	# 발밑 홈 감독 배지
+	draw_rect(Rect2(h_x - 16.0, c_y + 2.0, 32.0, 10.0), Color(0.06, 0.10, 0.19, 0.88))
+	draw_rect(Rect2(h_x - 16.0, c_y + 2.0, 2.5, 10.0), Color("#38BDF8"))
+	draw_string(font_bold, Vector2(h_x - 11.0, c_y + 10.0), "홈 감독", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#F8FAFC"))
 
-	# 그림자
-	draw_rect(Rect2(cx - 10.0, cy - 2.0, 20.0, 4.0), Color(0, 0, 0, 0.30))
-	# 바지 (다크 슬랙스)
-	draw_rect(Rect2(cx - 7.0, base_y - 12.0, 14.0, 12.0), DUNGREED_OUTLINE)
-	draw_rect(Rect2(cx - 6.0, base_y - 11.0, 5.0, 10.0), Color("#1E293B"))
-	draw_rect(Rect2(cx + 1.0, base_y - 11.0, 5.0, 10.0), Color("#1E293B"))
-	# 상체 트레이닝 자켓 (구단 메인 컬러, 뒷모습 칼라/라인 포인트)
-	draw_rect(Rect2(cx - 9.0, base_y - 25.0, 18.0, 14.0), DUNGREED_OUTLINE)
-	draw_rect(Rect2(cx - 8.0, base_y - 24.0, 16.0, 12.0), j_col)
-	draw_rect(Rect2(cx - 8.0, base_y - 15.0, 16.0, 3.0), j_dark)
-	draw_rect(Rect2(cx - 6.0, base_y - 24.0, 12.0, 2.0), Color("#FFFFFF"))
-	# 손에 든 작전판(클립보드) 또는 환호/지시 팔
-	if _coach_pose == "cheer" and _coach_pose_timer > 0.0:
-		draw_rect(Rect2(cx - 13.0, base_y - 31.0, 4.0, 10.0), DUNGREED_OUTLINE)
-		draw_rect(Rect2(cx - 12.0, base_y - 30.0, 2.0, 8.0), j_col)
-		draw_rect(Rect2(cx + 9.0, base_y - 31.0, 4.0, 10.0), DUNGREED_OUTLINE)
-		draw_rect(Rect2(cx + 10.0, base_y - 30.0, 2.0, 8.0), j_col)
-	else:
-		draw_rect(Rect2(cx + 8.0, base_y - 22.0, 7.0, 6.0), DUNGREED_OUTLINE)
-		draw_rect(Rect2(cx + 9.0, base_y - 21.0, 5.0, 4.0), Color("#E2A45E"))
-		draw_rect(Rect2(cx + 10.0, base_y - 20.0, 3.0, 2.0), Color("#FFFFFF"))
-	# 뒷머리/옆얼굴 (코트를 바라보는 자세)
-	draw_rect(Rect2(cx - 7.0, base_y - 37.0, 14.0, 13.0), DUNGREED_OUTLINE)
-	draw_rect(Rect2(cx - 6.0, base_y - 36.0, 12.0, 11.0), Color("#1E2430"))
-	draw_rect(Rect2(cx + 2.0, base_y - 31.0, 3.0, 5.0), Color("#F6C9A5"))
-
-	# 감독 전술 외침 말풍선
 	if _coach_callout_timer > 0.0 and _coach_callout_text != "":
 		var b_sz: Vector2 = font_bold.get_string_size(_coach_callout_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8)
 		var bw: float = b_sz.x + 12.0
-		var bh: float = 16.0
-		var bx: float = 16.0
-		var by: float = base_y - 58.0
-		var brect: Rect2 = Rect2(bx, by, bw, bh)
-		draw_rect(brect, Color("#FFFDF7F2"))
+		var bx: float = 14.0
+		var by: float = c_y - 48.0
+		var brect: Rect2 = Rect2(bx, by, bw, 15.0)
+		draw_rect(brect, Color("#FFFDF7F4"))
 		draw_rect(brect, Color("#0284C7"), false, 1.5)
-		draw_string(font_bold, Vector2(bx + 6.0, by + 12.0), _coach_callout_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#0F172A"))
+		draw_string(font_bold, Vector2(bx + 6.0, by + 11.5), _coach_callout_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#0F172A"))
+
+	# 2. 우하단 원정 감독 (대칭 배치 + 원정 팀 컬러 + SD 스프라이트)
+	var a_x: float = 598.0
+	var a_hop: float = -absf(sin(_anim_time * 9.0 + 0.6)) * 2.5 if (_away_coach_pose == "cheer" and _away_coach_pose_timer > 0.0) else 0.0
+	var a_pose: String = "block" if (_away_coach_pose == "cheer" and _away_coach_pose_timer > 0.0) else ("receive" if (_away_coach_pose == "frustrated" and _away_coach_pose_timer > 0.0) else "idle")
+	var a_col: Color = (preset["away_primary"] as Color).darkened(0.18)
+	var a_shad: Color = preset["away_shadow"] as Color
+	CourtRenderer.draw_sd_character_sprite(
+		self,
+		Vector2(a_x, c_y + a_hop),
+		a_col,
+		a_shad,
+		Color("#FFFFFF"),
+		DUNGREED_OUTLINE,
+		Color("#EAB38A"),
+		Color("#5C3622"),
+		-1.0,
+		a_pose,
+		1.15,
+		1,
+		0,
+		_anim_time + 0.4,
+		true
+	)
+	draw_rect(Rect2(a_x - 13.0, c_y + a_hop - 12.0, 5.0, 6.0), DUNGREED_OUTLINE)
+	draw_rect(Rect2(a_x - 12.0, c_y + a_hop - 11.0, 3.0, 4.0), Color("#E2A45E"))
+	draw_rect(Rect2(a_x - 18.0, c_y + 2.0, 36.0, 10.0), Color(0.06, 0.10, 0.19, 0.88))
+	draw_rect(Rect2(a_x - 18.0, c_y + 2.0, 2.5, 10.0), Color("#FB7185"))
+	draw_string(font_bold, Vector2(a_x - 13.0, c_y + 10.0), "원정 감독", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#F8FAFC"))
+
+	if _away_coach_callout_timer > 0.0 and _away_coach_callout_text != "":
+		var ab_sz: Vector2 = font_bold.get_string_size(_away_coach_callout_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8)
+		var abw: float = ab_sz.x + 12.0
+		var abx: float = clampf(626.0 - abw, 420.0, 626.0 - abw)
+		var aby: float = c_y - 48.0
+		var abrect: Rect2 = Rect2(abx, aby, abw, 15.0)
+		draw_rect(abrect, Color("#FFFDF7F4"))
+		draw_rect(abrect, Color("#E11D48"), false, 1.5)
+		draw_string(font_bold, Vector2(abx + 6.0, aby + 11.5), _away_coach_callout_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#0F172A"))
 
 
 func _draw_impact_ring(char_style: String) -> void:
