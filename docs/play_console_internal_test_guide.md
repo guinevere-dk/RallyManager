@@ -9,7 +9,7 @@
 | 항목 | 경로 / 값 | 비고 |
 | --- | --- | --- |
 | **실기기 테스트용 APK** | `build/RallyManager_debug.apk` | 스마트폰 직접 설치(사이드로딩) 후 게임 전반 검증 |
-| **Play Console 업로드용 AAB** | `build/RallyManager_release.aab` | `targetSdk=35`, `minSdk=24`, `arm64-v8a`, Gradle + Play Billing v3.3.0 포함 |
+| **Play Console 업로드용 AAB** | `build/RallyManager_release.aab` | `targetSdk=36`, `minSdk=24`, `arm64-v8a`, Gradle + Play Billing v3.3.0 포함 |
 | **앱 패키지명 (Application ID)** | `com.dksoft.rallymanager` | 변경 불가 (Play Console 등록 ID) |
 | **업로드 서명 키스토어** | `C:\Users\Guiny\AppData\Roaming\Godot\keystores\rallymanager_upload.keystore` | 별칭: `rallymanager_upload` (별도 백업 필수, Git 제외) |
 | **키스토어 접속 정보 파일** | `C:\Users\Guiny\AppData\Roaming\Godot\keystores\rallymanager_upload_info.txt` | 로컬 PC 전용 보관 (절대 외부 유출 금지) |
@@ -43,7 +43,7 @@
 
 ### D. 내부 테스트 트랙에 AAB 업로드
 1. 앱 메뉴 → **테스트 → 내부 테스트 → 새 버전 만들기**
-2. **`build/RallyManager_release.aab`** 파일 업로드 (버전 코드 `1`, 버전 이름 `1.0.0`)
+2. **`build/RallyManager_release.aab`** 파일 업로드 (버전 코드 `2`, 버전 이름 `1.0.0`)
 3. **테스터** 탭에서 내부 테스트 이메일 목록 선택·저장 후 **테스트 링크 복사**
 4. 스마트폰에서 테스트 링크를 열어 **"테스터로 참여"** 수락 → Play Store 링크를 통해 앱 설치
 
