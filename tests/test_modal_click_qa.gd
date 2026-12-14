@@ -257,34 +257,63 @@ func _run_test() -> void:
 	mv.queue_free()
 	await process_frame
 
-	# 6. UpdateManager 오토로드 & TitleView 인앱 업데이트 모달 실제 클릭 닫기 검증
+	# 6. UpdateManager 오토로드 & main.tscn 로고 스플래시 업데이트 모달 + GameState 뒤로가기 종료 팝업 검증
 	var um_node: Object = root.get_node_or_null("UpdateManager")
 	if um_node == null:
 		_fail("UpdateManager autoload missing")
 		return
 	um_node.call("check_for_update", true)
-	var tv_scene: PackedScene = load("res://ui/Views/TitleView.tscn") as PackedScene
-	var tv: Control = tv_scene.instantiate() as Control
-	root.add_child(tv)
+	var main_scene: PackedScene = load("res://main.tscn") as PackedScene
+	var main_inst: Node = main_scene.instantiate()
+	root.add_child(main_inst)
 	await process_frame
 	await process_frame
-	tv.call("_on_update_available_detected", 99, true)
+	main_inst.call("_on_update_available_detected", 99, true)
 	await process_frame
 	await process_frame
-	var upd_modal: Control = tv.get("_update_modal") as Control
+	var upd_modal: Control = main_inst.get("_update_modal") as Control
 	if upd_modal == null or not upd_modal.visible:
-		_fail("TitleView _update_modal did not open")
+		_fail("Main splash _update_modal did not open")
 		return
 	var later_btn: Button = _find_button_by_text(upd_modal, "나중에")
 	if later_btn == null:
-		_fail("TitleView update modal [나중에] button not found")
+		_fail("Main splash update modal [나중에] button not found")
 		return
 	await _click_control_center(later_btn)
 	if upd_modal.visible:
-		_fail("TitleView update modal [나중에] button click was blocked!")
+		_fail("Main splash update modal [나중에] button click was blocked!")
+		return
+	main_inst.queue_free()
+	await process_frame
+
+	# 7. Android 뒤로가기 -> TitleView에서 바로 종료하지 않고 종료 확인 팝업 오픈 & [취소] 클릭 검증
+	var tv_scene: PackedScene = load("res://ui/Views/TitleView.tscn") as PackedScene
+	var tv: Control = tv_scene.instantiate() as Control
+	root.add_child(tv)
+	current_scene = tv
+	await process_frame
+	if is_quit_on_go_back():
+		_fail("quit_on_go_back must be false so Android back button does not immediately quit!")
+		return
+	var back_handled: bool = bool(gs.call("handle_back_request"))
+	if not back_handled:
+		_fail("GameState.handle_back_request() did not handle back on TitleView")
+		return
+	await process_frame
+	var exit_layer: CanvasLayer = gs.get("_exit_layer") as CanvasLayer
+	if exit_layer == null or not exit_layer.visible:
+		_fail("Exit confirmation popup did not appear on TitleView back request!")
+		return
+	var cancel_btn: Button = _find_button_by_text(exit_layer, "취소")
+	if cancel_btn == null:
+		_fail("Exit confirmation [취소] button not found")
+		return
+	await _click_control_center(cancel_btn)
+	if exit_layer.visible:
+		_fail("Exit confirmation [취소] button click failed!")
 		return
 	tv.queue_free()
 	await process_frame
 
-	print("[ALL PASSED] 7종 모달+업데이트 모달 실제 클릭 · 128스텝 BGM · 12인 유기적 랠리 안무 QA 통과!")
+	print("[ALL PASSED] 7종 모달+로고업데이트+뒤로가기종료팝업 실제 클릭 · 128스텝 BGM · 12인 유기적 랠리 안무 QA 통과!")
 	quit(0)

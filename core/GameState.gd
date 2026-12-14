@@ -22,6 +22,13 @@ var active_draft_state: Dictionary = {}
 var fa_pool_cache: Array[Dictionary] = []
 var market_initial_tab: String = ""
 
+var _exit_layer: CanvasLayer = null
+var _exit_title_lbl: Label = null
+var _exit_body_lbl: Label = null
+var _exit_confirm_btn: Button = null
+var _exit_cancel_btn: Button = null
+var _exit_action: Callable = Callable()
+
 
 func new_career(scenario_id: String = "rebuild_dynasty", slot_id: int = 1, club_name: String = "블루 스톰 VC", league_division: String = "women") -> Dictionary:
 	active_slot_id = clampi(slot_id, 1, 99)
@@ -219,6 +226,8 @@ func _get_save_manager() -> Object:
 
 
 func _ready() -> void:
+	if get_tree() != null:
+		get_tree().set_quit_on_go_back(false)
 	var sm: Object = _get_save_manager()
 	if sm != null:
 		user_settings = sm.call("load_settings") as Dictionary
@@ -262,6 +271,10 @@ func handle_back_request() -> bool:
 	var tree: SceneTree = get_tree()
 	if tree == null or tree.current_scene == null:
 		return false
+	if _exit_layer != null and _exit_layer.visible:
+		_close_exit_confirm()
+		return true
+
 	var cur: Node = tree.current_scene
 	var modal_names: Array[String] = [
 		"UnlockModal", "SettingsModal", "GuideModal",
@@ -285,7 +298,33 @@ func handle_back_request() -> bool:
 				c.visible = false
 			return true
 
+	for modal_prop in ["_event_modal", "_result_modal", "_update_modal"]:
+		var mp: Variant = cur.get(modal_prop)
+		if mp is Control and (mp as Control).visible:
+			(mp as Control).visible = false
+			return true
+
 	var scene_file: String = str(cur.scene_file_path)
+	if scene_file.ends_with("MatchView.tscn"):
+		for ov_prop in ["_sub_drawer", "_timeout_popup", "_intermission_panel", "_inspector_panel"]:
+			var ov: Variant = cur.get(ov_prop)
+			if ov is Control and (ov as Control).visible:
+				if cur.has_method("_close_overlays"):
+					cur.call("_close_overlays")
+				else:
+					(ov as Control).visible = false
+				return true
+		if cur.has_method("_set_match_speed"):
+			cur.call("_set_match_speed", 0.0)
+		_show_exit_confirm(
+			"경기 중단",
+			"경기를 일시정지했습니다.\n현재 경기를 중단하고 구단 허브로 돌아갈까요?",
+			"허브로 이동",
+			func() -> void:
+				tree.change_scene_to_file("res://ui/Views/HubView.tscn")
+		)
+		return true
+
 	if scene_file.ends_with("MarketView.tscn") or scene_file.ends_with("LockerRoomView.tscn") or scene_file.ends_with("ScoutingView.tscn"):
 		save_current()
 		tree.change_scene_to_file("res://ui/Views/HubView.tscn")
@@ -302,7 +341,117 @@ func handle_back_request() -> bool:
 			if mb is Control:
 				(mb as Control).visible = true
 			return true
-		if OS.has_feature("mobile"):
-			tree.quit()
+		_show_exit_confirm(
+			"게임 종료",
+			"RallyManager를 종료하시겠습니까?",
+			"종료",
+			func() -> void:
+				tree.quit()
+		)
 		return true
-	return false
+
+	_show_exit_confirm(
+		"게임 종료",
+		"RallyManager를 종료하시겠습니까?",
+		"종료",
+		func() -> void:
+			tree.quit()
+	)
+	return true
+
+
+func _ensure_exit_confirm_ui() -> void:
+	if _exit_layer != null and is_instance_valid(_exit_layer):
+		return
+	var preset: Dictionary = ThemePreset.get_preset("hybrid_final")
+	_exit_layer = CanvasLayer.new()
+	_exit_layer.layer = 120
+	_exit_layer.visible = false
+	add_child(_exit_layer)
+
+	var dim: ColorRect = ColorRect.new()
+	dim.color = Color(0.04, 0.08, 0.16, 0.72)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_exit_layer.add_child(dim)
+
+	var card: PanelContainer = PanelContainer.new()
+	card.set_anchors_preset(Control.PRESET_CENTER)
+	card.offset_left = -168.0
+	card.offset_right = 168.0
+	card.offset_top = -72.0
+	card.offset_bottom = 72.0
+	card.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#132038")))
+	_exit_layer.add_child(card)
+
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	card.add_child(vbox)
+
+	var hdr: PanelContainer = PanelContainer.new()
+	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#38BDF8")))
+	vbox.add_child(hdr)
+
+	_exit_title_lbl = Label.new()
+	_exit_title_lbl.text = "게임 종료"
+	ThemePreset.apply_font_token(_exit_title_lbl, "title_pixel", 11)
+	_exit_title_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+	hdr.add_child(_exit_title_lbl)
+
+	_exit_body_lbl = Label.new()
+	_exit_body_lbl.text = "RallyManager를 종료하시겠습니까?"
+	_exit_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_exit_body_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	ThemePreset.apply_font_token(_exit_body_lbl, "body", 9)
+	_exit_body_lbl.add_theme_color_override("font_color", Color("#1E293B"))
+	vbox.add_child(_exit_body_lbl)
+
+	var brow: HBoxContainer = HBoxContainer.new()
+	brow.add_theme_constant_override("separation", 8)
+	vbox.add_child(brow)
+
+	_exit_cancel_btn = Button.new()
+	_exit_cancel_btn.text = "취소"
+	_exit_cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	InputHandler.ensure_touch_target(_exit_cancel_btn, 100.0, 28.0)
+	_exit_cancel_btn.add_theme_font_size_override("font_size", 9)
+	ThemePreset.apply_button_theme(_exit_cancel_btn, preset, false)
+	_exit_cancel_btn.pressed.connect(func() -> void:
+		var snd: Object = get_node_or_null("/root/SoundManager")
+		if snd != null:
+			snd.call("play_click")
+		_close_exit_confirm()
+	)
+	brow.add_child(_exit_cancel_btn)
+
+	_exit_confirm_btn = Button.new()
+	_exit_confirm_btn.text = "종료"
+	_exit_confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	InputHandler.ensure_touch_target(_exit_confirm_btn, 100.0, 28.0)
+	_exit_confirm_btn.add_theme_font_size_override("font_size", 9)
+	ThemePreset.apply_button_theme(_exit_confirm_btn, preset, true, true, true)
+	_exit_confirm_btn.pressed.connect(func() -> void:
+		var snd: Object = get_node_or_null("/root/SoundManager")
+		if snd != null:
+			snd.call("play_click")
+		var cb: Callable = _exit_action
+		_close_exit_confirm()
+		if cb.is_valid():
+			cb.call()
+	)
+	brow.add_child(_exit_confirm_btn)
+
+
+func _show_exit_confirm(title_txt: String, body_txt: String, confirm_txt: String, on_confirm: Callable) -> void:
+	_ensure_exit_confirm_ui()
+	_exit_title_lbl.text = title_txt
+	_exit_body_lbl.text = body_txt
+	_exit_confirm_btn.text = confirm_txt
+	_exit_action = on_confirm
+	_exit_layer.visible = true
+
+
+func _close_exit_confirm() -> void:
+	if _exit_layer != null and is_instance_valid(_exit_layer):
+		_exit_layer.visible = false
+	_exit_action = Callable()
