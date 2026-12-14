@@ -25,10 +25,16 @@ var _guide_modal: GuideModal = GuideModal.new()
 var _hof_modal: HallOfFameModal = HallOfFameModal.new()
 
 var _calendar_row: HBoxContainer = HBoxContainer.new()
+var _opp_home_emblem: ClubEmblem = ClubEmblem.new(24.0)
+var _opp_away_emblem: ClubEmblem = ClubEmblem.new(24.0)
+var _opp_vs_lbl: Label = Label.new()
 var _opp_preview_label: Label = Label.new()
 var _news_label: Label = Label.new()
 var _main_cta_btn: Button = Button.new()
 var _standings_vbox: VBoxContainer = VBoxContainer.new()
+var _standings_goal_lbl: Label = Label.new()
+var _standings_prog: ProgressBar = ProgressBar.new()
+var _home_header_emblem: ClubEmblem = ClubEmblem.new(26.0)
 
 var _event_modal: PanelContainer = PanelContainer.new()
 var _event_title_lbl: Label = Label.new()
@@ -97,10 +103,8 @@ func _build_ui() -> void:
 	top_hbox.add_theme_constant_override("separation", 8)
 	top_panel.add_child(top_hbox)
 
-	var emblem: _ClubEmblemIcon = _ClubEmblemIcon.new()
-	emblem.custom_minimum_size = Vector2(26, 26)
-	emblem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top_hbox.add_child(emblem)
+	_home_header_emblem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top_hbox.add_child(_home_header_emblem)
 
 	var info_col: VBoxContainer = VBoxContainer.new()
 	info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -201,16 +205,30 @@ func _build_ui() -> void:
 	_calendar_row.add_theme_constant_override("separation", 3)
 	cal_vbox.add_child(_calendar_row)
 
-	# 다음 상대 프리뷰 카드
+	# 다음 상대 VS 브로드캐스트 매치업 카드
 	var opp_panel: PanelContainer = PanelContainer.new()
 	opp_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset))
 	left_vbox.add_child(opp_panel)
 
+	var opp_hbox: HBoxContainer = HBoxContainer.new()
+	opp_hbox.add_theme_constant_override("separation", 6)
+	opp_panel.add_child(opp_hbox)
+
+	opp_hbox.add_child(_opp_home_emblem)
+	_opp_vs_lbl.text = "VS"
+	_opp_vs_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ThemePreset.apply_font_token(_opp_vs_lbl, "display_pixel", 9)
+	_opp_vs_lbl.add_theme_color_override("font_color", Color("#EA580C"))
+	opp_hbox.add_child(_opp_vs_lbl)
+	opp_hbox.add_child(_opp_away_emblem)
+
+	_opp_preview_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_opp_preview_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_opp_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_opp_preview_label.add_theme_font_override("font", _font_reg)
-	_opp_preview_label.add_theme_font_size_override("font_size", 9)
+	_opp_preview_label.add_theme_font_size_override("font_size", 8)
 	_opp_preview_label.add_theme_color_override("font_color", Color("#1E293B"))
-	opp_panel.add_child(_opp_preview_label)
+	opp_hbox.add_child(_opp_preview_label)
 
 	# 주전 SD 클럽하우스 라이브 연습장 (터치 시 능력치 팝업)
 	var squad_panel: PanelContainer = PanelContainer.new()
@@ -300,8 +318,43 @@ func _build_ui() -> void:
 	r_title.add_theme_color_override("font_color", Color("#F8FAFC"))
 	r_ribbon.add_child(r_title)
 
-	_standings_vbox.add_theme_constant_override("separation", 3)
+	_standings_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_standings_vbox.add_theme_constant_override("separation", 2)
 	rv.add_child(_standings_vbox)
+
+	var goal_foot: PanelContainer = PanelContainer.new()
+	var gf_sb: StyleBoxFlat = ThemePreset.make_panel_style(preset, Color("#F8FAFC"), Color("#CBD5E1"))
+	gf_sb.content_margin_left = 6.0
+	gf_sb.content_margin_right = 6.0
+	gf_sb.content_margin_top = 4.0
+	gf_sb.content_margin_bottom = 4.0
+	goal_foot.add_theme_stylebox_override("panel", gf_sb)
+	rv.add_child(goal_foot)
+
+	var gfv: VBoxContainer = VBoxContainer.new()
+	gfv.add_theme_constant_override("separation", 3)
+	goal_foot.add_child(gfv)
+
+	_standings_goal_lbl.add_theme_font_override("font", ThemePreset.create_stat_font(true))
+	_standings_goal_lbl.add_theme_font_size_override("font_size", 8)
+	_standings_goal_lbl.add_theme_color_override("font_color", Color("#0369A1"))
+	_standings_goal_lbl.clip_text = true
+	gfv.add_child(_standings_goal_lbl)
+
+	_standings_prog.min_value = 0.0
+	_standings_prog.max_value = 14.0
+	_standings_prog.value = 0.0
+	_standings_prog.show_percentage = false
+	_standings_prog.custom_minimum_size = Vector2(0.0, 5.0)
+	var pbg: StyleBoxFlat = StyleBoxFlat.new()
+	pbg.bg_color = Color("#E2E8F0")
+	pbg.set_corner_radius_all(2)
+	var pfill: StyleBoxFlat = StyleBoxFlat.new()
+	pfill.bg_color = Color("#0EA5E9")
+	pfill.set_corner_radius_all(2)
+	_standings_prog.add_theme_stylebox_override("background", pbg)
+	_standings_prog.add_theme_stylebox_override("fill", pfill)
+	gfv.add_child(_standings_prog)
 
 	# 4. 주간 팀 이벤트 / 드래프트 모달
 	_build_event_modal(stage)
@@ -352,32 +405,38 @@ func _refresh_squad(state: Dictionary) -> void:
 
 
 func _build_event_modal(stage: Control) -> void:
-	_event_modal.position = Vector2(90, 74)
-	_event_modal.size = Vector2(460, 212)
+	_event_modal.set_anchors_preset(Control.PRESET_CENTER)
+	_event_modal.offset_left = -174.0
+	_event_modal.offset_right = 174.0
+	_event_modal.offset_top = -112.0
+	_event_modal.offset_bottom = 112.0
 	_event_modal.visible = false
-	_event_modal.z_index = 40
-	_event_modal.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(
+	_event_modal.z_index = 66
+	_event_modal.add_theme_stylebox_override("panel", ThemePreset.make_modal_style(
 		preset, Color("#FFFDF7"), Color("#F97316")
 	))
+	ThemePreset.attach_modal_dimmer(_event_modal, 0.76)
 	stage.add_child(_event_modal)
 
 	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 8)
+	vbox.add_theme_constant_override("separation", 7)
 	_event_modal.add_child(vbox)
 
-	_event_title_lbl.add_theme_font_override("font", ThemePreset.create_korean_font(true))
-	_event_title_lbl.add_theme_font_size_override("font_size", 11)
-	_event_title_lbl.add_theme_color_override("font_color", Color("#B45309"))
-	vbox.add_child(_event_title_lbl)
+	var hdr: PanelContainer = PanelContainer.new()
+	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#F97316")))
+	vbox.add_child(hdr)
+
+	ThemePreset.apply_font_token(_event_title_lbl, "heading", 11)
+	_event_title_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+	hdr.add_child(_event_title_lbl)
 
 	_event_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_event_desc_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_event_desc_lbl.add_theme_font_override("font", _font_reg)
-	_event_desc_lbl.add_theme_font_size_override("font_size", 9)
+	ThemePreset.apply_font_token(_event_desc_lbl, "body", 9)
 	_event_desc_lbl.add_theme_color_override("font_color", Color("#1E293B"))
 	vbox.add_child(_event_desc_lbl)
 
-	_event_choices_vbox.add_theme_constant_override("separation", 6)
+	_event_choices_vbox.add_theme_constant_override("separation", 5)
 	vbox.add_child(_event_choices_vbox)
 
 
@@ -409,6 +468,7 @@ func _refresh_view() -> void:
 		total_cnt
 	]
 
+	_home_header_emblem.configure_from_state(state, "home", str(club.get("club_name", "블루 스톰 VC")))
 	_refresh_calendar(state, week)
 	_refresh_opponent_preview(gs, state)
 	_refresh_news(state)
@@ -511,17 +571,23 @@ func _refresh_calendar(state: Dictionary, cur_week: int) -> void:
 
 func _refresh_opponent_preview(gs: Object, state: Dictionary) -> void:
 	var phase: String = str((state.get("save_meta", {}) as Dictionary).get("phase", "regular"))
+	_opp_home_emblem.configure_from_state(state, "home")
 	if phase == "offseason":
-		_opp_preview_label.text = "[비시즌 기간]\n정규리그 14라운드가 종료되었습니다. 신인 트라이아웃 & 역순 드래프트로 다음 시즌을 준비하세요!"
+		_opp_vs_lbl.visible = false
+		_opp_away_emblem.visible = false
+		_opp_preview_label.text = "[비시즌 기간] 정규리그 14라운드 종료\n신인 드래프트 · 이적시장에서 다음 시즌을 준비하세요!"
 		return
 
+	_opp_vs_lbl.visible = true
+	_opp_away_emblem.visible = true
 	var opp_id: String = str(gs.call("get_current_week_opponent_id"))
 	var opp: Dictionary = gs.call("get_opponent_club_dict", opp_id) as Dictionary
-	var tier_map: Dictionary = {"strong": "우승 후보 강호", "mid": "밸런스 중위권", "weak": "다크호스 하위권"}
+	_opp_away_emblem.configure_from_state(state, opp_id, str(opp.get("name", "상대 구단")))
+	var tier_map: Dictionary = {"strong": "우승후보", "mid": "중위권", "weak": "다크호스"}
 	var buff_id: String = str((state.get("club_status", {}) as Dictionary).get("active_match_buff_id", ""))
-	var buff_txt: String = "없음 (분석실 훈련 권장)" if buff_id == "" else ("적용됨 (%s)" % buff_id.replace("buff_", ""))
+	var buff_txt: String = "미적용 (훈련 권장)" if buff_id == "" else ("버프: %s" % buff_id.replace("buff_", ""))
 
-	_opp_preview_label.text = "다음 상대: %s (%s)\n예상 전력 OVR: %d | 주간 훈련 버프: %s" % [
+	_opp_preview_label.text = "%s (%s · OVR %d)\n주간 훈련: %s" % [
 		str(opp.get("name", "상대 구단")),
 		str(tier_map.get(str(opp.get("ai_tier", "mid")), "중위권")),
 		int(opp.get("base_ovr", 74)),
@@ -541,6 +607,9 @@ func _refresh_standings(state: Dictionary) -> void:
 	ThemePreset.clear_children(_standings_vbox)
 
 	var standings: Array = (state.get("league_state", {}) as Dictionary).get("standings", []) as Array
+	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
+	var club: Dictionary = state.get("club_status", {}) as Dictionary
+	var goal_d: Dictionary = club.get("season_goal", {}) as Dictionary
 	var pre_season: bool = true
 	for r_chk in standings:
 		var rc: Dictionary = r_chk as Dictionary
@@ -548,43 +617,175 @@ func _refresh_standings(state: Dictionary) -> void:
 			pre_season = false
 			break
 
-	var head: Label = Label.new()
-	head.text = "순위   구단명              승-패   세트    승점  [시즌 개막 전]" if pre_season else "순위   구단명              승-패   세트    승점"
-	head.add_theme_font_override("font", _font_bold)
-	head.add_theme_font_size_override("font_size", 8)
-	head.add_theme_color_override("font_color", Color("#64748B"))
-	_standings_vbox.add_child(head)
+	# 테이블 컬럼 헤더 바
+	var hdr_bar: PanelContainer = PanelContainer.new()
+	var hdr_sb: StyleBoxFlat = StyleBoxFlat.new()
+	hdr_sb.bg_color = Color("#F1F5F9")
+	hdr_sb.border_color = Color("#CBD5E1")
+	hdr_sb.border_width_bottom = 1
+	hdr_sb.content_margin_left = 4.0
+	hdr_sb.content_margin_right = 4.0
+	hdr_sb.content_margin_top = 2.0
+	hdr_sb.content_margin_bottom = 2.0
+	hdr_bar.add_theme_stylebox_override("panel", hdr_sb)
+	_standings_vbox.add_child(hdr_bar)
+
+	var hdr_r: HBoxContainer = HBoxContainer.new()
+	hdr_r.add_theme_constant_override("separation", 4)
+	hdr_bar.add_child(hdr_r)
+	for col_spec in [
+		{"t": "순위", "w": 22.0, "a": HORIZONTAL_ALIGNMENT_CENTER, "exp": false},
+		{"t": "구단", "w": 80.0, "a": HORIZONTAL_ALIGNMENT_LEFT, "exp": true},
+		{"t": "승-패", "w": 38.0, "a": HORIZONTAL_ALIGNMENT_CENTER, "exp": false},
+		{"t": "세트", "w": 30.0, "a": HORIZONTAL_ALIGNMENT_CENTER, "exp": false},
+		{"t": "승점", "w": 28.0, "a": HORIZONTAL_ALIGNMENT_RIGHT, "exp": false}
+	]:
+		var hl: Label = Label.new()
+		hl.text = str(col_spec["t"])
+		if bool(col_spec["exp"]):
+			hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		else:
+			hl.custom_minimum_size = Vector2(float(col_spec["w"]), 0.0)
+		hl.horizontal_alignment = int(col_spec["a"]) as HorizontalAlignment
+		hl.add_theme_font_override("font", _font_bold)
+		hl.add_theme_font_size_override("font_size", 7)
+		hl.add_theme_color_override("font_color", Color("#64748B"))
+		hdr_r.add_child(hl)
 
 	for i in range(standings.size()):
-		var row: Dictionary = standings[i] as Dictionary
-		var is_home: bool = (str(row.get("club_id", "")) == "home")
-		var row_panel: PanelContainer = PanelContainer.new()
-		var bg_c: Color = Color("#E0F2FE") if is_home else Color("#FFFFFF")
-		var bd_c: Color = Color("#0284C7") if is_home else Color("#CBD5E1")
-		var row_sb: StyleBoxFlat = ThemePreset.make_panel_style(preset, bg_c, bd_c)
-		row_sb.content_margin_left = 6.0
-		row_sb.content_margin_right = 6.0
-		row_sb.content_margin_top = 3.0
-		row_sb.content_margin_bottom = 3.0
-		row_panel.add_theme_stylebox_override("panel", row_sb)
+		if i == 4:
+			# PO 진출권 컷라인 구분 바
+			var cut_r: HBoxContainer = HBoxContainer.new()
+			cut_r.add_theme_constant_override("separation", 4)
+			var l_bar: ColorRect = ColorRect.new()
+			l_bar.color = Color("#0284C7")
+			l_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			l_bar.custom_minimum_size = Vector2(0.0, 1.5)
+			l_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			cut_r.add_child(l_bar)
+			var cut_l: Label = Label.new()
+			cut_l.text = "▲ PO 진출권 (TOP 4)"
+			cut_l.add_theme_font_override("font", _font_bold)
+			cut_l.add_theme_font_size_override("font_size", 7)
+			cut_l.add_theme_color_override("font_color", Color("#0284C7"))
+			cut_r.add_child(cut_l)
+			var r_bar: ColorRect = ColorRect.new()
+			r_bar.color = Color("#0284C7")
+			r_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			r_bar.custom_minimum_size = Vector2(0.0, 1.5)
+			r_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			cut_r.add_child(r_bar)
+			_standings_vbox.add_child(cut_r)
 
-		var rank_str: String = "  -  " if pre_season else ("%d위" % (i + 1))
-		var r_lbl: Label = Label.new()
-		r_lbl.text = "%s  %-11s  %d승 %d패   %d:%d   %d점" % [
-			rank_str,
-			str(row.get("name", "")),
-			int(row.get("wins", 0)),
-			int(row.get("losses", 0)),
-			int(row.get("sets_won", 0)),
-			int(row.get("sets_lost", 0)),
-			int(row.get("points", 0))
-		]
-		var r_font: Font = ThemePreset.create_stat_font(is_home)
-		r_lbl.add_theme_font_override("font", r_font)
-		r_lbl.add_theme_font_size_override("font_size", 8)
-		r_lbl.add_theme_color_override("font_color", Color("#1E293B") if is_home else Color("#475569"))
-		row_panel.add_child(r_lbl)
+		var row: Dictionary = standings[i] as Dictionary
+		var cid: String = str(row.get("club_id", ""))
+		var is_home: bool = (cid == "home")
+		var rank_num: int = i + 1
+		var row_panel: PanelContainer = PanelContainer.new()
+		row_panel.custom_minimum_size = Vector2(0.0, 22.0)
+		var bg_c: Color = Color("#E0F2FE") if is_home else (Color("#FFFBEB") if (not pre_season and rank_num == 1) else (Color("#FFFFFF") if (i % 2 == 0) else Color("#F8FAFC")))
+		var bd_c: Color = Color("#0284C7") if is_home else Color("#E2E8F0")
+		var row_sb: StyleBoxFlat = ThemePreset.make_panel_style(preset, bg_c, bd_c)
+		row_sb.set_border_width_all(2 if is_home else 1)
+		row_sb.content_margin_left = 4.0
+		row_sb.content_margin_right = 5.0
+		row_sb.content_margin_top = 2.0
+		row_sb.content_margin_bottom = 2.0
+		row_panel.add_theme_stylebox_override("panel", row_sb)
 		_standings_vbox.add_child(row_panel)
+
+		var rh: HBoxContainer = HBoxContainer.new()
+		rh.add_theme_constant_override("separation", 4)
+		row_panel.add_child(rh)
+
+		# 순위 배지
+		var r_badge: PanelContainer = PanelContainer.new()
+		r_badge.custom_minimum_size = Vector2(20.0, 16.0)
+		r_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var rb_sb: StyleBoxFlat = StyleBoxFlat.new()
+		rb_sb.set_corner_radius_all(2)
+		rb_sb.content_margin_left = 2.0
+		rb_sb.content_margin_right = 2.0
+		var r_txt_col: Color = Color("#FFFFFF")
+		if pre_season:
+			rb_sb.bg_color = Color("#E2E8F0")
+			r_txt_col = Color("#475569")
+		elif rank_num == 1:
+			rb_sb.bg_color = Color("#F59E0B")
+		elif rank_num == 2:
+			rb_sb.bg_color = Color("#64748B")
+		elif rank_num == 3:
+			rb_sb.bg_color = Color("#B45309")
+		elif rank_num == 4:
+			rb_sb.bg_color = Color("#0284C7")
+		else:
+			rb_sb.bg_color = Color("#E2E8F0")
+			r_txt_col = Color("#475569")
+		r_badge.add_theme_stylebox_override("panel", rb_sb)
+		rh.add_child(r_badge)
+
+		var rl: Label = Label.new()
+		rl.text = "-" if pre_season else str(rank_num)
+		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		rl.add_theme_font_override("font", ThemePreset.create_stat_font(true))
+		rl.add_theme_font_size_override("font_size", 8)
+		rl.add_theme_color_override("font_color", r_txt_col)
+		r_badge.add_child(rl)
+
+		# 구단 로고 엠블럼
+		var logo: ClubEmblem = ClubEmblem.new(16.0)
+		logo.configure_from_state(state, cid, str(row.get("name", "")))
+		rh.add_child(logo)
+
+		# 구단명
+		var name_l: Label = Label.new()
+		name_l.text = str(row.get("name", ""))
+		name_l.clip_text = true
+		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		name_l.add_theme_font_override("font", _font_bold if (is_home or rank_num <= 4) else _font_reg)
+		name_l.add_theme_font_size_override("font_size", 8)
+		name_l.add_theme_color_override("font_color", Color("#0369A1") if is_home else Color("#0F172A"))
+		rh.add_child(name_l)
+
+		var stat_f: Font = ThemePreset.create_stat_font(is_home)
+		# 승-패
+		var wl_l: Label = Label.new()
+		wl_l.text = "%d-%d" % [int(row.get("wins", 0)), int(row.get("losses", 0))]
+		wl_l.custom_minimum_size = Vector2(38.0, 0.0)
+		wl_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		wl_l.add_theme_font_override("font", stat_f)
+		wl_l.add_theme_font_size_override("font_size", 8)
+		wl_l.add_theme_color_override("font_color", Color("#1E293B"))
+		rh.add_child(wl_l)
+
+		# 세트 득실
+		var set_l: Label = Label.new()
+		set_l.text = "%d:%d" % [int(row.get("sets_won", 0)), int(row.get("sets_lost", 0))]
+		set_l.custom_minimum_size = Vector2(30.0, 0.0)
+		set_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		set_l.add_theme_font_override("font", stat_f)
+		set_l.add_theme_font_size_override("font_size", 8)
+		set_l.add_theme_color_override("font_color", Color("#475569"))
+		rh.add_child(set_l)
+
+		# 승점
+		var pts_l: Label = Label.new()
+		pts_l.text = "%d점" % int(row.get("points", 0))
+		pts_l.custom_minimum_size = Vector2(28.0, 0.0)
+		pts_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		pts_l.add_theme_font_override("font", ThemePreset.create_stat_font(true))
+		pts_l.add_theme_font_size_override("font_size", 8)
+		pts_l.add_theme_color_override("font_color", Color("#0284C7") if (rank_num <= 4 or is_home) else Color("#334155"))
+		rh.add_child(pts_l)
+
+	var done_r: int = clampi(int(meta.get("week", 1)) - 1, 0, 14)
+	if str(meta.get("phase", "regular")) != "regular":
+		done_r = 14
+	var g_txt: String = str(goal_d.get("label", goal_d.get("description", "플레이오프 진출")))
+	_standings_goal_lbl.text = "정규리그 %d / 14R  ·  목표: %s" % [done_r, g_txt]
+	_standings_prog.value = float(done_r)
 
 
 func _check_weekly_event_trigger() -> void:
@@ -605,8 +806,7 @@ func _check_weekly_event_trigger() -> void:
 func _show_event_modal(evt: Dictionary) -> void:
 	_event_title_lbl.text = "[주간 팀 이벤트] %s" % str(evt.get("title", "팀 소식"))
 	_event_desc_lbl.text = str(evt.get("description", ""))
-	for c in _event_choices_vbox.get_children():
-		c.queue_free()
+	ThemePreset.clear_children(_event_choices_vbox)
 
 	var choices: Array = evt.get("choices", []) as Array
 	var gs: Object = get_node_or_null("/root/GameState")
@@ -617,7 +817,7 @@ func _show_event_modal(evt: Dictionary) -> void:
 		var ch: Dictionary = choices[i] as Dictionary
 		var btn: Button = Button.new()
 		btn.text = str(ch.get("label", "확인"))
-		InputHandler.ensure_touch_target(btn, 400.0, 28.0)
+		InputHandler.ensure_touch_target(btn, 312.0, 28.0)
 		btn.add_theme_font_override("font", _font_bold)
 		btn.add_theme_font_size_override("font_size", 9)
 		_style_button(btn, i == 0)
@@ -643,30 +843,27 @@ func _on_main_cta_pressed() -> void:
 	var state: Dictionary = gs.get("current_state") as Dictionary
 	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
 	var cur_step: int = int(meta.get("ux_step", 4))
+	var next_scene: String = "res://ui/Views/LockerRoomView.tscn"
 	if str(meta.get("phase", "regular")) == "offseason":
 		gs.set("market_initial_tab", "draft")
-		get_tree().change_scene_to_file("res://ui/Views/MarketView.tscn")
+		next_scene = "res://ui/Views/MarketView.tscn"
 	elif cur_step >= 1 and cur_step <= 3:
-		get_tree().change_scene_to_file("res://ui/Views/PostMatchView.tscn")
+		next_scene = "res://ui/Views/PostMatchView.tscn"
 	elif cur_step == 11:
-		get_tree().change_scene_to_file("res://ui/Views/MatchView.tscn")
+		next_scene = "res://ui/Views/MatchView.tscn"
 	elif cur_step < 8:
 		gs.call("advance_ux_step", 5)
-		get_tree().change_scene_to_file("res://ui/Views/ScoutingView.tscn")
+		next_scene = "res://ui/Views/ScoutingView.tscn"
 	else:
 		gs.call("advance_ux_step", 9)
-		get_tree().change_scene_to_file("res://ui/Views/LockerRoomView.tscn")
+	if gs.has_method("change_scene_smooth"):
+		gs.call("change_scene_smooth", next_scene)
+	else:
+		get_tree().change_scene_to_file(next_scene)
 
 
 func _style_button(btn: Button, is_active: bool) -> void:
 	ThemePreset.apply_button_theme(btn, preset, is_active)
-
-
-class _ClubEmblemIcon extends Control:
-	var _font_b: Font = ThemePreset.create_broadcast_font()
-
-	func _draw() -> void:
-		ThemePreset.draw_club_emblem(self, size * 0.5, 11.0, Color("#2563EB"), Color("#38BDF8"), "B", _font_b)
 
 
 class _HubGymDiorama extends Control:

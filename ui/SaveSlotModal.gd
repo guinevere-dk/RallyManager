@@ -18,10 +18,10 @@ var _close_btn: Button = Button.new()
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_CENTER)
-	offset_left = -256.0
-	offset_right = 256.0
-	offset_top = -138.0
-	offset_bottom = 138.0
+	offset_left = -218.0
+	offset_right = 218.0
+	offset_top = -136.0
+	offset_bottom = 136.0
 	visible = false
 	z_index = 68
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -113,7 +113,8 @@ func _render_slots() -> void:
 		card.add_child(row)
 
 		var badge: PanelContainer = PanelContainer.new()
-		badge.custom_minimum_size = Vector2(46.0, 40.0)
+		badge.custom_minimum_size = Vector2(44.0, 42.0)
+		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var slot_tint: Color = Color("#2563EB") if sid == 1 else (Color("#0EA5E9") if sid == 2 else Color("#F97316"))
 		badge.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(
 			preset,
@@ -122,13 +123,26 @@ func _render_slots() -> void:
 		))
 		row.add_child(badge)
 
+		var b_box: VBoxContainer = VBoxContainer.new()
+		b_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		b_box.add_theme_constant_override("separation", 2)
+		badge.add_child(b_box)
+
+		if exists:
+			var s_emb: ClubEmblem = ClubEmblem.new(18.0)
+			s_emb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			var c_name_s: String = str(s_info.get("club_name", "B"))
+			var s_vis: Dictionary = ThemePreset.resolve_club_visual({}, "home", c_name_s)
+			s_emb.configure(Color("#2563EB"), Color("#38BDF8"), str(s_vis["letter"]), 0)
+			b_box.add_child(s_emb)
+
 		var badge_l: Label = Label.new()
 		badge_l.text = "SLOT %d" % sid
 		badge_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		badge_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		ThemePreset.apply_font_token(badge_l, "stat", 8)
+		ThemePreset.apply_font_token(badge_l, "stat", 7)
 		badge_l.add_theme_color_override("font_color", Color("#FACC15") if exists else Color("#64748B"))
-		badge.add_child(badge_l)
+		b_box.add_child(badge_l)
 
 		var info_v: VBoxContainer = VBoxContainer.new()
 		info_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -174,7 +188,8 @@ func _render_slots() -> void:
 		else:
 			act_btn.text = "덮어쓰기 창단" if exists else "여기에 창단"
 			ThemePreset.apply_button_theme(act_btn, preset, true, exists)
-		InputHandler.ensure_touch_target(act_btn, 88.0, 26.0)
+		InputHandler.ensure_touch_target(act_btn, 80.0, 28.0)
+		act_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		act_btn.add_theme_font_size_override("font_size", 8)
 		var picked_sid: int = sid
 		act_btn.pressed.connect(func() -> void:
@@ -190,7 +205,8 @@ func _render_slots() -> void:
 			var del_btn: Button = Button.new()
 			var is_confirm: bool = (_confirm_delete_slot == sid)
 			del_btn.text = "정말 삭제?" if is_confirm else "삭제"
-			InputHandler.ensure_touch_target(del_btn, 64.0, 26.0)
+			InputHandler.ensure_touch_target(del_btn, 56.0, 28.0)
+			del_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			del_btn.add_theme_font_size_override("font_size", 8)
 			ThemePreset.apply_danger_button_theme(del_btn, preset)
 			del_btn.pressed.connect(func() -> void:

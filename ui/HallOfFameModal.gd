@@ -13,10 +13,10 @@ var _badges_hbox: HBoxContainer = HBoxContainer.new()
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_CENTER)
-	offset_left = -260.0
-	offset_right = 260.0
-	offset_top = -126.0
-	offset_bottom = 126.0
+	offset_left = -222.0
+	offset_right = 222.0
+	offset_top = -132.0
+	offset_bottom = 132.0
 	visible = false
 	z_index = 68
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -220,8 +220,7 @@ func _render(state: Dictionary) -> void:
 
 
 func _render_milestone_badges(seasons: int, goals_ok: int, top4: int, champs: int) -> void:
-	for c in _badges_hbox.get_children():
-		c.queue_free()
+	ThemePreset.clear_children(_badges_hbox)
 	var specs: Array[Dictionary] = [
 		{"t": "첫 시즌 완주", "ok": seasons >= 1},
 		{"t": "구단주 목표 달성", "ok": goals_ok >= 1},

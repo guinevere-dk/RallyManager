@@ -66,10 +66,10 @@ var _tip_lbl: Label = Label.new()
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_CENTER)
-	offset_left = -260.0
-	offset_right = 260.0
-	offset_top = -88.0
-	offset_bottom = 88.0
+	offset_left = -214.0
+	offset_right = 214.0
+	offset_top = -122.0
+	offset_bottom = 122.0
 	visible = false
 	z_index = 69
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -112,7 +112,7 @@ func _init() -> void:
 		var tb: Button = Button.new()
 		tb.text = str(t["label"])
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		InputHandler.ensure_touch_target(tb, 110.0, 24.0)
+		InputHandler.ensure_touch_target(tb, 94.0, 24.0)
 		tb.add_theme_font_size_override("font_size", 8)
 		var idx_pick: int = i
 		tb.pressed.connect(func() -> void:

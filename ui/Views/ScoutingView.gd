@@ -162,39 +162,48 @@ func _build_ui() -> void:
 	stage.add_child(_anim_overlay)
 
 	# 훈련 결과 확인 팝업 (Step 7)
-	_result_modal.position = Vector2(130, 86)
-	_result_modal.size = Vector2(380, 184)
+	_result_modal.set_anchors_preset(Control.PRESET_CENTER)
+	_result_modal.offset_left = -156.0
+	_result_modal.offset_right = 156.0
+	_result_modal.offset_top = -98.0
+	_result_modal.offset_bottom = 98.0
 	_result_modal.visible = false
-	_result_modal.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(
+	_result_modal.z_index = 66
+	_result_modal.add_theme_stylebox_override("panel", ThemePreset.make_modal_style(
 		preset, Color("#FFFDF7"), Color("#16A34A")
 	))
+	ThemePreset.attach_modal_dimmer(_result_modal, 0.76)
 	stage.add_child(_result_modal)
 
 	var rv: VBoxContainer = VBoxContainer.new()
-	rv.add_theme_constant_override("separation", 10)
+	rv.add_theme_constant_override("separation", 8)
 	_result_modal.add_child(rv)
+
+	var r_hdr: PanelContainer = PanelContainer.new()
+	r_hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#22C55E")))
+	rv.add_child(r_hdr)
 
 	var r_head: Label = Label.new()
 	r_head.text = "주간 맞춤 훈련 완료!"
 	r_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	r_head.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
-	r_head.add_theme_font_size_override("font_size", 12)
-	r_head.add_theme_color_override("font_color", Color("#16A34A"))
-	rv.add_child(r_head)
+	ThemePreset.apply_font_token(r_head, "heading", 11)
+	r_head.add_theme_color_override("font_color", Color("#FFFFFF"))
+	r_hdr.add_child(r_head)
 
 	_result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_result_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_result_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_result_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_result_label.add_theme_font_override("font", _font_reg)
-	_result_label.add_theme_font_size_override("font_size", 10)
+	ThemePreset.apply_font_token(_result_label, "body", 9)
 	_result_label.add_theme_color_override("font_color", Color("#1E293B"))
 	rv.add_child(_result_label)
 
 	var ok_btn: Button = Button.new()
-	ok_btn.text = "메인 홈으로 복귀 (출전 준비 완료)"
-	InputHandler.ensure_touch_target(ok_btn, 300.0, 32.0)
+	ok_btn.text = "메인 홈으로 복귀 (출전 준비)"
+	ok_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	InputHandler.ensure_touch_target(ok_btn, 216.0, 30.0)
 	ok_btn.add_theme_font_override("font", _font_bold)
-	ok_btn.add_theme_font_size_override("font_size", 10)
+	ok_btn.add_theme_font_size_override("font_size", 9)
 	_style_button(ok_btn, true)
 	ok_btn.pressed.connect(_on_confirm_training_result)
 	rv.add_child(ok_btn)

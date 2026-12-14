@@ -20,6 +20,7 @@ var skin_col: Color = Color("#F6C9A5")
 var hair_col: Color = Color("#1E2430")
 var hair_style: int = 0
 var accessory: int = 0
+var extra_vis: Dictionary = {}
 var pose: String = "idle"
 var dir_x: float = 1.0
 var show_bg: bool = true
@@ -41,13 +42,23 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-func configure_player(p: Dictionary, is_away: bool = false, p_pose: String = "idle") -> void:
+func configure_player(p: Dictionary, is_away: bool = false, p_pose: String = "idle", club_primary: Color = Color(0, 0, 0, 0), club_secondary: Color = Color(0, 0, 0, 0)) -> void:
 	entity_data = p
 	pose = p_pose
 	dir_x = -1.0 if is_away else 1.0
 	var role: String = str(p.get("pos", "OH"))
 	var is_lib: bool = (role == "L")
-	if is_away:
+	if club_primary.a > 0.0:
+		if is_lib:
+			var alt_col: Color = club_secondary.darkened(0.18) if club_secondary.a > 0.0 else (Color("#F59E0B") if is_away else Color("#10B981"))
+			if alt_col.get_luminance() > 0.72:
+				alt_col = Color("#F59E0B") if is_away else Color("#10B981")
+			jersey_primary = alt_col
+		else:
+			jersey_primary = club_primary
+		jersey_shadow = jersey_primary.darkened(0.32)
+		jersey_trim = club_secondary if club_secondary.a > 0.0 else Color("#FFFFFF")
+	elif is_away:
 		jersey_primary = Color("#F59E0B") if is_lib else Color("#E11D48")
 		jersey_shadow = Color("#9F1239")
 		jersey_trim = Color("#FDE047")
@@ -56,6 +67,7 @@ func configure_player(p: Dictionary, is_away: bool = false, p_pose: String = "id
 		jersey_shadow = Color("#1E3A8A")
 		jersey_trim = Color("#FFFFFF")
 	var vis: Dictionary = CourtRenderer.resolve_player_visual(p)
+	extra_vis = vis
 	skin_col = vis["skin_col"] as Color
 	hair_col = vis["hair_col"] as Color
 	hair_style = int(vis["hair_style"])
@@ -76,6 +88,12 @@ func configure_coach(c: Dictionary, role: String) -> void:
 	hair_col = CourtRenderer.HAIR_TONES[(h / 3) % CourtRenderer.HAIR_TONES.size()]
 	hair_style = h % 4
 	accessory = 2 if (h % 2) == 0 else 0
+	extra_vis = {
+		"face_type": h % 4,
+		"arm_sleeve": false,
+		"knee_pad": false,
+		"hair_pin": false
+	}
 	queue_redraw()
 
 
@@ -93,7 +111,7 @@ func _draw() -> void:
 	var foot: Vector2 = Vector2(floorf(w * 0.5), floorf(hh * 0.88))
 	CourtRenderer.draw_sd_character_sprite(
 		self, foot, jersey_primary, jersey_shadow, jersey_trim, Color("#1E1624"),
-		skin_col, hair_col, dir_x, pose, s, hair_style, accessory, _t, true, -1, body_ratio
+		skin_col, hair_col, dir_x, pose, s, hair_style, accessory, _t, true, -1, body_ratio, extra_vis
 	)
 
 

@@ -289,12 +289,24 @@ func _render_playoff_mode(state: Dictionary, sim: SeasonSimulator, season_num: i
 		var hn: String = _club_name(state, hid) if hid != "" else "대기"
 		var an: String = _club_name(state, aid) if aid != "" else "하위 라운드 승자"
 		var score_txt: String = ("%d : %d  (승자: %s)" % [int(r.get("home_sets", 0)), int(r.get("away_sets", 0)), _club_name(state, str(r.get("winner_id", "")))]) if done else ("VS (출전 대기)" if is_active_player else "대기 중")
+		var row_c: HBoxContainer = HBoxContainer.new()
+		row_c.add_theme_constant_override("separation", 5)
+		cv.add_child(row_c)
+		if hid != "":
+			var hl_em: ClubEmblem = ClubEmblem.new(16.0)
+			hl_em.configure_from_state(state, hid, hn)
+			row_c.add_child(hl_em)
 		var lbl2: Label = Label.new()
+		lbl2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl2.text = "%s  vs  %s   —   %s" % [hn, an, score_txt]
 		lbl2.add_theme_font_override("font", _font_bold)
 		lbl2.add_theme_font_size_override("font_size", 9)
 		lbl2.add_theme_color_override("font_color", Color("#0F172A"))
-		cv.add_child(lbl2)
+		row_c.add_child(lbl2)
+		if aid != "":
+			var al_em: ClubEmblem = ClubEmblem.new(16.0)
+			al_em.configure_from_state(state, aid, an)
+			row_c.add_child(al_em)
 
 	_fill_standings_vbox(state, _po_standings_vbox)
 
@@ -402,14 +414,24 @@ func _render_season_end_mode(state: Dictionary, _sim: SeasonSimulator, season_nu
 
 
 func _fill_standings_vbox(state: Dictionary, target_vbox: VBoxContainer) -> void:
-	for c in target_vbox.get_children():
-		c.queue_free()
+	ThemePreset.clear_children(target_vbox)
 	var standings: Array = (state.get("league_state", {}) as Dictionary).get("standings", []) as Array
 	for idx in range(standings.size()):
 		var r: Dictionary = standings[idx] as Dictionary
-		var is_home: bool = (str(r.get("club_id", "")) == "home")
+		var cid: String = str(r.get("club_id", ""))
+		var is_home: bool = (cid == "home")
+		var rh: HBoxContainer = HBoxContainer.new()
+		rh.add_theme_constant_override("separation", 4)
+		target_vbox.add_child(rh)
+
+		var em: ClubEmblem = ClubEmblem.new(14.0)
+		em.configure_from_state(state, cid, str(r.get("name", "")))
+		rh.add_child(em)
+
 		var lbl: Label = Label.new()
-		lbl.text = "%d위 %-11s %d승 %d패 (%d점)" % [
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.clip_text = true
+		lbl.text = "%d위  %s  (%d승 %d패 · %d점)" % [
 			idx + 1,
 			str(r.get("name", "")),
 			int(r.get("wins", 0)),
@@ -419,7 +441,7 @@ func _fill_standings_vbox(state: Dictionary, target_vbox: VBoxContainer) -> void
 		lbl.add_theme_font_override("font", ThemePreset.create_stat_font(is_home))
 		lbl.add_theme_font_size_override("font_size", 8)
 		lbl.add_theme_color_override("font_color", Color("#0284C7") if is_home else Color("#1E293B"))
-		target_vbox.add_child(lbl)
+		rh.add_child(lbl)
 
 
 func _club_name(state: Dictionary, cid: String) -> String:

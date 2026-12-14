@@ -370,17 +370,17 @@ func _ensure_exit_confirm_ui() -> void:
 	add_child(_exit_layer)
 
 	var dim: ColorRect = ColorRect.new()
-	dim.color = Color(0.04, 0.08, 0.16, 0.72)
+	dim.color = Color(0.04, 0.08, 0.16, 0.76)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	_exit_layer.add_child(dim)
 
 	var card: PanelContainer = PanelContainer.new()
 	card.set_anchors_preset(Control.PRESET_CENTER)
-	card.offset_left = -168.0
-	card.offset_right = 168.0
-	card.offset_top = -72.0
-	card.offset_bottom = 72.0
+	card.offset_left = -136.0
+	card.offset_right = 136.0
+	card.offset_top = -81.0
+	card.offset_bottom = 81.0
 	card.add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#132038")))
 	_exit_layer.add_child(card)
 
@@ -394,12 +394,15 @@ func _ensure_exit_confirm_ui() -> void:
 
 	_exit_title_lbl = Label.new()
 	_exit_title_lbl.text = "게임 종료"
-	ThemePreset.apply_font_token(_exit_title_lbl, "title_pixel", 11)
+	_exit_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ThemePreset.apply_font_token(_exit_title_lbl, "heading", 11)
 	_exit_title_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
 	hdr.add_child(_exit_title_lbl)
 
 	_exit_body_lbl = Label.new()
 	_exit_body_lbl.text = "RallyManager를 종료하시겠습니까?"
+	_exit_body_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_exit_body_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_exit_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_exit_body_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	ThemePreset.apply_font_token(_exit_body_lbl, "body", 9)
@@ -407,13 +410,13 @@ func _ensure_exit_confirm_ui() -> void:
 	vbox.add_child(_exit_body_lbl)
 
 	var brow: HBoxContainer = HBoxContainer.new()
+	brow.alignment = BoxContainer.ALIGNMENT_CENTER
 	brow.add_theme_constant_override("separation", 8)
 	vbox.add_child(brow)
 
 	_exit_cancel_btn = Button.new()
 	_exit_cancel_btn.text = "취소"
-	_exit_cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	InputHandler.ensure_touch_target(_exit_cancel_btn, 100.0, 28.0)
+	InputHandler.ensure_touch_target(_exit_cancel_btn, 104.0, 28.0)
 	_exit_cancel_btn.add_theme_font_size_override("font_size", 9)
 	ThemePreset.apply_button_theme(_exit_cancel_btn, preset, false)
 	_exit_cancel_btn.pressed.connect(func() -> void:
@@ -426,10 +429,9 @@ func _ensure_exit_confirm_ui() -> void:
 
 	_exit_confirm_btn = Button.new()
 	_exit_confirm_btn.text = "종료"
-	_exit_confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	InputHandler.ensure_touch_target(_exit_confirm_btn, 100.0, 28.0)
+	InputHandler.ensure_touch_target(_exit_confirm_btn, 112.0, 28.0)
 	_exit_confirm_btn.add_theme_font_size_override("font_size", 9)
-	ThemePreset.apply_button_theme(_exit_confirm_btn, preset, true, true, true)
+	ThemePreset.apply_button_theme(_exit_confirm_btn, preset, true, true, false)
 	_exit_confirm_btn.pressed.connect(func() -> void:
 		var snd: Object = get_node_or_null("/root/SoundManager")
 		if snd != null:

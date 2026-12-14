@@ -34,7 +34,7 @@ const DUNGREED_OUTLINE: Color = Color("#1E1624")
 const BALD_MANNEQUIN_SHEET_PATH: String = "res://assets/sprites/bald_mannequin_sheet_48px.png"
 const HAIR_PIECES_SHEET_PATH: String = "res://assets/sprites/hair_pieces_sheet_48px.png"
 const MANNEQUIN_FRAME_COUNT: int = 4
-const HAIR_PIECE_FRAME_COUNT: int = 6
+const HAIR_PIECE_FRAME_COUNT: int = 12
 const MODULAR_BASE_SCALE: float = 0.5 # 48px 셀 -> 24px (도트 규칙 옵션 A: 정확한 2:1 정수 다운샘플)
 
 const EXTERNAL_SPRITE_SHEET_PATH: String = "res://assets/sprites/crisp_ready_sheet_48px.png"
@@ -51,13 +51,16 @@ static var _sprite_sheet_checked: bool = false
 static var _sprite_sheet_tex: Texture2D = null
 
 const HAIR_TONES: Array[Color] = [
-	Color("#1E2430"), # 딥 잉크 네이비
-	Color("#5C3622"), # 따뜻한 밤색
-	Color("#2E4360"), # 슬레이트 블루
-	Color("#8B3E2A"), # 적갈색 코퍼
-	Color("#D99B38"), # 허니 블론드
-	Color("#8B9BB4"), # 실버 애쉬
-	Color("#6E2B4B")  # 버건디 와인
+	Color("#1E2430"), # 0: 딥 잉크 네이비
+	Color("#5C3622"), # 1: 따뜻한 밤색
+	Color("#2E4360"), # 2: 슬레이트 블루
+	Color("#8B3E2A"), # 3: 적갈색 코퍼
+	Color("#D99B38"), # 4: 허니 블론드
+	Color("#8B9BB4"), # 5: 실버 애쉬
+	Color("#6E2B4B"), # 6: 버건디 와인
+	Color("#3B2820"), # 7: 다크 에스프레소
+	Color("#333B4D"), # 8: 차콜 잉크
+	Color("#A16207")  # 9: 골든 브라운
 ]
 
 var engine: MatchEngine = null
@@ -1250,7 +1253,7 @@ func _draw_cutin_banner() -> void:
 		draw_sd_character_sprite(
 			self, Vector2(port_x, port_y), j_col, j_col.darkened(0.3), Color.WHITE, DUNGREED_OUTLINE,
 			vis_c["skin_col"] as Color, vis_c["hair_col"] as Color, (-1.0 if _cutin_away else 1.0), "spike", 2.0,
-			int(vis_c["hair_style"]), int(vis_c["accessory"]), _anim_time, false
+			int(vis_c["hair_style"]), int(vis_c["accessory"]), _anim_time, false, -1, 1.0, vis_c
 		)
 		draw_string(_broadcast_font, Vector2(x0 + 66.0, y_top + 14.0), _cutin_title, HORIZONTAL_ALIGNMENT_LEFT, 290, 12, Color(ac.r, ac.g, ac.b, alpha))
 		if _cutin_sub != "":
@@ -1533,6 +1536,7 @@ func _draw_single_player(
 		else:
 			sprite_frame = 0 if (accessory == 1 or (hair_style % 2) == 0) else 1
 
+		var h_scale: float = float(vis.get("height_scale", 1.0))
 		CourtRenderer.draw_sd_character_sprite(
 			self,
 			sd_pos,
@@ -1544,12 +1548,14 @@ func _draw_single_player(
 			hair_col,
 			dir_x,
 			pose,
-			1.0,
+			h_scale,
 			hair_style,
 			accessory,
 			_anim_time + float(pid_hash % 13) * 0.45,
 			false,
-			sprite_frame
+			sprite_frame,
+			1.0,
+			vis
 		)
 
 		# 발밑 얇은 체력 바
@@ -2400,24 +2406,92 @@ static func _ensure_modular_sheets_loaded() -> bool:
 
 
 static func resolve_player_visual(p: Dictionary) -> Dictionary:
-	var pid: String = str(p.get("id", str(p.get("name", "x"))))
+	var pid: String = str(p.get("name", "")) + "_" + str(p.get("id", "x"))
 	var h: int = absi(pid.hash())
+	var div: String = str(p.get("division", "women"))
+	var pos: String = str(p.get("pos", "OH"))
+	var look: String = str(p.get("look_desc", ""))
 	var app_val: Variant = p.get("appearance", {})
 	var app: Dictionary = (app_val as Dictionary) if typeof(app_val) == TYPE_DICTIONARY else {}
-	var skin_idx: int = clampi(int(app.get("skin", h % SKIN_TONES.size())), 0, SKIN_TONES.size() - 1)
-	var hc_idx: int = clampi(int(app.get("hair_color", (h / 3) % HAIR_TONES.size())), 0, HAIR_TONES.size() - 1)
-	var hair_sty: int = posmod(int(app.get("hair", h % 4)), 4)
+
+	var raw_skin: int = clampi(int(app.get("skin", h % SKIN_TONES.size())), 0, SKIN_TONES.size() - 1)
+	var raw_hair: int = posmod(int(app.get("hair", h % HAIR_PIECE_FRAME_COUNT)), HAIR_PIECE_FRAME_COUNT)
+	var raw_hc: int = clampi(int(app.get("hair_color", (h / 3) % HAIR_TONES.size())), 0, HAIR_TONES.size() - 1)
 	var acc: int = clampi(int(app.get("accessory", 0)), 0, 2)
+
+	# RosterData의 대량 기본 복제값(여자 3:0, 남자 0:0)을 선수 이름/특징 기반으로 다양화
+	var is_generic_w: bool = (div != "men" and raw_hair == 3 and raw_hc == 0 and acc == 0)
+	var is_generic_m: bool = (div == "men" and raw_hair == 0 and raw_hc == 0 and acc == 0)
+	if is_generic_w or is_generic_m or look != "":
+		var women_pool: Array[int] = [3, 6, 7, 8, 9, 2, 11, 4, 3, 6]
+		var men_pool: Array[int] = [0, 1, 2, 10, 11, 4, 0, 2, 10, 5]
+		var hc_pool: Array[int] = [0, 7, 8, 1, 2, 0, 7, 3, 9, 6]
+		if is_generic_w:
+			raw_hair = women_pool[h % women_pool.size()]
+			raw_hc = hc_pool[(h / 3) % hc_pool.size()]
+		elif is_generic_m:
+			raw_hair = men_pool[h % men_pool.size()]
+			raw_hc = hc_pool[(h / 5) % hc_pool.size()]
+
+		if look.find("단발") != -1:
+			raw_hair = 6
+		elif look.find("똥머리") != -1 or look.find("올림머리") != -1:
+			raw_hair = 7
+		elif look.find("양갈래") != -1 or look.find("땋은") != -1:
+			raw_hair = 8
+		elif look.find("생머리") != -1 or look.find("긴머리") != -1 or look.find("긴 머리") != -1:
+			raw_hair = 9
+		elif look.find("반삭") != -1 or look.find("짧게") != -1 or look.find("투블럭") != -1:
+			raw_hair = 10 if (h % 2 == 0) else 0
+		elif look.find("곱슬") != -1 or look.find("웨이브") != -1 or look.find("펌") != -1:
+			raw_hair = 11
+		if look.find("고글") != -1 or look.find("안경") != -1:
+			acc = 2
+		elif look.find("헤어밴드") != -1:
+			acc = 1
+		if look.find("금발") != -1 or look.find("탈색") != -1:
+			raw_hc = 4
+		elif look.find("갈색") != -1 or look.find("브라운") != -1:
+			raw_hc = 1 if (h % 2 == 0) else 9
+		elif (h % 13) == 0 and raw_hc == 0:
+			raw_hc = 5 if div == "men" else 4
+
+		if raw_skin == 1 and (h % 5) == 2:
+			raw_skin = 0
+		elif raw_skin == 1 and (h % 7) == 4:
+			raw_skin = 2
+
+	var h_scale: float = 0.99
+	if look.find("최장신") != -1 or look.find("20") != -1 or look.find("19") != -1:
+		h_scale = 1.07
+	elif pos == "MB" or pos == "OP" or look.find("장신") != -1:
+		h_scale = 1.04
+	elif pos == "L" or look.find("아담") != -1 or look.find("17") != -1:
+		h_scale = 0.94
+
+	var sleeve: bool = bool(app.get("arm_sleeve", false)) or look.find("암슬리브") != -1 or ((pos == "OP" or pos == "OH") and (h % 4) == 0)
+	var kpad: bool = (pos != "S") or ((h % 2) == 0)
+	var hpin: bool = (div != "men") and ((h % 3) == 0)
+	var ftype: int = h % 4
+
 	return {
-		"skin_col": SKIN_TONES[skin_idx],
-		"hair_col": HAIR_TONES[hc_idx],
-		"hair_style": hair_sty,
-		"accessory": acc
+		"skin_col": SKIN_TONES[raw_skin],
+		"hair_col": HAIR_TONES[raw_hc],
+		"hair_style": raw_hair,
+		"accessory": acc,
+		"face_type": ftype,
+		"arm_sleeve": sleeve,
+		"knee_pad": kpad,
+		"hair_pin": hpin,
+		"height_scale": h_scale
 	}
 
 
-static func _get_tinted_body_texture(team_color: Color, skin_color: Color = Color("#F6C9A5")) -> Texture2D:
-	var key: String = "%s_%s" % [team_color.to_html(false), skin_color.to_html(false)]
+static func _get_tinted_body_texture(team_color: Color, skin_color: Color = Color("#F6C9A5"), face_type: int = 0, arm_sleeve: bool = false, knee_pad: bool = false) -> Texture2D:
+	var key: String = "%s_%s_%d_%d_%d" % [
+		team_color.to_html(false), skin_color.to_html(false),
+		face_type, (1 if arm_sleeve else 0), (1 if knee_pad else 0)
+	]
 	if _tinted_body_cache.has(key):
 		return _tinted_body_cache[key] as Texture2D
 
@@ -2425,20 +2499,35 @@ static func _get_tinted_body_texture(team_color: Color, skin_color: Color = Colo
 	var w: int = out_img.get_width()
 	var h: int = out_img.get_height()
 	var cell_w: int = maxi(1, w / MANNEQUIN_FRAME_COUNT)
+	var sleeve_col: Color = Color("#1E293B")
+	var pad_col: Color = Color("#1E293B")
 
 	for y in range(h):
 		for x in range(w):
 			var px: Color = out_img.get_pixel(x, y)
 			if px.a < 0.1:
 				continue
-			# 1. 마네킹 피부톤 픽셀(#ffe0c4 하이라이트 / #e8b898 섀도우)을 선수 실제 피부톤으로 치환
-			if px.r > px.b + 0.10 and px.r >= 0.75 and px.g >= 0.58:
-				var rep_skin: Color = skin_color if px.r >= 0.95 else skin_color.darkened(0.20)
-				rep_skin.a = px.a
-				out_img.set_pixel(x, y, rep_skin)
+			var frame_c: int = x / cell_w
+			var lx: int = x % cell_w
+			var is_skin: bool = (px.r > px.b + 0.10 and px.r >= 0.75 and px.g >= 0.58)
+			# 1. 마네킹 피부톤 치환 + 암슬리브/무릎보호대 장비 적용
+			if is_skin:
+				var in_arm_sleeve: bool = arm_sleeve and lx >= 28 and ((frame_c == 3 and y >= 27 and y <= 31) or (frame_c != 3 and y >= 35 and y <= 38))
+				var in_knee_pad: bool = knee_pad and frame_c != 3 and y == 41
+				if in_arm_sleeve:
+					var sc: Color = sleeve_col if px.r >= 0.90 else sleeve_col.darkened(0.22)
+					sc.a = px.a
+					out_img.set_pixel(x, y, sc)
+				elif in_knee_pad:
+					var pc: Color = pad_col
+					pc.a = px.a
+					out_img.set_pixel(x, y, pc)
+				else:
+					var rep_skin: Color = skin_color if px.r >= 0.95 else skin_color.darkened(0.20)
+					rep_skin.a = px.a
+					out_img.set_pixel(x, y, rep_skin)
 				continue
 
-			var frame_c: int = x / cell_w
 			var in_uniform_y: bool = (y >= 24 and y <= 36) if frame_c == 3 else (y >= 31 and y <= 41)
 			if not in_uniform_y:
 				continue
@@ -2446,9 +2535,12 @@ static func _get_tinted_body_texture(team_color: Color, skin_color: Color = Colo
 			var min_c: float = minf(px.r, minf(px.g, px.b))
 			var sat: float = max_c - min_c
 			var lum: float = (px.r + px.g + px.b) / 3.0
-			# 2. 흰색/연회색 유니폼 영역만 팀 컬러로 틴트 (#1E1624 외곽선·하얀 신발 보존)
+			# 2. 상의(밝은 팀 컬러) & 하의 반바지(딥 톤 대비) 틴트
 			if sat <= 0.16 and lum >= 0.42:
+				var is_shorts: bool = (y >= 33) if frame_c == 3 else (y >= 39)
 				var shade: float = clampf(lum * 1.06, 0.38, 1.10)
+				if is_shorts:
+					shade *= 0.62
 				var tinted: Color = Color(
 					minf(1.0, team_color.r * shade),
 					minf(1.0, team_color.g * shade),
@@ -2456,6 +2548,24 @@ static func _get_tinted_body_texture(team_color: Color, skin_color: Color = Colo
 					px.a
 				)
 				out_img.set_pixel(x, y, tinted)
+
+	# 3. 표정/개성 픽셀 디테일 (눈썹 / 볼터치)
+	if face_type > 0:
+		var blush_c: Color = skin_color.lerp(Color("#F43F5E"), 0.36)
+		for fc in range(MANNEQUIN_FRAME_COUNT):
+			var fx: int = fc * cell_w
+			var brow_y: int = 20 if fc == 3 else 24
+			if face_type == 1:
+				out_img.set_pixel(fx + 22, brow_y, DUNGREED_OUTLINE)
+				out_img.set_pixel(fx + 30, brow_y, DUNGREED_OUTLINE)
+			elif face_type == 2 and fc != 3:
+				out_img.set_pixel(fx + 20, 29, blush_c)
+				out_img.set_pixel(fx + 32, 29, blush_c)
+			elif face_type == 3:
+				out_img.set_pixel(fx + 22, brow_y, DUNGREED_OUTLINE)
+				out_img.set_pixel(fx + 23, brow_y, DUNGREED_OUTLINE)
+				out_img.set_pixel(fx + 30, brow_y, DUNGREED_OUTLINE)
+				out_img.set_pixel(fx + 31, brow_y, DUNGREED_OUTLINE)
 
 	var tex: ImageTexture = ImageTexture.create_from_image(out_img)
 	_tinted_body_cache[key] = tex
@@ -2529,7 +2639,8 @@ static func draw_sd_character_sprite(
 	anim_time: float = 0.0,
 	draw_ground_shadow: bool = true,
 	sprite_frame: int = -1,
-	portrait_body_ratio: float = 1.0
+	portrait_body_ratio: float = 1.0,
+	extra_vis: Dictionary = {}
 ) -> void:
 	var ol: Color = DUNGREED_OUTLINE
 
@@ -2564,7 +2675,7 @@ static func draw_sd_character_sprite(
 		elif pose == "spike":
 			pose_idx = 3
 
-		var hair_idx: int = posmod(hair_style, 4)
+		var hair_idx: int = posmod(hair_style, HAIR_PIECE_FRAME_COUNT)
 		if accessory == 1:
 			hair_idx = 4 # 헤어밴드
 		elif accessory == 2:
@@ -2581,10 +2692,17 @@ static func draw_sd_character_sprite(
 		var dest_w: float = draw_size if dir_x >= 0.0 else -draw_size
 
 		var hair_off: Vector2 = Vector2(0.0, -4.0) if pose_idx == 3 else Vector2.ZERO
-		var body_tex: Texture2D = _get_tinted_body_texture(jersey_col, skin_col)
+		var body_tex: Texture2D = _get_tinted_body_texture(
+			jersey_col,
+			skin_col,
+			int(extra_vis.get("face_type", 0)),
+			bool(extra_vis.get("arm_sleeve", false)),
+			bool(extra_vis.get("knee_pad", false))
+		)
 		var hair_tex: Texture2D = _get_tinted_hair_texture(hair_col)
 		var ox: float = roundf(hair_off.x * (draw_size / fw) * (1.0 if dir_x >= 0.0 else -1.0))
 		var oy: float = roundf(hair_off.y * (draw_size / fh))
+		var hair_base_y: float = 0.0
 
 		if portrait_body_ratio > 1.02:
 			# 상세 초상 모드: 몸통·다리 비율 확장(약 1:1.2) + 머리·헤어 목 이음매 100% 직결
@@ -2600,7 +2718,8 @@ static func draw_sd_character_sprite(
 			var head_src: Rect2 = Rect2(float(pose_idx) * fw, 0.0, fw, 31.0)
 			canvas.draw_texture_rect_region(body_tex, head_rect, head_src, Color.WHITE)
 
-			var hair_rect: Rect2 = Rect2(snap_x - draw_size * 0.5 + ox, head_top + oy, dest_w, draw_size)
+			hair_base_y = head_top + oy
+			var hair_rect: Rect2 = Rect2(snap_x - draw_size * 0.5 + ox, hair_base_y, dest_w, draw_size)
 			var hair_src: Rect2 = Rect2(float(hair_idx) * fw, 0.0, fw, fh)
 			canvas.draw_texture_rect_region(hair_tex, hair_rect, hair_src, Color.WHITE)
 		else:
@@ -2610,9 +2729,19 @@ static func draw_sd_character_sprite(
 			canvas.draw_texture_rect_region(body_tex, body_rect, body_src, Color.WHITE)
 
 			# 머리카락을 머리 베이스에 밀착 동기화 (부유/분리 현상 차단)
-			var hair_rect: Rect2 = Rect2(snap_x - draw_size * 0.5 + ox, base_top + oy, dest_w, draw_size)
+			hair_base_y = base_top + oy
+			var hair_rect: Rect2 = Rect2(snap_x - draw_size * 0.5 + ox, hair_base_y, dest_w, draw_size)
 			var hair_src: Rect2 = Rect2(float(hair_idx) * fw, 0.0, fw, fh)
 			canvas.draw_texture_rect_region(hair_tex, hair_rect, hair_src, Color.WHITE)
+
+		if bool(extra_vis.get("hair_pin", false)) and (hair_idx == 3 or hair_idx == 6 or hair_idx == 7 or hair_idx == 8 or hair_idx == 9):
+			var px_s: float = draw_size / fw
+			var pin_lx: float = -10.5 if hair_idx != 6 else 7.5
+			var pin_ly: float = 11.5 if hair_idx == 7 else (15.5 if hair_idx == 3 else 18.5)
+			var pin_pos: Vector2 = Vector2(snap_x + ox + pin_lx * (1.0 if dir_x >= 0.0 else -1.0) * px_s, hair_base_y + pin_ly * px_s)
+			var pin_col: Color = Color("#F43F5E") if jersey_col.b > 0.5 else Color("#38BDF8")
+			canvas.draw_rect(Rect2(floorf(pin_pos.x - 1.5), floorf(pin_pos.y - 1.5), maxf(3.0, roundf(2.2 * s)), maxf(2.5, roundf(1.8 * s))), ol)
+			canvas.draw_rect(Rect2(floorf(pin_pos.x - 1.0), floorf(pin_pos.y - 1.0), maxf(2.0, roundf(1.4 * s)), maxf(1.5, roundf(1.1 * s))), pin_col)
 		return
 
 	# 2-B. 단일 외부 PNG 스프라이트 시트(crisp_ready_sheet_48px.png) 감지 및 렌더링 (폴백 1)

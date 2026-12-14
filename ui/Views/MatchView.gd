@@ -521,38 +521,43 @@ func _build_ui_layout() -> void:
 
 func _build_timeout_popup() -> void:
 	_timeout_popup.set_anchors_preset(Control.PRESET_CENTER)
-	_timeout_popup.offset_left = -200.0
-	_timeout_popup.offset_right = 200.0
-	_timeout_popup.offset_top = -102.0
-	_timeout_popup.offset_bottom = 96.0
+	_timeout_popup.offset_left = -174.0
+	_timeout_popup.offset_right = 174.0
+	_timeout_popup.offset_top = -112.0
+	_timeout_popup.offset_bottom = 112.0
 	_timeout_popup.visible = false
-	_timeout_popup.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(
+	_timeout_popup.z_index = 66
+	_timeout_popup.add_theme_stylebox_override("panel", ThemePreset.make_modal_style(
 		preset, Color("#FFFDF7"), Color("#0284C7")
 	))
+	ThemePreset.attach_modal_dimmer(_timeout_popup, 0.72)
 	add_child(_timeout_popup)
 
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 6)
 	_timeout_popup.add_child(vbox)
 
+	var hdr: PanelContainer = PanelContainer.new()
+	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#38BDF8")))
+	vbox.add_child(hdr)
+
 	var title: Label = Label.new()
-	title.text = "⏱ 작전타임 — 팀 흔들림 즉시 초기화 & 4대 긴급 작전 선택 (5랠리)"
+	title.text = "⏱ 작전타임 · 5랠리 긴급 지시"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_override("font", _font_bold)
-	title.add_theme_font_size_override("font_size", 10)
-	title.add_theme_color_override("font_color", preset["hud_accent"] as Color)
-	vbox.add_child(title)
+	ThemePreset.apply_font_token(title, "heading", 10)
+	title.add_theme_color_override("font_color", Color("#FFFFFF"))
+	hdr.add_child(title)
 
 	var specs: Array[Dictionary] = [
-		{"id": "receive_defense", "label": "1. 리시브·수비 재정비 (5랠리간 리시브·디그 +15%)"},
-		{"id": "wing_ace", "label": "2. 윙 에이스 집중 돌파 (5랠리간 파워·테크닉 +14%)"},
-		{"id": "block_wall", "label": "3. 블로킹 벽 재구축 (5랠리간 전위 블로킹 +18%)"},
-		{"id": "mental_care", "label": "4. 체력 회복 & 멘탈 케어 (체력 +10% & 5랠리 평정심·집중력 +15%)"}
+		{"id": "receive_defense", "label": "1. 리시브·수비 재정비 (리시브·디그 +15%)"},
+		{"id": "wing_ace", "label": "2. 윙 에이스 집중 돌파 (파워·테크닉 +14%)"},
+		{"id": "block_wall", "label": "3. 블로킹 벽 재구축 (전위 블로킹 +18%)"},
+		{"id": "mental_care", "label": "4. 체력 회복 & 멘탈 케어 (체력 +10% · 평정심↑)"}
 	]
 	for sp in specs:
 		var btn: Button = Button.new()
 		btn.text = str(sp["label"])
-		InputHandler.ensure_touch_target(btn, 360.0, 26.0)
+		InputHandler.ensure_touch_target(btn, 316.0, 26.0)
 		btn.add_theme_font_override("font", _font_bold)
 		btn.add_theme_font_size_override("font_size", 9)
 		_style_button(btn, false)
@@ -563,7 +568,8 @@ func _build_timeout_popup() -> void:
 
 	var close_btn: Button = Button.new()
 	close_btn.text = "취소" if _is_mobile_ui() else "취소 [Esc]"
-	InputHandler.ensure_touch_target(close_btn, 100.0, 24.0)
+	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	InputHandler.ensure_touch_target(close_btn, 104.0, 24.0)
 	close_btn.add_theme_font_override("font", _font_bold)
 	close_btn.add_theme_font_size_override("font_size", 9)
 	_style_button(close_btn, false)

@@ -27,10 +27,10 @@ var _title_return_btn: Button = Button.new()
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_CENTER)
-	offset_left = -220.0
-	offset_right = 220.0
-	offset_top = -132.0
-	offset_bottom = 132.0
+	offset_left = -174.0
+	offset_right = 174.0
+	offset_top = -129.0
+	offset_bottom = 129.0
 	visible = false
 	z_index = 69
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -159,7 +159,7 @@ func _init() -> void:
 
 	# 5. 하단 타이틀 복귀 버튼 (HubView 진입 시 노출)
 	_title_return_btn.text = "저장 후 타이틀 화면으로 돌아가기"
-	InputHandler.ensure_touch_target(_title_return_btn, 260.0, 28.0)
+	InputHandler.ensure_touch_target(_title_return_btn, 208.0, 28.0)
 	_title_return_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_title_return_btn.add_theme_font_size_override("font_size", 9)
 	ThemePreset.apply_button_theme(_title_return_btn, preset, false, true)
@@ -168,7 +168,10 @@ func _init() -> void:
 		if gs != null:
 			gs.call("save_current")
 		visible = false
-		get_tree().change_scene_to_file("res://ui/Views/TitleView.tscn")
+		if gs != null and gs.has_method("change_scene_smooth"):
+			gs.call("change_scene_smooth", "res://ui/Views/TitleView.tscn")
+		else:
+			get_tree().change_scene_to_file("res://ui/Views/TitleView.tscn")
 	)
 	root_v.add_child(_title_return_btn)
 

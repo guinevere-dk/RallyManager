@@ -126,7 +126,7 @@ func _build_splash_ui() -> void:
 	stage.add_child(_tip_lbl)
 
 	var ver_lbl: Label = Label.new()
-	ver_lbl.text = "v1.0.9"
+	ver_lbl.text = "v1.0.10"
 	ver_lbl.position = Vector2(540, 336)
 	ver_lbl.size = Vector2(88, 16)
 	ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -160,10 +160,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _build_update_modal(stage: Control) -> void:
 	var preset: Dictionary = ThemePreset.get_preset("hybrid_final")
 	_update_modal.set_anchors_preset(Control.PRESET_CENTER)
-	_update_modal.offset_left = -210.0
-	_update_modal.offset_right = 210.0
-	_update_modal.offset_top = -84.0
-	_update_modal.offset_bottom = 84.0
+	_update_modal.offset_left = -148.0
+	_update_modal.offset_right = 148.0
+	_update_modal.offset_top = -88.0
+	_update_modal.offset_bottom = 88.0
 	_update_modal.visible = false
 	_update_modal.z_index = 72
 	_update_modal.add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#132038")))
@@ -178,12 +178,16 @@ func _build_update_modal(stage: Control) -> void:
 	uv.add_child(hdr)
 
 	var title_l: Label = Label.new()
-	title_l.text = "새 버전 업데이트 (GOOGLE PLAY)"
-	ThemePreset.apply_font_token(title_l, "title_pixel", 11)
+	title_l.text = "새 버전 업데이트"
+	title_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ThemePreset.apply_font_token(title_l, "heading", 11)
 	title_l.add_theme_color_override("font_color", Color("#FFFFFF"))
 	hdr.add_child(title_l)
 
-	_update_desc_lbl.text = "새로운 업데이트가 있습니다.\n스토어 이동 없이 앱 안에서 바로 업데이트할까요?"
+	_update_desc_lbl.text = "새로운 업데이트가 있습니다.\n스토어 이동 없이 바로 업데이트할까요?"
+	_update_desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_update_desc_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_update_desc_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_update_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ThemePreset.apply_font_token(_update_desc_lbl, "body", 9)
 	_update_desc_lbl.add_theme_color_override("font_color", Color("#1E293B"))
@@ -196,14 +200,14 @@ func _build_update_modal(stage: Control) -> void:
 	uv.add_child(_update_status_lbl)
 
 	var brow: HBoxContainer = HBoxContainer.new()
+	brow.alignment = BoxContainer.ALIGNMENT_CENTER
 	brow.add_theme_constant_override("separation", 8)
 	uv.add_child(brow)
 
 	_update_now_btn.text = "지금 앱 내 업데이트"
-	_update_now_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	InputHandler.ensure_touch_target(_update_now_btn, 180.0, 30.0)
+	InputHandler.ensure_touch_target(_update_now_btn, 144.0, 30.0)
 	_update_now_btn.add_theme_font_size_override("font_size", 9)
-	ThemePreset.apply_button_theme(_update_now_btn, preset, true, true, true)
+	ThemePreset.apply_button_theme(_update_now_btn, preset, true, true, false)
 	_update_now_btn.pressed.connect(func() -> void:
 		var snd: Object = get_node_or_null("/root/SoundManager")
 		if snd != null:

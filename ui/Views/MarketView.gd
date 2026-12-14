@@ -902,10 +902,10 @@ func _refresh_my_roster_panel(gs: Object, state: Dictionary, ai: AiDirector) -> 
 
 func _build_confirm_modal(stage: Control) -> void:
 	_confirm_modal.set_anchors_preset(Control.PRESET_CENTER)
-	_confirm_modal.offset_left = -190.0
-	_confirm_modal.offset_right = 190.0
-	_confirm_modal.offset_top = -76.0
-	_confirm_modal.offset_bottom = 76.0
+	_confirm_modal.offset_left = -142.0
+	_confirm_modal.offset_right = 142.0
+	_confirm_modal.offset_top = -84.0
+	_confirm_modal.offset_bottom = 84.0
 	_confirm_modal.visible = false
 	_confirm_modal.z_index = 68
 	_confirm_modal.add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#DC2626")))
@@ -916,10 +916,13 @@ func _build_confirm_modal(stage: Control) -> void:
 	_confirm_modal.add_child(cv)
 
 	_confirm_title_lbl.text = "조치 확인"
+	_confirm_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ThemePreset.apply_font_token(_confirm_title_lbl, "heading", 11)
 	_confirm_title_lbl.add_theme_color_override("font_color", Color("#B91C1C"))
 	cv.add_child(_confirm_title_lbl)
 
+	_confirm_body_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_confirm_body_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_confirm_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_confirm_body_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	ThemePreset.apply_font_token(_confirm_body_lbl, "body", 9)
@@ -927,13 +930,13 @@ func _build_confirm_modal(stage: Control) -> void:
 	cv.add_child(_confirm_body_lbl)
 
 	var br: HBoxContainer = HBoxContainer.new()
-	br.alignment = BoxContainer.ALIGNMENT_END
+	br.alignment = BoxContainer.ALIGNMENT_CENTER
 	br.add_theme_constant_override("separation", 8)
 	cv.add_child(br)
 
 	var cancel_b: Button = Button.new()
 	cancel_b.text = "취소"
-	InputHandler.ensure_touch_target(cancel_b, 84.0, 26.0)
+	InputHandler.ensure_touch_target(cancel_b, 108.0, 28.0)
 	cancel_b.add_theme_font_size_override("font_size", 9)
 	ThemePreset.apply_button_theme(cancel_b, preset, false)
 	cancel_b.pressed.connect(func() -> void:
@@ -944,7 +947,7 @@ func _build_confirm_modal(stage: Control) -> void:
 	br.add_child(cancel_b)
 
 	_confirm_ok_btn.text = "확정"
-	InputHandler.ensure_touch_target(_confirm_ok_btn, 96.0, 26.0)
+	InputHandler.ensure_touch_target(_confirm_ok_btn, 112.0, 28.0)
 	_confirm_ok_btn.add_theme_font_size_override("font_size", 9)
 	ThemePreset.apply_danger_button_theme(_confirm_ok_btn, preset)
 	_confirm_ok_btn.pressed.connect(func() -> void:

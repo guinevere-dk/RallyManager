@@ -6,6 +6,9 @@ var preset: Dictionary = ThemePreset.get_preset("hybrid_final")
 var _font_reg: Font = ThemePreset.create_korean_font(false)
 var _font_bold: Font = ThemePreset.create_korean_font(true)
 
+var _home_emblem: ClubEmblem = ClubEmblem.new(16.0)
+var _away_emblem: ClubEmblem = ClubEmblem.new(16.0)
+var _away_title_lbl: Label = Label.new()
 var _matchup_hint_lbl: Label = Label.new()
 var _home_grid: GridContainer = GridContainer.new()
 var _away_grid: GridContainer = GridContainer.new()
@@ -134,12 +137,18 @@ func _build_ui() -> void:
 	hv.add_theme_constant_override("separation", 4)
 	home_panel.add_child(hv)
 
+	var h_hdr: HBoxContainer = HBoxContainer.new()
+	h_hdr.add_theme_constant_override("separation", 5)
+	hv.add_child(h_hdr)
+	h_hdr.add_child(_home_emblem)
+
 	var h_title: Label = Label.new()
 	h_title.text = "우리 팀 선발 6인 (좌: 후위 5·6·1 | 우: 전위 4·3·2)"
+	h_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h_title.add_theme_font_override("font", _font_bold)
 	h_title.add_theme_font_size_override("font_size", 8)
 	h_title.add_theme_color_override("font_color", Color("#0284C7"))
-	hv.add_child(h_title)
+	h_hdr.add_child(h_title)
 
 	_home_grid.columns = 2
 	_home_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -156,12 +165,17 @@ func _build_ui() -> void:
 	av.add_theme_constant_override("separation", 4)
 	away_panel.add_child(av)
 
-	var a_title: Label = Label.new()
-	a_title.text = "상대 예상 라인업 (스카우팅: 전위 블로킹만 공개)"
-	a_title.add_theme_font_override("font", _font_bold)
-	a_title.add_theme_font_size_override("font_size", 8)
-	a_title.add_theme_color_override("font_color", Color("#BE123C"))
-	av.add_child(a_title)
+	var a_hdr: HBoxContainer = HBoxContainer.new()
+	a_hdr.add_theme_constant_override("separation", 5)
+	av.add_child(a_hdr)
+	a_hdr.add_child(_away_emblem)
+
+	_away_title_lbl.text = "상대 예상 라인업 (스카우팅: 전위 블로킹만 공개)"
+	_away_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_away_title_lbl.add_theme_font_override("font", _font_bold)
+	_away_title_lbl.add_theme_font_size_override("font_size", 8)
+	_away_title_lbl.add_theme_color_override("font_color", Color("#BE123C"))
+	a_hdr.add_child(_away_title_lbl)
 
 	_away_grid.columns = 2
 	_away_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -229,6 +243,12 @@ func _refresh_locker() -> void:
 	var opp: Dictionary = gs.call("get_opponent_club_dict", opp_id) as Dictionary
 	var opp_players: Dictionary = opp.get("players", {}) as Dictionary
 	var opp_starters: Array = opp.get("starter_ids", []) as Array
+	var opp_vis: Dictionary = ThemePreset.resolve_club_visual(state, opp_id, str(opp.get("name", "상대")))
+	var opp_prim: Color = opp_vis["primary"] as Color
+	var opp_sec: Color = opp_vis["secondary"] as Color
+	_home_emblem.configure_from_state(state, "home")
+	_away_emblem.configure_from_state(state, opp_id, str(opp.get("name", "상대")))
+	_away_title_lbl.text = "%s 예상 라인업 (스카우팅: 전위 블로킹만 공개)" % str(opp.get("name", "상대"))
 
 	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
 	var can_play: bool = (str(meta.get("phase", "regular")) == "regular" and int(meta.get("ux_step", 4)) >= 8)
@@ -310,7 +330,7 @@ func _refresh_locker() -> void:
 			var ap: Dictionary = opp_players.get(apid, {}) as Dictionary
 			var blk_v: int = int((ap.get("stats", {}) as Dictionary).get("blk", 70))
 			var a_portrait: SdPortrait = SdPortrait.new(28.0)
-			a_portrait.configure_player(ap, true, "idle")
+			a_portrait.configure_player(ap, true, "idle", opp_prim, opp_sec)
 			a_portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			a_portrait.portrait_clicked.connect(func(d: Dictionary) -> void: _detail_modal.open_player(d, true))
 			a_row.add_child(a_portrait)

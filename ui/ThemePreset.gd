@@ -698,26 +698,214 @@ static func apply_danger_button_theme(btn: Button, preset: Dictionary) -> void:
 	btn.add_theme_color_override("font_disabled_color", preset["hud_text_muted"] as Color)
 
 
-static func draw_club_emblem(canvas: CanvasItem, center: Vector2, radius: float, primary: Color, secondary: Color, letter: String, font: Font) -> void:
-	var shield_ol: PackedVector2Array = PackedVector2Array([
-		center + Vector2(-radius, -radius),
-		center + Vector2(radius, -radius),
-		center + Vector2(radius, radius * 0.2),
-		center + Vector2(0.0, radius * 1.1),
-		center + Vector2(-radius, radius * 0.2)
-	])
-	canvas.draw_colored_polygon(shield_ol, Color("#0F172A"))
-	var r_in: float = radius - 1.5
-	var shield_in: PackedVector2Array = PackedVector2Array([
-		center + Vector2(-r_in, -r_in),
-		center + Vector2(r_in, -r_in),
-		center + Vector2(r_in, r_in * 0.2),
-		center + Vector2(0.0, r_in * 1.05),
-		center + Vector2(-r_in, r_in * 0.2)
-	])
+static func draw_club_emblem(canvas: CanvasItem, center: Vector2, radius: float, primary: Color, secondary: Color, letter: String, font: Font, motif_idx: int = -1) -> void:
+	var m: int = posmod(motif_idx, 8) if motif_idx >= 0 else posmod(absi(letter.hash() + primary.to_rgba32()), 8)
+	var r: float = maxf(6.0, radius)
+	var rim_col: Color = Color("#0F172A")
+	var shield_ol: PackedVector2Array
+	var shield_in: PackedVector2Array
+	var ri: float = r - 1.5
+
+	if m == 1 or m == 2:
+		# 포인트 방패형 (윗 크라운 + 뾰족 하단)
+		shield_ol = PackedVector2Array([
+			center + Vector2(-r, -r * 0.9),
+			center + Vector2(0.0, -r * 1.05),
+			center + Vector2(r, -r * 0.9),
+			center + Vector2(r * 0.92, r * 0.28),
+			center + Vector2(0.0, r * 1.12),
+			center + Vector2(-r * 0.92, r * 0.28)
+		])
+		shield_in = PackedVector2Array([
+			center + Vector2(-ri, -ri * 0.88),
+			center + Vector2(0.0, -ri * 1.02),
+			center + Vector2(ri, -ri * 0.88),
+			center + Vector2(ri * 0.9, ri * 0.26),
+			center + Vector2(0.0, ri * 1.05),
+			center + Vector2(-ri * 0.9, ri * 0.26)
+		])
+	elif m == 3 or m == 6:
+		# 날개/페넌트형 (상단 좌우 돌출 윙)
+		shield_ol = PackedVector2Array([
+			center + Vector2(-r * 1.08, -r * 0.96),
+			center + Vector2(r * 1.08, -r * 0.96),
+			center + Vector2(r * 0.86, -r * 0.12),
+			center + Vector2(r * 0.82, r * 0.34),
+			center + Vector2(0.0, r * 1.1),
+			center + Vector2(-r * 0.82, r * 0.34),
+			center + Vector2(-r * 0.86, -r * 0.12)
+		])
+		shield_in = PackedVector2Array([
+			center + Vector2(-ri * 1.04, -ri * 0.92),
+			center + Vector2(ri * 1.04, -ri * 0.92),
+			center + Vector2(ri * 0.82, -ri * 0.12),
+			center + Vector2(ri * 0.78, ri * 0.32),
+			center + Vector2(0.0, ri * 1.04),
+			center + Vector2(-ri * 0.78, ri * 0.32),
+			center + Vector2(-ri * 0.82, -ri * 0.12)
+		])
+	elif m == 5 or m == 7:
+		# 모따기 팔각 크레스트
+		shield_ol = PackedVector2Array([
+			center + Vector2(-r * 0.74, -r),
+			center + Vector2(r * 0.74, -r),
+			center + Vector2(r, -r * 0.56),
+			center + Vector2(r, r * 0.36),
+			center + Vector2(r * 0.48, r * 1.05),
+			center + Vector2(-r * 0.48, r * 1.05),
+			center + Vector2(-r, r * 0.36),
+			center + Vector2(-r, -r * 0.56)
+		])
+		shield_in = PackedVector2Array([
+			center + Vector2(-ri * 0.72, -ri),
+			center + Vector2(ri * 0.72, -ri),
+			center + Vector2(ri, -ri * 0.54),
+			center + Vector2(ri, ri * 0.34),
+			center + Vector2(ri * 0.46, ri * 1.0),
+			center + Vector2(-ri * 0.46, ri * 1.0),
+			center + Vector2(-ri, ri * 0.34),
+			center + Vector2(-ri, -ri * 0.54)
+		])
+	else:
+		# 클래식 육각 방패형
+		shield_ol = PackedVector2Array([
+			center + Vector2(-r, -r),
+			center + Vector2(r, -r),
+			center + Vector2(r, r * 0.22),
+			center + Vector2(0.0, r * 1.12),
+			center + Vector2(-r, r * 0.22)
+		])
+		shield_in = PackedVector2Array([
+			center + Vector2(-ri, -ri),
+			center + Vector2(ri, -ri),
+			center + Vector2(ri, ri * 0.2),
+			center + Vector2(0.0, ri * 1.05),
+			center + Vector2(-ri, ri * 0.2)
+		])
+
+	canvas.draw_colored_polygon(shield_ol, rim_col)
 	canvas.draw_colored_polygon(shield_in, primary)
-	canvas.draw_line(center + Vector2(-r_in + 1.0, 0.0), center + Vector2(r_in - 1.0, -r_in * 0.5), secondary, 2.0)
-	canvas.draw_string(font, center + Vector2(-radius * 0.38, radius * 0.35), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(7, roundi(radius * 1.0)), Color("#FFFFFF"))
+
+	# 문양 디테일
+	if m == 0:
+		# 대각 번개 사선 + 골드 크라운 포인트
+		canvas.draw_line(center + Vector2(-ri * 0.85, ri * 0.15), center + Vector2(ri * 0.85, -ri * 0.52), secondary, 2.2)
+		canvas.draw_rect(Rect2(center.x - 2.0, center.y - ri * 0.86, 4.0, 2.0), Color("#FACC15"))
+	elif m == 1:
+		# 좌우 반분할 + V 셰브론
+		canvas.draw_colored_polygon(PackedVector2Array([
+			center + Vector2(0.0, -ri * 1.0),
+			center + Vector2(ri, -ri * 0.86),
+			center + Vector2(ri * 0.88, ri * 0.24),
+			center + Vector2(0.0, ri * 1.02)
+		]), primary.darkened(0.24))
+		canvas.draw_line(center + Vector2(-ri * 0.65, -ri * 0.1), center + Vector2(0.0, ri * 0.48), secondary, 2.0)
+		canvas.draw_line(center + Vector2(ri * 0.65, -ri * 0.1), center + Vector2(0.0, ri * 0.48), secondary, 2.0)
+	elif m == 2:
+		# 왕관 밴드 + 중앙 수평 바
+		canvas.draw_rect(Rect2(center.x - ri * 0.72, center.y - ri * 0.82, ri * 1.44, 2.5), secondary)
+		canvas.draw_line(center + Vector2(-ri * 0.82, ri * 0.32), center + Vector2(ri * 0.82, ri * 0.32), Color("#FFFFFFCC"), 1.5)
+	elif m == 3:
+		# 다이아몬드 프레임
+		canvas.draw_polyline(PackedVector2Array([
+			center + Vector2(0.0, -ri * 0.76),
+			center + Vector2(ri * 0.68, 0.0),
+			center + Vector2(0.0, ri * 0.76),
+			center + Vector2(-ri * 0.68, 0.0),
+			center + Vector2(0.0, -ri * 0.76)
+		]), secondary, 1.5)
+	elif m == 4:
+		# 더블 하단 플레임 스트라이프
+		canvas.draw_line(center + Vector2(-ri * 0.78, ri * 0.06), center + Vector2(0.0, ri * 0.68), secondary, 2.0)
+		canvas.draw_line(center + Vector2(ri * 0.78, ri * 0.06), center + Vector2(0.0, ri * 0.68), secondary, 2.0)
+		canvas.draw_line(center + Vector2(-ri * 0.56, ri * 0.36), center + Vector2(0.0, ri * 0.84), Color("#FFFFFFAA"), 1.5)
+		canvas.draw_line(center + Vector2(ri * 0.56, ri * 0.36), center + Vector2(0.0, ri * 0.84), Color("#FFFFFFAA"), 1.5)
+	elif m == 5:
+		# 하단 웨이브 2단 스트라이프
+		canvas.draw_line(center + Vector2(-ri * 0.86, ri * 0.18), center + Vector2(ri * 0.86, ri * 0.18), secondary, 2.2)
+		canvas.draw_line(center + Vector2(-ri * 0.72, ri * 0.52), center + Vector2(ri * 0.72, ri * 0.52), Color("#FFFFFFCC"), 1.5)
+	elif m == 6:
+		# 스피드 대각 2선
+		canvas.draw_line(center + Vector2(-ri * 0.76, ri * 0.42), center + Vector2(ri * 0.76, -ri * 0.56), secondary, 2.0)
+		canvas.draw_line(center + Vector2(-ri * 0.56, ri * 0.68), center + Vector2(ri * 0.82, -ri * 0.24), Color("#FFFFFFBB"), 1.4)
+	else:
+		# 4각 스타 악센트
+		canvas.draw_line(center + Vector2(0.0, -ri * 0.78), center + Vector2(0.0, ri * 0.78), secondary, 1.8)
+		canvas.draw_line(center + Vector2(-ri * 0.68, 0.0), center + Vector2(ri * 0.68, 0.0), secondary, 1.8)
+
+	# 가느다란 흰색 내곽 하이라이트 림
+	canvas.draw_polyline(shield_in, Color(1.0, 1.0, 1.0, 0.28), 1.0)
+
+	var fsize: int = maxi(8, roundi(r * 0.96))
+	var glyph: String = letter.left(1).to_upper()
+	var g_w: float = font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
+	var tx_pos: Vector2 = center + Vector2(-g_w * 0.5, float(fsize) * 0.36)
+	canvas.draw_string(font, tx_pos + Vector2(1.0, 1.0), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, rim_col)
+	canvas.draw_string(font, tx_pos, glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, Color("#FFFFFF"))
+
+
+static func resolve_club_visual(state: Dictionary, club_id: String, fallback_name: String = "") -> Dictionary:
+	var fallback_palette: Dictionary = {
+		"home": {"p": "#2563EB", "s": "#38BDF8"},
+		"opp1": {"p": "#1E293B", "s": "#2DD4BF"},
+		"opp2": {"p": "#1E3A8A", "s": "#FACC15"},
+		"opp3": {"p": "#BE185D", "s": "#F9A8D4"},
+		"opp4": {"p": "#B91C1C", "s": "#FCA5A5"},
+		"opp5": {"p": "#0369A1", "s": "#7DD3FC"},
+		"opp6": {"p": "#047857", "s": "#6EE7B7"},
+		"opp7": {"p": "#6D28D9", "s": "#C4B5FD"}
+	}
+	var cname: String = fallback_name
+	var p_hex: String = "#2563EB"
+	var s_hex: String = "#38BDF8"
+	var motif: int = 0
+	if club_id == "home":
+		var club: Dictionary = state.get("club_status", {}) as Dictionary
+		if str(club.get("club_name", "")) != "":
+			cname = str(club.get("club_name", cname))
+		p_hex = str(club.get("primary_color", "#2563EB"))
+		s_hex = str(club.get("secondary_color", "#38BDF8"))
+		motif = 0
+	else:
+		var ai_clubs: Dictionary = (state.get("league_state", {}) as Dictionary).get("ai_clubs", {}) as Dictionary
+		var cd: Dictionary = ai_clubs.get(club_id, {}) as Dictionary
+		if str(cd.get("name", "")) != "":
+			cname = str(cd.get("name", cname))
+		var fb_d: Dictionary = fallback_palette.get(club_id, {"p": "#334155", "s": "#94A3B8"}) as Dictionary
+		p_hex = str(cd.get("primary_color", fb_d["p"]))
+		s_hex = str(cd.get("secondary_color", fb_d["s"]))
+		if club_id.begins_with("opp"):
+			motif = clampi(int(club_id.trim_prefix("opp")), 1, 7)
+		else:
+			motif = posmod(absi(club_id.hash()), 7) + 1
+
+	var city_codes: Dictionary = {
+		"서울": "S", "수원": "W", "인천": "I", "대전": "D",
+		"화성": "H", "김천": "G", "광주": "K", "천안": "C",
+		"평택": "P", "부산": "M", "블루": "B", "프레스": "P"
+	}
+	var letter: String = "V"
+	for prefix in city_codes.keys():
+		if cname.begins_with(str(prefix)):
+			letter = str(city_codes[prefix])
+			break
+	if letter == "V" and cname != "":
+		var ch: String = cname.strip_edges().left(1).to_upper()
+		if ch.unicode_at(0) >= 65 and ch.unicode_at(0) <= 90:
+			letter = ch
+		elif club_id == "home":
+			letter = "B"
+		else:
+			var letters: Array[String] = ["S", "W", "I", "D", "H", "G", "K", "C"]
+			letter = letters[posmod(motif, letters.size())]
+
+	return {
+		"name": cname,
+		"primary": Color(p_hex),
+		"secondary": Color(s_hex),
+		"letter": letter,
+		"motif": motif
+	}
 
 
 ## 멀티 해상도(16:9 / 20:9 와이드 모바일 / 16:10 태블릿) 대응 중앙 640x360 안전 스테이지 생성 헬퍼

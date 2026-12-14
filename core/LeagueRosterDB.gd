@@ -203,8 +203,8 @@ static func build_player_from_entry(
 	var app_out: Dictionary = {
 		"body": "avg",
 		"skin": clampi(int(app_src.get("skin", (num % 2))), 0, 3),
-		"hair": clampi(int(app_src.get("hair", get_default_hair(div, num))), 0, 3),
-		"hair_color": clampi(int(app_src.get("hair_color", 0)), 0, 6),
+		"hair": clampi(int(app_src.get("hair", get_default_hair(div, num))), 0, 11),
+		"hair_color": clampi(int(app_src.get("hair_color", 0)), 0, 9),
 		"accessory": clampi(int(app_src.get("accessory", 0)), 0, 2),
 		"arm_sleeve": bool(app_src.get("arm_sleeve", false))
 	}
@@ -214,6 +214,7 @@ static func build_player_from_entry(
 		"num": num,
 		"name": pname,
 		"nickname": str(entry.get("nickname", "")),
+		"look_desc": str(entry.get("look_desc", "")),
 		"division": div,
 		"grade": grade,
 		"initial_ovr": ovr,

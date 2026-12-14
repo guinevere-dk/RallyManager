@@ -18,15 +18,15 @@ var _status_lbl: Label = Label.new()
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_CENTER)
-	offset_left = -244.0
-	offset_right = 244.0
-	offset_top = -96.0
-	offset_bottom = 96.0
+	offset_left = -184.0
+	offset_right = 184.0
+	offset_top = -119.0
+	offset_bottom = 119.0
 	visible = false
 	z_index = 70
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#132038")))
-	ThemePreset.attach_modal_dimmer(self, 0.74)
+	add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#132038")))
+	ThemePreset.attach_modal_dimmer(self, 0.76)
 
 	var root_v: VBoxContainer = VBoxContainer.new()
 	root_v.add_theme_constant_override("separation", 6)
@@ -87,17 +87,17 @@ func _init() -> void:
 	root_v.add_child(_status_lbl)
 
 	var btn_row: HBoxContainer = HBoxContainer.new()
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	btn_row.add_theme_constant_override("separation", 8)
 	root_v.add_child(btn_row)
 
-	InputHandler.ensure_touch_target(_buy_btn, 260.0, 32.0)
-	_buy_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	InputHandler.ensure_touch_target(_buy_btn, 210.0, 32.0)
 	_buy_btn.add_theme_font_size_override("font_size", 10)
-	ThemePreset.apply_button_theme(_buy_btn, preset, true, true, true)
+	ThemePreset.apply_button_theme(_buy_btn, preset, true, true, false)
 	_buy_btn.pressed.connect(_on_buy_pressed)
 	btn_row.add_child(_buy_btn)
 
-	InputHandler.ensure_touch_target(_restore_btn, 120.0, 32.0)
+	InputHandler.ensure_touch_target(_restore_btn, 96.0, 32.0)
 	_restore_btn.add_theme_font_size_override("font_size", 8)
 	ThemePreset.apply_button_theme(_restore_btn, preset, false)
 	_restore_btn.pressed.connect(_on_restore_pressed)

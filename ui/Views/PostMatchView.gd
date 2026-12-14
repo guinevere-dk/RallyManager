@@ -309,10 +309,15 @@ func _build_ui() -> void:
 	stage.add_child(_next_btn)
 
 	# 경기 후 이벤트 모달 (Step 3)
-	_event_modal.position = Vector2(90, 74)
-	_event_modal.size = Vector2(460, 212)
+	_event_modal.set_anchors_preset(Control.PRESET_CENTER)
+	_event_modal.offset_left = -174.0
+	_event_modal.offset_right = 174.0
+	_event_modal.offset_top = -112.0
+	_event_modal.offset_bottom = 112.0
 	_event_modal.visible = false
-	_event_modal.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#FFFDF7"), Color("#F97316")))
+	_event_modal.z_index = 66
+	_event_modal.add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#F97316")))
+	ThemePreset.attach_modal_dimmer(_event_modal, 0.76)
 	stage.add_child(_event_modal)
 
 	_confetti = _ConfettiCanvas.new()
@@ -322,22 +327,24 @@ func _build_ui() -> void:
 	stage.add_child(_confetti)
 
 	var ev: VBoxContainer = VBoxContainer.new()
-	ev.add_theme_constant_override("separation", 8)
+	ev.add_theme_constant_override("separation", 7)
 	_event_modal.add_child(ev)
 
-	_event_title_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
-	_event_title_lbl.add_theme_font_size_override("font_size", 12)
-	_event_title_lbl.add_theme_color_override("font_color", Color("#B45309"))
-	ev.add_child(_event_title_lbl)
+	var ev_hdr: PanelContainer = PanelContainer.new()
+	ev_hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#F97316")))
+	ev.add_child(ev_hdr)
+
+	ThemePreset.apply_font_token(_event_title_lbl, "heading", 11)
+	_event_title_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+	ev_hdr.add_child(_event_title_lbl)
 
 	_event_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_event_desc_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_event_desc_lbl.add_theme_font_override("font", _font_reg)
-	_event_desc_lbl.add_theme_font_size_override("font_size", 9)
+	ThemePreset.apply_font_token(_event_desc_lbl, "body", 9)
 	_event_desc_lbl.add_theme_color_override("font_color", Color("#1E293B"))
 	ev.add_child(_event_desc_lbl)
 
-	_event_choices_vbox.add_theme_constant_override("separation", 6)
+	_event_choices_vbox.add_theme_constant_override("separation", 5)
 	ev.add_child(_event_choices_vbox)
 
 
@@ -462,8 +469,7 @@ func _process_settlement_and_render() -> void:
 func _show_post_event_modal(evt: Dictionary) -> void:
 	_event_title_lbl.text = "[경기 후 팀 이벤트] %s" % str(evt.get("title", ""))
 	_event_desc_lbl.text = str(evt.get("description", ""))
-	for c in _event_choices_vbox.get_children():
-		c.queue_free()
+	ThemePreset.clear_children(_event_choices_vbox)
 
 	var gs: Object = get_node_or_null("/root/GameState")
 	var sim: SeasonSimulator = gs.get("simulator") as SeasonSimulator
@@ -474,7 +480,7 @@ func _show_post_event_modal(evt: Dictionary) -> void:
 		var ch: Dictionary = choices[i] as Dictionary
 		var btn: Button = Button.new()
 		btn.text = str(ch.get("label", "확인"))
-		InputHandler.ensure_touch_target(btn, 400.0, 28.0)
+		InputHandler.ensure_touch_target(btn, 312.0, 28.0)
 		btn.add_theme_font_override("font", _font_bold)
 		btn.add_theme_font_size_override("font_size", 9)
 		_style_button(btn, i == 0)

@@ -85,61 +85,70 @@ func _build_ui() -> void:
 	if _hero_canvas is _TitleHeroCanvas:
 		(_hero_canvas as _TitleHeroCanvas).logo_occupied = has_custom_logo
 
-	# 상단 브로드캐스트 타이틀 헤더
+	# 상단 브로드캐스트 타이틀 헤더 (크레스트 엠블럼 + 2단 타이틀 + 배지)
 	var hdr_bar: PanelContainer = PanelContainer.new()
 	hdr_bar.position = Vector2(0, 0)
-	hdr_bar.size = Vector2(640, 64)
+	hdr_bar.size = Vector2(640, 62)
 	hdr_bar.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#06B6D4")))
 	stage.add_child(hdr_bar)
 
+	var hdr_center: HBoxContainer = HBoxContainer.new()
+	hdr_center.alignment = BoxContainer.ALIGNMENT_CENTER
+	hdr_center.add_theme_constant_override("separation", 10)
+	hdr_bar.add_child(hdr_center)
+
+	var title_crest: ClubEmblem = ClubEmblem.new(30.0)
+	title_crest.configure(Color("#2563EB"), Color("#38BDF8"), "R", 0)
+	hdr_center.add_child(title_crest)
+
 	var hdr_v: VBoxContainer = VBoxContainer.new()
-	hdr_v.add_theme_constant_override("separation", 2)
-	hdr_bar.add_child(hdr_v)
+	hdr_v.add_theme_constant_override("separation", 1)
+	hdr_center.add_child(hdr_v)
 
 	var title_lbl: Label = Label.new()
-	title_lbl.text = "RALLY MANAGER : PIXEL VOLLEYBALL"
+	title_lbl.text = "RALLY MANAGER"
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_lbl.add_theme_font_override("font", _font_broadcast)
-	title_lbl.add_theme_font_size_override("font_size", 19)
+	title_lbl.add_theme_font_size_override("font_size", 21)
 	title_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
 	hdr_v.add_child(title_lbl)
 
-	_sub_lbl.text = "랠리 리그 프로 중계 에디션 · 8개 구단 남녀 배구 매니지먼트 시뮬레이션"
+	_sub_lbl.text = "PRO VOLLEYBALL CLUB · 8개 구단 남녀 프로배구"
 	_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_sub_lbl.add_theme_font_override("font", _font_bold)
-	_sub_lbl.add_theme_font_size_override("font_size", 9)
+	_sub_lbl.add_theme_font_size_override("font_size", 8)
 	_sub_lbl.add_theme_color_override("font_color", Color("#38BDF8"))
 	hdr_v.add_child(_sub_lbl)
 
-	# 메인 메뉴 버튼 박스 (계층: 1순위 [이어하기] 크게 -> 2순위 [새 커리어] -> 하단 [설정/언어])
-	_main_menu_box.position = Vector2(170, 214)
-	_main_menu_box.size = Vector2(300, 102)
-	_main_menu_box.add_theme_constant_override("separation", 7)
+	# 메인 메뉴 버튼 박스 (폭 236px 컴팩트 계층: 1순위 [이어하기] -> 2순위 [새 커리어] -> 하단 [설정/언어])
+	_main_menu_box.position = Vector2(202, 222)
+	_main_menu_box.size = Vector2(236, 92)
+	_main_menu_box.add_theme_constant_override("separation", 6)
 	stage.add_child(_main_menu_box)
 
 	_btn_continue.text = "이어하기"
-	InputHandler.ensure_touch_target(_btn_continue, 300.0, 44.0)
+	InputHandler.ensure_touch_target(_btn_continue, 236.0, 42.0)
 	_btn_continue.add_theme_font_size_override("font_size", 10)
 	ThemePreset.apply_button_theme(_btn_continue, preset, true, true, false)
 	_btn_continue.pressed.connect(_on_continue_pressed)
 	_main_menu_box.add_child(_btn_continue)
 
 	_btn_new_career.text = "새 커리어 시작 (구단 창단)"
-	InputHandler.ensure_touch_target(_btn_new_career, 300.0, 32.0)
-	_btn_new_career.add_theme_font_size_override("font_size", 10)
+	InputHandler.ensure_touch_target(_btn_new_career, 236.0, 32.0)
+	_btn_new_career.add_theme_font_size_override("font_size", 9)
 	ThemePreset.apply_button_theme(_btn_new_career, preset, false, false, false)
 	_btn_new_career.pressed.connect(_open_scenario_selector)
 	_main_menu_box.add_child(_btn_new_career)
 
 	var util_row: HBoxContainer = HBoxContainer.new()
-	util_row.position = Vector2(210, 324)
-	util_row.size = Vector2(220, 26)
+	util_row.position = Vector2(214, 322)
+	util_row.size = Vector2(212, 26)
 	util_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	util_row.add_theme_constant_override("separation", 8)
 	stage.add_child(util_row)
 
 	_btn_settings.text = "⚙ 설정"
-	InputHandler.ensure_touch_target(_btn_settings, 96.0, 24.0)
+	InputHandler.ensure_touch_target(_btn_settings, 92.0, 24.0)
 	_btn_settings.add_theme_font_size_override("font_size", 8)
 	ThemePreset.apply_button_theme(_btn_settings, preset, false)
 	_btn_settings.pressed.connect(func() -> void:
@@ -166,6 +175,15 @@ func _build_ui() -> void:
 	)
 	util_row.add_child(_btn_lang)
 
+	var ver_lbl: Label = Label.new()
+	ver_lbl.text = "v1.0.10"
+	ver_lbl.position = Vector2(564, 338)
+	ver_lbl.size = Vector2(64, 14)
+	ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ThemePreset.apply_font_token(ver_lbl, "stat", 8)
+	ver_lbl.add_theme_color_override("font_color", Color("#64748B"))
+	stage.add_child(ver_lbl)
+
 	# 3대 창단 시나리오 선택 패널
 	_build_scenario_panel(stage)
 
@@ -186,12 +204,17 @@ func _build_ui() -> void:
 
 
 func _build_scenario_panel(stage: Control) -> void:
-	_scenario_panel.position = Vector2(28, 72)
-	_scenario_panel.size = Vector2(584, 274)
+	_scenario_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_scenario_panel.offset_left = -268.0
+	_scenario_panel.offset_right = 268.0
+	_scenario_panel.offset_top = -136.0
+	_scenario_panel.offset_bottom = 136.0
 	_scenario_panel.visible = false
-	_scenario_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(
+	_scenario_panel.z_index = 62
+	_scenario_panel.add_theme_stylebox_override("panel", ThemePreset.make_modal_style(
 		preset, Color("#FFFDF7"), Color("#132038")
 	))
+	ThemePreset.attach_modal_dimmer(_scenario_panel, 0.76)
 	stage.add_child(_scenario_panel)
 
 	var vbox: VBoxContainer = VBoxContainer.new()
@@ -201,6 +224,10 @@ func _build_scenario_panel(stage: Control) -> void:
 	var top_r: HBoxContainer = HBoxContainer.new()
 	top_r.add_theme_constant_override("separation", 6)
 	vbox.add_child(top_r)
+
+	var crest_p: ClubEmblem = ClubEmblem.new(20.0)
+	crest_p.configure(Color("#2563EB"), Color("#38BDF8"), "B", 0)
+	top_r.add_child(crest_p)
 
 	var h_lbl: Label = Label.new()
 	h_lbl.text = "구단 창단"
@@ -290,8 +317,8 @@ func _build_scenario_panel(stage: Control) -> void:
 		cv.add_child(n_lbl)
 
 		var stat_lbl: Label = Label.new()
-		stat_lbl.text = "초기자금: %d만 원\n평균 OVR: %d | 평균 %d세\nS급 유망주: %d명" % [
-			int(sc.get("initial_funds", 3500)),
+		stat_lbl.text = "초기자금: %s\n평균 OVR: %d | 평균 %d세\nS급 유망주: %d명" % [
+			ThemePreset.format_money(int(sc.get("initial_funds", 3500))),
 			int(sc.get("base_ovr", 70)),
 			int(sc.get("avg_age", 24)),
 			int(sc.get("s_potential_rookies", 0))
@@ -524,52 +551,129 @@ class _TitleHeroCanvas extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
-		# 전체 폭 밝은 스카이 + 체육관 원경 실루엣 + 사다리꼴 코트 디오라마
-		draw_rect(Rect2(0, 64, 640, 26), Color("#DBEAFE"))
-		for sx in range(16, 632, 14):
-			var sh: float = 6.0 + float((sx * 7) % 5)
-			draw_rect(Rect2(sx, 86.0 - sh, 8.0, sh), Color("#93C5FD66"))
+		var anim_t: float = float(Time.get_ticks_msec()) * 0.001
+		# 1. 아레나 스탠드 & 응원 배너 + LED 전광판 (y: 62..100)
+		draw_rect(Rect2(0, 62, 640, 30), Color("#162844"))
+		draw_rect(Rect2(0, 74, 640, 18), Color("#1E3557"))
+		# 관중석 컬러 응원 배너 4종
+		draw_rect(Rect2(42, 68, 76, 8), Color("#2563EB"))
+		draw_rect(Rect2(158, 68, 68, 8), Color("#0EA5E9"))
+		draw_rect(Rect2(414, 68, 68, 8), Color("#F59E0B"))
+		draw_rect(Rect2(522, 68, 76, 8), Color("#E11D48"))
+		# 두 줄 관중 실루엣 (살짝 움직이는 아레나 열기)
+		for sx in range(12, 632, 13):
+			var bob: float = roundf(sin(anim_t * 3.0 + float(sx) * 0.17))
+			draw_rect(Rect2(sx, 77.0 + bob * 0.5, 7.0, 7.0), Color("#64748B55"))
+			draw_rect(Rect2(sx + 5, 84.0 - bob * 0.5, 8.0, 8.0), Color("#94A3B866"))
+		# 코트 사이드 LED 전광판 바
+		draw_rect(Rect2(18, 92, 604, 9), Color("#091122"))
+		draw_line(Vector2(18, 92), Vector2(622, 92), Color("#06B6D4"), 1.5)
+		for lx in range(28, 610, 36):
+			var col_led: Color = Color("#38BDF8") if ((lx / 36) % 2 == 0) else Color("#FACC15")
+			draw_rect(Rect2(lx, 95, 16, 3), col_led)
+
+		# 2. 사다리꼴 프리존 & 마루 코트 (y: 102..214)
 		var apron_poly: PackedVector2Array = PackedVector2Array([
-			Vector2(58, 90), Vector2(582, 90), Vector2(618, 212), Vector2(22, 212)
+			Vector2(44, 102), Vector2(596, 102), Vector2(624, 214), Vector2(16, 214)
 		])
-		draw_colored_polygon(apron_poly, Color("#245C8F"))
+		draw_colored_polygon(apron_poly, Color("#1D4E7A"))
 		var court_poly: PackedVector2Array = PackedVector2Array([
-			Vector2(96, 94), Vector2(544, 94), Vector2(574, 206), Vector2(66, 206)
+			Vector2(88, 106), Vector2(552, 106), Vector2(582, 208), Vector2(58, 208)
 		])
-		draw_colored_polygon(court_poly, Color("#E2A45E"))
+		draw_colored_polygon(court_poly, Color("#E5A963"))
+		# 마루 결 6단 스트라이프
+		for pi in range(6):
+			if pi % 2 == 1:
+				var t0: float = float(pi) / 6.0
+				var t1: float = float(pi + 1) / 6.0
+				var y0: float = lerpf(106.0, 208.0, t0)
+				var y1: float = lerpf(106.0, 208.0, t1)
+				var xl0: float = lerpf(88.0, 58.0, t0)
+				var xr0: float = lerpf(552.0, 582.0, t0)
+				var xl1: float = lerpf(88.0, 58.0, t1)
+				var xr1: float = lerpf(552.0, 582.0, t1)
+				draw_colored_polygon(PackedVector2Array([
+					Vector2(xl0, y0), Vector2(xr0, y0), Vector2(xr1, y1), Vector2(xl1, y1)
+				]), Color("#DC9E56"))
+
+		# 어택존 (3m 라인 안쪽 코트)
 		draw_colored_polygon(PackedVector2Array([
-			Vector2(246, 94), Vector2(394, 94), Vector2(404, 206), Vector2(236, 206)
-		]), Color("#D28E47"))
-		draw_line(Vector2(96, 94), Vector2(544, 94), Color("#FFFDF8"), 2.0)
-		draw_line(Vector2(66, 206), Vector2(574, 206), Color("#FFFDF8"), 2.0)
-		draw_line(Vector2(96, 94), Vector2(66, 206), Color("#FFFDF8"), 2.0)
-		draw_line(Vector2(544, 94), Vector2(574, 206), Color("#FFFDF8"), 2.0)
-		draw_line(Vector2(246, 94), Vector2(236, 206), Color("#FFFDF8AA"), 1.5)
-		draw_line(Vector2(394, 94), Vector2(404, 206), Color("#FFFDF8AA"), 1.5)
-		draw_line(Vector2(320, 86), Vector2(320, 208), Color("#FFFFFFDD"), 2.5)
+			Vector2(246, 106), Vector2(394, 106), Vector2(404, 208), Vector2(236, 208)
+		]), Color("#CF8B46AA"))
+
+		# 코트 라인 (외곽 + 3m 어택 라인)
+		draw_line(Vector2(88, 106), Vector2(552, 106), Color("#FFFDF8"), 2.0)
+		draw_line(Vector2(58, 208), Vector2(582, 208), Color("#FFFDF8"), 2.0)
+		draw_line(Vector2(88, 106), Vector2(58, 208), Color("#FFFDF8"), 2.0)
+		draw_line(Vector2(552, 106), Vector2(582, 208), Color("#FFFDF8"), 2.0)
+		draw_line(Vector2(246, 106), Vector2(236, 208), Color("#FFFDF8BB"), 1.5)
+		draw_line(Vector2(394, 106), Vector2(404, 208), Color("#FFFDF8BB"), 1.5)
+
+		# 아레나 대각 스포트라이트 빔
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(140, 62), Vector2(220, 62), Vector2(310, 208), Vector2(170, 208)
+		]), Color(0.56, 0.84, 1.0, 0.06))
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(420, 62), Vector2(500, 62), Vector2(470, 208), Vector2(330, 208)
+		]), Color(0.56, 0.84, 1.0, 0.06))
+
+		# 리얼 배구 네트 (기둥 + 안테나 + 반투명 그물망 + 상단 백색 테이프)
+		draw_rect(Rect2(318, 76, 4, 30), Color("#334155"))
+		draw_rect(Rect2(317, 174, 6, 36), Color("#1E293B"))
+		draw_rect(Rect2(314, 74, 12, 104), Color(1.0, 1.0, 1.0, 0.14))
+		for ny in range(78, 176, 7):
+			draw_line(Vector2(314, float(ny)), Vector2(326, float(ny)), Color(1.0, 1.0, 1.0, 0.34), 1.0)
+		draw_line(Vector2(320, 74), Vector2(320, 178), Color("#FFFDF8"), 2.5)
+		# 빨강-흰색 네트 안테나
+		for ay in range(66, 80, 4):
+			draw_rect(Rect2(319, ay, 2, 2), Color("#EF4444") if ((ay / 4) % 2 == 0) else Color("#FFFFFF"))
 
 		if logo_occupied:
 			return
 
-		var anim_t: float = float(Time.get_ticks_msec()) * 0.001
-		# 로고 중앙 영역(x=210..430, y=72..190)은 비워두고 좌/우 캐릭터 + 가벼운 공 튀기기 idle 연출
+		# 3. 4인 생동감 랠리 액션 연출 (홈: 세터+점프스파이커 / 어웨이: 블로커+디그리베로)
+		var cycle: float = fmod(anim_t * 0.72, 1.0)
+		var jump_arc: float = maxf(0.0, sin(clampf(cycle * 2.2, 0.0, PI)) * 18.0)
+		var blk_arc: float = maxf(0.0, sin(clampf((cycle - 0.12) * 2.2, 0.0, PI)) * 14.0)
+
+		# 홈 세터 (토스 준비)
 		CourtRenderer.draw_sd_character_sprite(
-			self, Vector2(148, 200),
+			self, Vector2(158, 190),
 			Color("#2563EB"), Color("#1E3A8A"), Color("#FFFFFF"), Color("#131E33"),
-			Color("#F6C9A5"), Color("#1E2430"), 1.0, "idle", 3.0,
-			0, 1, anim_t, true
+			Color("#F6C9A5"), Color("#1E2430"), 1.0, "set", 2.6,
+			6, 0, anim_t, true, -1, 1.0, {"face_type": 1, "hair_pin": true}
 		)
+		# 홈 에이스 (공중 점프 스파이크)
+		draw_circle(Vector2(266, 190), 11.0 - jump_arc * 0.25, Color(0.06, 0.09, 0.16, 0.25))
 		CourtRenderer.draw_sd_character_sprite(
-			self, Vector2(492, 200),
-			Color("#E11D48"), Color("#9F1239"), Color("#FDE047"), Color("#3B1020"),
-			Color("#EAB38A"), Color("#5C3622"), -1.0, "receive", 3.0,
-			3, 2, anim_t + 0.8, true
+			self, Vector2(266, 186.0 - jump_arc),
+			Color("#2563EB"), Color("#1E3A8A"), Color("#FFFFFF"), Color("#131E33"),
+			Color("#F9D7BA"), Color("#5C3622"), 1.0, "spike", 2.7,
+			3, 0, anim_t + 0.3, false, -1, 1.0, {"arm_sleeve": true, "knee_pad": true}
 		)
-		var ball_x: float = 176.0 + (sin(anim_t * 2.2) * 0.5 + 0.5) * 288.0
-		var ball_arc: float = absf(cos(anim_t * 2.2)) * 28.0
-		var bc: Vector2 = Vector2(ball_x, 184.0 - ball_arc)
-		draw_circle(Vector2(ball_x, 198.0), 5.0, Color(0.06, 0.09, 0.16, 0.22))
-		draw_circle(bc, 7.0, Color("#0F172A"))
-		draw_circle(bc, 5.6, Color("#FFFFFF"))
-		draw_rect(Rect2(bc.x - 4.0, bc.y - 2.5, 4.0, 5.0), Color("#2563EB"))
-		draw_rect(Rect2(bc.x, bc.y - 1.5, 4.0, 4.0), Color("#FACC15"))
+		# 어웨이 미들블로커 (네트 블로킹)
+		draw_circle(Vector2(374, 186), 11.0 - blk_arc * 0.2, Color(0.06, 0.09, 0.16, 0.25))
+		CourtRenderer.draw_sd_character_sprite(
+			self, Vector2(374, 182.0 - blk_arc),
+			Color("#E11D48"), Color("#9F1239"), Color("#FDE047"), Color("#3B1020"),
+			Color("#EAB38A"), Color("#3B2820"), -1.0, "block", 2.7,
+			10, 0, anim_t + 0.6, false, -1, 1.0, {"face_type": 3, "knee_pad": true}
+		)
+		# 어웨이 리베로 (후위 디그 수비)
+		CourtRenderer.draw_sd_character_sprite(
+			self, Vector2(486, 194),
+			Color("#F59E0B"), Color("#B45309"), Color("#FFFDF7"), Color("#3B1020"),
+			Color("#F6C9A5"), Color("#2E4360"), -1.0, "receive", 2.5,
+			8, 0, anim_t + 1.0, true, -1, 1.0, {"face_type": 2, "knee_pad": true}
+		)
+
+		# 랠리 배구공 (세터 -> 에이스 -> 네트 -> 리베로 순환 궤적)
+		var ball_x: float = lerpf(168.0, 476.0, sin(anim_t * 2.2) * 0.5 + 0.5)
+		var ball_arc: float = absf(cos(anim_t * 2.2)) * 52.0
+		var bc: Vector2 = Vector2(ball_x, 148.0 - ball_arc)
+		draw_circle(Vector2(ball_x, 192.0), 5.0, Color(0.06, 0.09, 0.16, 0.22))
+		draw_circle(bc - Vector2(cos(anim_t * 2.2) * 6.0, -3.0), 3.0, Color(1.0, 1.0, 1.0, 0.35))
+		draw_circle(bc, 6.5, Color("#0F172A"))
+		draw_circle(bc, 5.2, Color("#FFFFFF"))
+		draw_rect(Rect2(bc.x - 3.6, bc.y - 2.2, 3.6, 4.4), Color("#2563EB"))
+		draw_rect(Rect2(bc.x, bc.y - 1.2, 3.6, 3.6), Color("#FACC15"))
