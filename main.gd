@@ -27,7 +27,7 @@ var _entered_title: bool = false
 var _fading_out: bool = false
 var _timeout_timer: Timer = Timer.new()
 
-const MIN_LOADING_HOLD: float = 1.5
+const MIN_LOADING_HOLD: float = 2.4
 
 const LOADING_TIPS: Array[String] = [
 	"TIP · 상대 전위에 단신 세터가 올라오면 [스트레이트] 공격이 효과적입니다.",
@@ -67,7 +67,11 @@ func _build_loading_ui() -> void:
 	_backdrop = TitleBackdrop.new()
 	_backdrop.position = Vector2.ZERO
 	_backdrop.size = Vector2(640.0, 360.0)
-	_backdrop.set("mode", "spike" if (randi() % 2 == 0) else "dig")
+	# 전용 RNG를 실행마다 새 시드로: 전역 randi()는 시드 고정/하위비트 편향으로
+	# 매번 같은 쪽(디그)만 나오는 문제가 있어 분리한다.
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.randomize()
+	_backdrop.set("mode", "spike" if rng.randi_range(0, 1) == 0 else "dig")
 	_backdrop.set("sfx_callback", Callable(self, "_on_anim_sfx"))
 	stage.add_child(_backdrop)
 
