@@ -101,31 +101,31 @@ func _build_ui() -> void:
 
 	if not has_custom_logo:
 		var title_shadow: Label = Label.new()
-		title_shadow.text = "Rally Manager"
-		title_shadow.position = Vector2(72, 21)
-		title_shadow.size = Vector2(500, 52)
+		title_shadow.text = "RALLY MANAGER"
+		title_shadow.position = Vector2(42, 13)
+		title_shadow.size = Vector2(560, 56)
 		title_shadow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		ThemePreset.apply_font_token(title_shadow, "display_pixel", 42)
+		ThemePreset.apply_font_token(title_shadow, "display_pixel", 48)
 		title_shadow.add_theme_color_override("font_color", Color.WHITE)
 		_title_layer.add_child(title_shadow)
 
 		var title_lbl: Label = Label.new()
-		title_lbl.text = "Rally Manager"
-		title_lbl.position = Vector2(70, 18)
-		title_lbl.size = Vector2(500, 52)
+		title_lbl.text = "RALLY MANAGER"
+		title_lbl.position = Vector2(40, 10)
+		title_lbl.size = Vector2(560, 56)
 		title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		ThemePreset.apply_font_token(title_lbl, "display_pixel", 42)
+		ThemePreset.apply_font_token(title_lbl, "display_pixel", 48)
 		title_lbl.add_theme_color_override("font_color", Color("#1B2A4A"))
 		_title_layer.add_child(title_lbl)
 
 		var accent_rule: ColorRect = ColorRect.new()
 		accent_rule.color = Color("#FF6B5E")
-		accent_rule.position = Vector2(254, 76)
+		accent_rule.position = Vector2(254, 68)
 		accent_rule.size = Vector2(132, 4)
 		_title_layer.add_child(accent_rule)
 
 	_sub_lbl.text = "PRO VOLLEYBALL CLUB · 8개 구단 남녀 프로배구"
-	_sub_lbl.position = Vector2(70, 86)
+	_sub_lbl.position = Vector2(70, 76)
 	_sub_lbl.size = Vector2(500, 18)
 	_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_sub_lbl.add_theme_font_override("font", _font_bold)
@@ -135,20 +135,20 @@ func _build_ui() -> void:
 
 	# 메인 메뉴 액션 도크 (코트 아래 깔끔한 중앙 스튜디오 카드 계층)
 	_main_menu_box.modulate = Color(1, 1, 1, 0)
-	_main_menu_box.position = Vector2(188, 218)
-	_main_menu_box.size = Vector2(264, 88)
+	_main_menu_box.position = Vector2(188, 262)
+	_main_menu_box.size = Vector2(264, 80)
 	_main_menu_box.add_theme_constant_override("separation", 7)
 	stage.add_child(_main_menu_box)
 
 	_btn_continue.text = "이어하기"
-	InputHandler.ensure_touch_target(_btn_continue, 264.0, 42.0)
+	InputHandler.ensure_touch_target(_btn_continue, 264.0, 36.0)
 	_btn_continue.add_theme_font_size_override("font_size", 10)
 	ThemePreset.apply_button_theme(_btn_continue, preset, true, true, false)
 	_btn_continue.pressed.connect(_on_continue_pressed)
 	_main_menu_box.add_child(_btn_continue)
 
 	_btn_new_career.text = "새 커리어 시작 (구단 창단)"
-	InputHandler.ensure_touch_target(_btn_new_career, 264.0, 32.0)
+	InputHandler.ensure_touch_target(_btn_new_career, 264.0, 28.0)
 	_btn_new_career.add_theme_font_size_override("font_size", 9)
 	ThemePreset.apply_button_theme(_btn_new_career, preset, false, false, false)
 	_btn_new_career.pressed.connect(_open_scenario_selector)
@@ -156,8 +156,8 @@ func _build_ui() -> void:
 
 	var util_row: HBoxContainer = HBoxContainer.new()
 	util_row.modulate = Color(1, 1, 1, 0)
-	util_row.position = Vector2(188, 320)
-	util_row.size = Vector2(264, 24)
+	util_row.position = Vector2(188, 338)
+	util_row.size = Vector2(264, 20)
 	util_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	util_row.add_theme_constant_override("separation", 10)
 	_util_row = util_row
@@ -192,7 +192,7 @@ func _build_ui() -> void:
 	util_row.add_child(_btn_lang)
 
 	var ver_lbl: Label = Label.new()
-	ver_lbl.text = "v1.1.2"
+	ver_lbl.text = "v1.1.3"
 	ver_lbl.position = Vector2(540, 8)
 	ver_lbl.size = Vector2(88, 16)
 	ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

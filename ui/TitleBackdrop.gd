@@ -1,19 +1,14 @@
 extends Control
 
-## 로딩(main.gd)과 타이틀(TitleView) 공유 배경 캔버스.
-## 애니메이션 2종: "spike"(기본 스파이크), "dig"(몸 던져 디그 -> 공이 화면 중앙에 박힘).
-## "title": 같은 캐릭터/공이 정착하는 타이틀 장면 (로딩 끝 자세에서 이어짐).
-## 캐릭터/공은 셀 1.25px 고밀도 래스터(캡슐 SDF 샘플링)로 그려
-## 큰 화면에서도 픽셀이 적나라하지 않게 디테일(머리결/번호/주름/얼굴/신발)을 넣는다.
+## 타이틀 화면 배경: 살아있는 코트 랠리.
+## 좌우 6명씩 실제 게임 SD 캐릭터(CourtRenderer)가 스크립트 랠리 패턴 4종을
+## 랜덤 순환하며 서브/리시브/토스/스파이크/디그/블로킹을 주고받는다.
+## 공은 하나만, 실제보다 느리게 움직여 어지럽지 않게. 득점 시 스코어보드 갱신 + 환호.
+
+const CourtRendererScript: GDScript = preload("res://ui/CourtRenderer.gd")
 
 var mode: String = "title"
 var sfx_callback: Callable = Callable()
-
-var _t: float = 0.0
-var _hit_sfx_cycle: int = -1
-var _carry_mode: String = ""
-var _carry_u: float = 0.0
-var _settle: float = 1.0
 
 const SKY: Color = Color("#63C3ED")
 const SKY_DEEP: Color = Color("#4FB2E4")
@@ -21,486 +16,444 @@ const COURT: Color = Color("#E8A85C")
 const COURT_DARK: Color = Color("#D8943F")
 const NAVY: Color = Color("#1B2A4A")
 const CORAL: Color = Color("#FF6B5E")
-const SKIN: Color = Color("#F9D7BA")
-const HAIR: Color = Color("#5C3622")
-const FLOOR_Y: float = 262.0
-const CYCLE: float = 2.4
-const CELL: float = 1.25
+
+const NET_X: float = 320.0
+const NET_TOP: float = 126.0
+const FLOOR_Y: float = 254.0
+
+# 선수 배치: 팀당 6명 (뒷줄 3 + 앞줄 3), 인덱스 0..5 = 왼쪽, 6..11 = 오른쪽
+const HOME_POS: Array[Vector2] = [
+	Vector2(58, 216), Vector2(128, 210), Vector2(198, 216),   # 뒷줄
+	Vector2(88, 252), Vector2(170, 258), Vector2(250, 252),   # 앞줄
+]
+const AWAY_POS: Array[Vector2] = [
+	Vector2(582, 216), Vector2(512, 210), Vector2(442, 216),
+	Vector2(552, 252), Vector2(470, 258), Vector2(390, 252),
+]
+
+const HAIR_COLS: Array[Color] = [
+	Color("#1F2430"), Color("#4B3022"), Color("#6E432A"), Color("#8D603E"),
+	Color("#AD7B48"), Color("#7A4A2B"), Color("#2E2A4A"), Color("#5C3622"),
+]
+const SKIN_COLS: Array[Color] = [
+	Color("#FDE0C6"), Color("#F4C49B"), Color("#D49363"), Color("#9A6038"),
+]
+# 팀 컬러 쌍 (프라이머리, 섀도우, 트림)
+const TEAM_PALETTES: Array = [
+	[Color("#FF6B5E"), Color("#D64541"), Color("#FFFFFF")],
+	[Color("#2563EB"), Color("#1D4ED8"), Color("#FFFFFF")],
+	[Color("#F59E0B"), Color("#D97706"), Color("#1B2A4A")],
+	[Color("#10B981"), Color("#059669"), Color("#FFFFFF")],
+	[Color("#8B5CF6"), Color("#7C3AED"), Color("#FFFFFF")],
+	[Color("#EC4899"), Color("#DB2777"), Color("#FFFFFF")],
+	[Color("#0EA5E9"), Color("#0284C7"), Color("#FFFFFF")],
+	[Color("#1B2A4A"), Color("#111C33"), Color("#FFD166")],
+]
+
+var _t: float = 0.0
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _players: Array = []          # {pos, dir, jersey, shadow, trim, skin, hair, hair_style, accessory, num, scale}
+var _score: Array[int] = [0, 0]
+var _pattern_idx: int = -1
+var _events: Array = []           # 현재 랠리 이벤트 목록
+var _event_idx: int = 0
+var _event_t: float = 0.0
+var _phase: String = "rally"      # rally | cheer | reset
+var _phase_t: float = 0.0
+var _winner: int = -1             # 0=왼쪽 1=오른쪽
+var _impact_text: String = ""
+var _impact_t: float = 0.0
+var _impact_pos: Vector2 = Vector2.ZERO
+var _ball_pos: Vector2 = Vector2(320, 150)
+var _ball_trail: Array[Vector2] = []
+var _trail_timer: float = 0.0
+var _font: Font = null
 
 
 func _init() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rng.randomize()
+	_build_players()
+	_start_next_rally()
+
+
+func begin_title(_from_mode: String, _from_time: float) -> void:
+	mode = "title"
+	queue_redraw()
 
 
 func step_time(dt: float) -> void:
-	_t += dt
-	var cyc: int = int(_t / CYCLE)
-	var u: float = fmod(_t, CYCLE) / CYCLE
-	var hit_u: float = 0.42 if mode == "spike" else 0.40
-	if mode != "title" and u >= hit_u and _hit_sfx_cycle != cyc:
-		_hit_sfx_cycle = cyc
-		if sfx_callback.is_valid():
-			sfx_callback.call("spike" if mode == "spike" else "dig")
-	queue_redraw()
+	_advance(dt)
 
 
 func _process(delta: float) -> void:
-	if mode == "title":
-		_t += minf(delta, 0.05)
-		_settle = minf(1.0, _settle + delta / 0.95)
-		queue_redraw()
+	_advance(minf(delta, 0.05))
 
 
-## 로딩에서 넘어올 때: 같은 시간축/자세에서 타이틀 구도로 정착시킨다.
-func begin_title(from_mode: String, from_time: float) -> void:
-	mode = "title"
-	_carry_mode = from_mode
-	_t = from_time
-	_carry_u = fmod(from_time, CYCLE) / CYCLE
-	_settle = 0.0 if from_mode in ["spike", "dig"] else 1.0
+func _build_players() -> void:
+	_players.clear()
+	var pal_a: int = _rng.randi_range(0, TEAM_PALETTES.size() - 1)
+	var pal_b: int = _rng.randi_range(0, TEAM_PALETTES.size() - 1)
+	if pal_b == pal_a:
+		pal_b = (pal_b + 1) % TEAM_PALETTES.size()
+	var nums_a: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 17, 19]
+	nums_a.shuffle()
+	var nums_b: Array[int] = nums_a.duplicate()
+	nums_b.shuffle()
+	for team in range(2):
+		var pal: Array = TEAM_PALETTES[pal_a if team == 0 else pal_b]
+		var positions: Array = HOME_POS if team == 0 else AWAY_POS
+		for i in range(6):
+			_players.append({
+				"pos": positions[i],
+				"dir": 1.0 if team == 0 else -1.0,
+				"team": team,
+				"jersey": pal[0], "shadow": pal[1], "trim": pal[2],
+				"skin": SKIN_COLS[_rng.randi_range(0, SKIN_COLS.size() - 1)],
+				"hair": HAIR_COLS[_rng.randi_range(0, HAIR_COLS.size() - 1)],
+				"hair_style": _rng.randi_range(0, 13),
+				"accessory": _rng.randi_range(0, 2) if _rng.randf() < 0.35 else 0,
+				"num": (nums_a if team == 0 else nums_b)[i],
+				"scale": 2.15 if i < 3 else 2.65,
+				"phase": _rng.randf() * TAU,
+			})
+
+
+# 이벤트: [actor, pose, dur, arc, impact_text]
+# actor -1 = 바닥(득점 지점, pos는 별도), 공은 이전 접점에서 actor 접점으로 이동
+func _patterns() -> Array:
+	# 왼쪽 0..5 (0 서브/후위, 4 세터, 5 스파이커, 3 리베로), 오른쪽 6..11 (6 서브, 10 세터, 11 스파이커, 9 리베로)
+	return [
+		{ # 긴 랠리: 왼쪽 득점
+			"winner": 0, "floor": Vector2(486, FLOOR_Y - 2),
+			"events": [
+				[0, "spike", 0.95, 46.0, ""], [9, "receive", 0.95, 40.0, ""],
+				[10, "set", 0.80, 52.0, ""], [11, "spike", 0.62, 30.0, ""],
+				[3, "dig", 0.85, 58.0, "DIG!"], [4, "set", 0.80, 52.0, ""],
+				[5, "spike", 0.58, 26.0, ""], [-1, "", 0.55, 8.0, "POINT!"],
+			],
+		},
+		{ # 에이스 서브: 오른쪽 득점
+			"winner": 1, "floor": Vector2(104, FLOOR_Y - 2),
+			"events": [
+				[6, "spike", 0.90, 44.0, ""], [3, "dig", 0.70, 30.0, ""],
+				[-1, "", 0.50, 6.0, "ACE!"],
+			],
+		},
+		{ # 블로킹 득점: 왼쪽 득점
+			"winner": 0, "floor": Vector2(392, FLOOR_Y - 2),
+			"events": [
+				[0, "spike", 0.95, 46.0, ""], [9, "receive", 0.95, 40.0, ""],
+				[10, "set", 0.80, 52.0, ""], [11, "spike", 0.60, 28.0, ""],
+				[5, "block", 0.55, 22.0, "BLOCK!"], [-1, "", 0.50, 6.0, ""],
+			],
+		},
+		{ # 역전 랠리: 오른쪽 득점
+			"winner": 1, "floor": Vector2(150, FLOOR_Y - 2),
+			"events": [
+				[6, "spike", 0.95, 46.0, ""], [3, "receive", 0.95, 40.0, ""],
+				[4, "set", 0.80, 52.0, ""], [5, "spike", 0.62, 30.0, ""],
+				[9, "dig", 0.85, 58.0, "DIG!"], [10, "set", 0.80, 52.0, ""],
+				[11, "spike", 0.58, 26.0, ""], [-1, "", 0.55, 8.0, "POINT!"],
+			],
+		},
+	]
+
+
+func _contact_point(actor: int, pose: String) -> Vector2:
+	if actor < 0:
+		return _events[_events.size() - 1].get("floor", Vector2(320, FLOOR_Y))
+	var p: Dictionary = _players[actor]
+	var pos: Vector2 = p["pos"]
+	var dir_x: float = p["dir"]
+	match pose:
+		"spike":
+			return pos + Vector2(dir_x * 18.0, -104.0)
+		"block":
+			return pos + Vector2(dir_x * 16.0, -96.0)
+		"set":
+			return pos + Vector2(dir_x * 8.0, -84.0)
+		"dig":
+			return pos + Vector2(dir_x * 26.0, -22.0)
+		"receive":
+			return pos + Vector2(dir_x * 18.0, -40.0)
+		_:
+			return pos + Vector2(0, -44.0)
+
+
+func _start_next_rally() -> void:
+	var pats: Array = _patterns()
+	var next_idx: int = _rng.randi_range(0, pats.size() - 1)
+	if next_idx == _pattern_idx:
+		next_idx = (next_idx + 1) % pats.size()
+	_pattern_idx = next_idx
+	var pat: Dictionary = pats[next_idx]
+	_winner = int(pat["winner"])
+	_events = []
+	var prev: Vector2 = Vector2.ZERO
+	var first: bool = true
+	for ev in pat["events"]:
+		var actor: int = int(ev[0])
+		var pose: String = str(ev[1])
+		var to: Vector2 = pat["floor"] if actor < 0 else _contact_point(actor, pose)
+		if first:
+			# 서브 시작점: 서버 손 위에서 살짝 토스된 위치
+			prev = to + Vector2(0, -16.0)
+			first = false
+		_events.append({
+			"actor": actor, "pose": pose, "dur": float(ev[2]),
+			"arc": float(ev[3]), "impact": str(ev[4]),
+			"from": prev, "to": to,
+		})
+		prev = to
+	_event_idx = 0
+	_event_t = 0.0
+	_phase = "rally"
+	_ball_trail.clear()
+	_ball_pos = _events[0]["from"]
+
+
+func _advance(dt: float) -> void:
+	_t += dt
+	if _impact_t > 0.0:
+		_impact_t = maxf(0.0, _impact_t - dt)
+	_trail_timer += dt
+	if _trail_timer >= 0.045:
+		_trail_timer = 0.0
+		_ball_trail.push_front(_ball_pos)
+		if _ball_trail.size() > 7:
+			_ball_trail.pop_back()
+
+	if _phase == "rally":
+		var ev: Dictionary = _events[_event_idx]
+		_event_t += dt
+		var u: float = clampf(_event_t / float(ev["dur"]), 0.0, 1.0)
+		# 느리고 부드럽게: easeInOut
+		var e: float = u * u * (3.0 - 2.0 * u)
+		var from_p: Vector2 = ev["from"]
+		var to_p: Vector2 = ev["to"]
+		_ball_pos = from_p.lerp(to_p, e)
+		_ball_pos.y -= sin(e * PI) * float(ev["arc"])
+		if u >= 1.0:
+			_ball_pos = to_p
+			var imp: String = str(ev["impact"])
+			if imp != "":
+				_impact_text = imp
+				_impact_t = 0.95
+				_impact_pos = to_p + Vector2(0, -34.0)
+			_event_idx += 1
+			_event_t = 0.0
+			if _event_idx >= _events.size():
+				_score[_winner] += 1
+				if _score[0] >= 25 or _score[1] >= 25:
+					_score = [0, 0]
+				_phase = "cheer"
+				_phase_t = 0.0
+	elif _phase == "cheer":
+		_phase_t += dt
+		# 공은 바닥에서 살짝 바운드
+		_ball_pos.y = FLOOR_Y - 2.0 - absf(sin(_phase_t * 7.0)) * 10.0 * maxf(0.0, 1.0 - _phase_t)
+		if _phase_t >= 1.5:
+			_phase = "reset"
+			_phase_t = 0.0
+	else: # reset: 잠깐 숨 고르고 다음 랠리
+		_phase_t += dt
+		if _phase_t >= 0.55:
+			_start_next_rally()
 	queue_redraw()
 
 
-func _eo(x: float) -> float:
-	var c: float = clampf(x, 0.0, 1.0)
-	return 1.0 - pow(1.0 - c, 3.0)
+func _actor_pose(idx: int) -> String:
+	if _phase == "cheer":
+		var team: int = int(_players[idx]["team"])
+		if team == _winner:
+			return "block" if (idx % 2 == 0) else "set"
+		return "idle"
+	if _phase != "rally":
+		return "idle"
+	var ev: Dictionary = _events[_event_idx]
+	var u: float = clampf(_event_t / float(ev["dur"]), 0.0, 1.0)
+	# 공이 도착하기 직전부터 해당 선수가 포즈를 취한다
+	if int(ev["actor"]) == idx and u > 0.45:
+		return str(ev["pose"])
+	# 방금 친 선수는 잠깐 포즈 유지
+	if _event_idx > 0:
+		var prev_ev: Dictionary = _events[_event_idx - 1]
+		if int(prev_ev["actor"]) == idx and u < 0.35:
+			return str(prev_ev["pose"])
+	return "idle"
 
 
-func _seg(x: float, a: float, b: float) -> float:
-	return clampf((x - a) / (b - a), 0.0, 1.0)
+func _actor_jump(idx: int) -> float:
+	if _phase == "cheer":
+		if int(_players[idx]["team"]) == _winner:
+			return absf(sin(_t * 6.0 + float(_players[idx]["phase"]))) * 9.0
+		return 0.0
+	if _phase != "rally":
+		return 0.0
+	var ev: Dictionary = _events[_event_idx]
+	if int(ev["actor"]) != idx:
+		return 0.0
+	var pose: String = str(ev["pose"])
+	if pose != "spike" and pose != "block":
+		return 0.0
+	var u: float = clampf(_event_t / float(ev["dur"]), 0.0, 1.0)
+	# 도착 순간(u=1)에 최고점
+	return sin(clampf((u - 0.35) / 0.65, 0.0, 1.0) * PI * 0.5) * 32.0 if u > 0.35 else 0.0
 
 
 func _draw() -> void:
-	_draw_sky_and_court()
-	if mode == "spike":
-		_draw_spike_scene()
-	elif mode == "dig":
-		_draw_dig_scene()
-	else:
-		_draw_title_scene()
+	_draw_arena()
+	_draw_scoreboard()
+	# 뒷줄 먼저, 앞줄 나중 (Y 정렬)
+	var order: Array[int] = [0, 1, 2, 6, 7, 8, 3, 4, 5, 9, 10, 11]
+	for idx in order:
+		_draw_player(idx)
+	_draw_net_front()
+	_draw_ball_with_trail()
+	_draw_impact_text()
 
 
-func _draw_sky_and_court() -> void:
+func _draw_arena() -> void:
 	draw_rect(Rect2(-16, -16, 672, 392), SKY)
-	draw_rect(Rect2(-16, -16, 672, 90), SKY_DEEP)
-	for i in range(4):
-		var cx: float = fmod(float(i * 173) + _t * 6.0, 720.0) - 40.0
-		var cy: float = 34.0 + float((i * 37) % 70)
-		var cc: Color = Color(1, 1, 1, 0.5)
-		# 구름도 작은 셀로 계단지게
-		for r in range(4):
-			var w: float = 46.0 - absf(float(r) - 1.5) * 12.0
-			draw_rect(Rect2(cx + (46.0 - w) * 0.5, cy + float(r) * 4.0, w, 4.0), cc)
-	draw_rect(Rect2(-16, FLOOR_Y, 672, 114), COURT)
-	draw_rect(Rect2(-16, FLOOR_Y, 672, 5), COURT_DARK)
-	for i in range(5):
-		var by: float = FLOOR_Y + 18.0 + float(i * 18)
-		draw_rect(Rect2(-16, by, 672, 3), Color(COURT_DARK.r, COURT_DARK.g, COURT_DARK.b, 0.45))
+	draw_rect(Rect2(-16, -16, 672, 84), SKY_DEEP)
+	# 관중석 점묘 (상단 양옆, 제목 아래)
+	for i in range(90):
+		var cx: float = 18.0 + float((i * 67) % 604)
+		var cy: float = 96.0 + float((i * 23) % 26)
+		if cx > 210.0 and cx < 430.0:
+			continue
+		var cc: Color = [Color("#FFFFFF"), Color("#FFD166"), Color("#FF8FA3"), Color("#A5D8FF")][i % 4]
+		cc.a = 0.55
+		draw_rect(Rect2(cx, cy, 5.0, 5.0), cc)
+	# 코트 바닥 (원근 사다리꼴)
+	var court_pts: PackedVector2Array = PackedVector2Array([
+		Vector2(56, 196), Vector2(584, 196), Vector2(624, 272), Vector2(16, 272),
+	])
+	draw_colored_polygon(court_pts, COURT)
+	draw_line(Vector2(56, 196), Vector2(584, 196), COURT_DARK, 4.0)
 	# 우드 결
-	for i in range(26):
-		var gx: float = float((i * 61) % 640)
-		var gy: float = FLOOR_Y + 10.0 + float((i * 29) % 78)
-		draw_rect(Rect2(gx, gy, 22.0 + float(i % 3) * 9.0, 1.6), Color(0.72, 0.46, 0.18, 0.35))
-	draw_line(Vector2(30, FLOOR_Y + 34), Vector2(610, FLOOR_Y + 34), Color.WHITE, 3.0)
-	draw_line(Vector2(120, 360), Vector2(196, FLOOR_Y + 34), Color.WHITE, 3.0)
-	draw_line(Vector2(520, 360), Vector2(444, FLOOR_Y + 34), Color.WHITE, 3.0)
-	draw_line(Vector2(320, FLOOR_Y + 34), Vector2(320, 360), Color(1, 1, 1, 0.7), 2.0)
+	for i in range(22):
+		var gx: float = 40.0 + float((i * 83) % 560)
+		var gy: float = 206.0 + float((i * 31) % 58)
+		draw_rect(Rect2(gx, gy, 26.0, 1.8), Color(0.72, 0.46, 0.18, 0.35))
+	# 코트 라인: 센터/어택 라인/사이드
+	draw_line(Vector2(320, 196), Vector2(320, 272), Color.WHITE, 3.0)
+	draw_line(Vector2(218, 196), Vector2(202, 272), Color(1, 1, 1, 0.75), 2.5)
+	draw_line(Vector2(422, 196), Vector2(438, 272), Color(1, 1, 1, 0.75), 2.5)
+	draw_line(Vector2(56, 196), Vector2(16, 272), Color.WHITE, 3.0)
+	draw_line(Vector2(584, 196), Vector2(624, 272), Color.WHITE, 3.0)
+	draw_line(Vector2(16, 272), Vector2(624, 272), Color.WHITE, 3.0)
+	# 네트 뒷면 (선수 뒤에 깔리는 부분)
+	_draw_net_mesh(0.35)
 
 
-# ---------- 고밀도 픽셀 캐릭터 ----------
-# parts: [a:Vector2, b:Vector2, r:float, col:Color] 캡슐 목록 (뒤->앞 순서)
-func _raster_parts(parts: Array, origin: Vector2) -> void:
-	var mn: Vector2 = Vector2(1e9, 1e9)
-	var mx: Vector2 = Vector2(-1e9, -1e9)
-	for p in parts:
-		var a: Vector2 = p[0]
-		var b: Vector2 = p[1]
-		var r: float = p[2]
-		mn = mn.min(a - Vector2(r, r)).min(b - Vector2(r, r))
-		mx = mx.max(a + Vector2(r, r)).max(b + Vector2(r, r))
-	var y: float = floorf(mn.y / CELL) * CELL
-	while y <= mx.y:
-		var x: float = floorf(mn.x / CELL) * CELL
-		while x <= mx.x:
-			var pt: Vector2 = Vector2(x + CELL * 0.5, y + CELL * 0.5)
-			var col: Color = Color(0, 0, 0, 0)
-			for p in parts:
-				var a: Vector2 = p[0]
-				var b: Vector2 = p[1]
-				var r: float = p[2]
-				var ab: Vector2 = b - a
-				var tt: float = 0.0
-				if ab.length_squared() > 0.01:
-					tt = clampf((pt - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
-				var near: Vector2 = a + ab * tt
-				var d: float = pt.distance_to(near)
-				if d <= r:
-					var base: Color = p[3]
-					if d > r - 1.7:
-						col = NAVY
-					else:
-						# 좌상단 광원 음영: 중심선 기준 좌우/상하
-						var side: float = clampf((pt.x - near.x) / maxf(r, 1.0), -1.0, 1.0)
-						var top: float = clampf((near.y - pt.y) / maxf(r, 1.0), -1.0, 1.0)
-						var f: float = side * 0.10 - top * 0.07
-						col = base.darkened(clampf(f, -0.16, 0.22)) if f > 0.0 else base.lightened(clampf(-f, 0.0, 0.16))
-			if col.a > 0.0:
-				draw_rect(Rect2(origin.x + x, origin.y + y, CELL, CELL), col)
-			x += CELL
-		y += CELL
+func _draw_net_mesh(alpha: float) -> void:
+	var top_y: float = NET_TOP
+	var bot_y: float = 196.0
+	# 네트 상단 흰 테이프
+	draw_rect(Rect2(NET_X - 3.0, top_y, 6.0, 7.0), Color(1, 1, 1, alpha + 0.35))
+	# 격자
+	for i in range(7):
+		var gy: float = top_y + 10.0 + float(i) * 9.0
+		draw_line(Vector2(NET_X - 3.0, gy), Vector2(NET_X + 3.0, gy), Color(1, 1, 1, alpha), 1.4)
+	draw_line(Vector2(NET_X, top_y), Vector2(NET_X, bot_y), Color(1, 1, 1, alpha), 1.4)
 
 
-func _px(origin: Vector2, lx: float, ly: float, w: float, h: float, col: Color) -> void:
-	draw_rect(Rect2(origin.x + lx, origin.y + ly, w, h), col)
+func _draw_net_front() -> void:
+	# 네트 기둥 + 안테나 (선수 앞)
+	draw_rect(Rect2(NET_X - 2.5, NET_TOP - 4.0, 5.0, FLOOR_Y - NET_TOP + 14.0), NAVY)
+	draw_rect(Rect2(NET_X - 1.5, NET_TOP - 22.0, 3.0, 20.0), Color("#FF3B30"))
+	draw_rect(Rect2(NET_X - 1.5, NET_TOP - 14.0, 3.0, 5.0), Color.WHITE)
+	_draw_net_mesh(0.85)
 
 
-# 관절 좌표로 캐릭터 조립. o=발밑 원점, 좌표는 로컬(위쪽 음수)
-# 스파이크/디그/타이틀 모두 이 한 캐릭터를 쓴다 (같은 디자인/셀 밀도/음영).
-func _character(o: Vector2, hip: Vector2, sho: Vector2, head: Vector2,
-		hand_f: Vector2, elbow_f: Vector2, hand_b: Vector2, elbow_b: Vector2,
-		knee_f: Vector2, foot_f: Vector2, knee_b: Vector2, foot_b: Vector2,
-		pony_sway: float, shadow_scale: float = 1.0) -> void:
-	# 그림자 (점프 높이에 따라 작아지고 옅어짐)
-	var sh: PackedVector2Array = PackedVector2Array()
-	for i in range(24):
-		var a: float = TAU * float(i) / 24.0
-		sh.append(Vector2(o.x, FLOOR_Y + 30.0) + Vector2(cos(a) * 40.0 * shadow_scale, sin(a) * 7.5 * shadow_scale))
-	draw_colored_polygon(sh, Color(0.35, 0.2, 0.05, 0.26 * shadow_scale))
-	var jersey: Color = CORAL
-	var parts: Array = []
-	# 포니테일 (뒤)
-	var pony_tip: Vector2 = head + Vector2(-34.0 + pony_sway, 6.0)
-	parts.append([head + Vector2(-10, -12), head + Vector2(-26, -8 + pony_sway * 0.4), 8.5, HAIR])
-	parts.append([head + Vector2(-24, -8 + pony_sway * 0.4), pony_tip, 6.0, HAIR])
-	parts.append([pony_tip, pony_tip + Vector2(-8, 7), 3.6, HAIR])
-	# 뒷팔 (소매+피부, 팔꿈치 포함) / 뒷다리
-	parts.append([sho + Vector2(-3, 3), elbow_b, 6.2, jersey.darkened(0.18)])
-	parts.append([elbow_b, hand_b, 5.6, SKIN])
-	parts.append([hand_b, hand_b + Vector2(3, 1), 5.0, SKIN])
-	parts.append([hip + Vector2(-3, 2), knee_b, 7.6, SKIN])
-	parts.append([knee_b, foot_b, 6.0, SKIN])
-	# 앞다리
-	parts.append([hip + Vector2(4, 2), knee_f, 7.8, SKIN])
-	parts.append([knee_f, foot_f, 6.2, SKIN])
-	# 쇼츠 + 다리 밴드
-	parts.append([hip + Vector2(-4, -3), hip + Vector2(6, 5), 11.5, NAVY])
-	parts.append([hip.lerp(knee_f, 0.30), hip.lerp(knee_f, 0.42), 8.6, NAVY])
-	parts.append([hip.lerp(knee_b, 0.30), hip.lerp(knee_b, 0.42), 8.4, NAVY])
-	# 목 + 몸통 유니폼
-	parts.append([sho + Vector2(2, -4), head + Vector2(0, 10), 6.0, SKIN])
-	parts.append([hip, sho, 14.5, jersey])
-	parts.append([sho + Vector2(-2, -2), sho + Vector2(5, 3), 12.5, jersey])
-	# 앞팔 (소매+피부)
-	parts.append([sho + Vector2(4, 2), elbow_f, 6.4, jersey.darkened(0.12)])
-	parts.append([elbow_f, hand_f, 5.8, SKIN])
-	parts.append([hand_f, hand_f + Vector2(3, 1), 5.2, SKIN])
-	# 머리: 뒷머리 덩어리 -> 얼굴 -> 앞머리
-	parts.append([head + Vector2(-3, -4), head + Vector2(-3, -4), 18.5, HAIR])
-	parts.append([head + Vector2(2, 2), head + Vector2(2, 2), 15.5, SKIN])
-	parts.append([head + Vector2(-13, -13), head + Vector2(11, -15), 8.0, HAIR])
-	parts.append([head + Vector2(-15, -6), head + Vector2(-14, 10), 5.5, HAIR])
-	_raster_parts(parts, o)
-	# ---- 디테일 오버레이 ----
-	# 머리결
-	for i in range(5):
-		var hx: float = head.x - 12.0 + float(i) * 5.5
-		draw_line(o + Vector2(hx, head.y - 17.0), o + Vector2(hx + 3.0, head.y - 6.0), HAIR.lightened(0.28), 1.6)
-	draw_line(o + head + Vector2(-24, -11), o + pony_tip + Vector2(2, -2), HAIR.lightened(0.25), 1.8)
-	_px(o, head.x - 13.5, head.y - 14.5, 5.0, 3.2, Color("#FFD166")) # 헤어핀
-	_px(o, head.x - 8.0, head.y + 3.0, 3.4, 4.6, SKIN.darkened(0.08)) # 귀
-	# 얼굴: 눈(하이라이트 포함)/입/볼터치
-	for ex in [head.x + 1.0, head.x + 10.5]:
-		_px(o, ex, head.y - 1.0, 3.0, 5.4, NAVY)
-		_px(o, ex + 0.6, head.y - 0.2, 1.3, 1.6, Color.WHITE)
-	_px(o, head.x + 5.0, head.y + 7.5, 4.6, 1.8, Color("#B8543F"))
-	_px(o, head.x - 3.0, head.y + 5.0, 5.0, 2.6, Color(1, 0.62, 0.55, 0.55))
-	_px(o, head.x + 12.5, head.y + 5.0, 4.4, 2.6, Color(1, 0.62, 0.55, 0.55))
-	# 유니폼 디테일은 몸통 축 기준으로 배치 (다이빙/점프 자세에서도 따라감)
-	var torso: Vector2 = (sho - hip).normalized()
-	var perp: Vector2 = Vector2(-torso.y, torso.x)
-	var mid: Vector2 = hip.lerp(sho, 0.55)
-	draw_line(o + sho - perp * 9.0 - torso * 4.0, o + sho + perp * 10.0 - torso * 4.0, Color.WHITE, 2.6)
-	for i in range(3):
-		var wp: Vector2 = hip.lerp(sho, 0.30 + float(i) * 0.20)
-		draw_line(o + wp - perp * 9.0, o + wp - perp * 2.0 + torso * 3.0, jersey.darkened(0.30), 1.6)
-	var num: Array = ["111", "001", "010", "010", "010"]
-	for ry in range(5):
-		for rx in range(3):
-			if num[ry][rx] == "1":
-				var np: Vector2 = mid + perp * (2.0 + float(rx) * 2.6) + torso * (8.0 - float(ry) * 2.6)
-				_px(o, np.x, np.y, 2.6, 2.6, Color.WHITE)
-	# 무릎보호대 양쪽 + 양말 + 신발(줄무늬)
-	_px(o, knee_f.x - 5.5, knee_f.y - 3.0, 11.0, 6.5, NAVY)
-	_px(o, knee_b.x - 5.5, knee_b.y - 3.0, 11.0, 6.5, NAVY)
-	_px(o, foot_f.x - 4.0, foot_f.y - 7.0, 8.0, 4.0, Color.WHITE)
-	_px(o, foot_b.x - 4.0, foot_b.y - 7.0, 8.0, 4.0, Color.WHITE)
-	for f in [foot_f, foot_b]:
-		_px(o, f.x - 6.0, f.y - 3.4, 15.0, 4.6, Color.WHITE)
-		_px(o, f.x - 6.0, f.y + 0.4, 15.0, 2.2, CORAL)
-		_px(o, f.x + 1.0, f.y - 3.4, 2.4, 4.6, NAVY)
-		_px(o, f.x + 5.0, f.y - 3.4, 2.4, 4.6, NAVY)
+func _draw_player(idx: int) -> void:
+	var p: Dictionary = _players[idx]
+	var pos: Vector2 = p["pos"]
+	var pose: String = _actor_pose(idx)
+	var jump: float = _actor_jump(idx)
+	var bob: float = sin(_t * 2.6 + float(p["phase"])) * 1.6 if pose == "idle" else 0.0
+	var draw_pos: Vector2 = pos + Vector2(0, -jump + bob)
+	# 디그 슬라이딩 자국
+	if pose == "dig":
+		var dir_x: float = p["dir"]
+		draw_line(pos - Vector2(dir_x * 26.0, 0), pos + Vector2(dir_x * 10.0, 0), Color(1, 1, 1, 0.6), 3.5)
+	CourtRendererScript.draw_sd_character_sprite(
+		self, draw_pos,
+		p["jersey"], p["shadow"], p["trim"], NAVY,
+		p["skin"], p["hair"], float(p["dir"]), pose,
+		float(p["scale"]), int(p["hair_style"]), int(p["accessory"]),
+		_t + float(p["phase"]), true, -1, 1.0, {}
+	)
+	# 등번호 (가슴 작은 숫자)
+	if _font == null:
+		_font = get_theme_default_font()
+	var num_txt: String = str(int(p["num"]))
+	var num_pos: Vector2 = draw_pos + Vector2(-4.0, -7.0 * float(p["scale"]))
+	draw_string(_font, num_pos + Vector2(1, 1), num_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0, 0, 0, 0.45))
+	draw_string(_font, num_pos, num_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE)
 
 
-# ---------- 포즈 (스파이크/디그/타이틀 공유) ----------
-func _mk_pose(o: Vector2, hip: Vector2, sho: Vector2, head: Vector2,
-		hf: Vector2, ef: Vector2, hb: Vector2, eb: Vector2,
-		kf: Vector2, ff: Vector2, kb: Vector2, fb: Vector2,
-		pony: float, shadow: float = 1.0) -> Dictionary:
-	return {"o": o, "hip": hip, "sho": sho, "head": head, "hf": hf, "ef": ef,
-		"hb": hb, "eb": eb, "kf": kf, "ff": ff, "kb": kb, "fb": fb,
-		"pony": pony, "shadow": shadow}
+func _draw_scoreboard() -> void:
+	if _font == null:
+		_font = get_theme_default_font()
+	for team in range(2):
+		var x: float = 22.0 if team == 0 else 556.0
+		var pal_col: Color = _players[team * 6]["jersey"]
+		draw_rect(Rect2(x, 100, 62, 30), Color(0.07, 0.10, 0.18, 0.82))
+		draw_rect(Rect2(x, 100, 62, 5), pal_col)
+		var label: String = "HOME" if team == 0 else "AWAY"
+		draw_string(_font, Vector2(x + 6, 118), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1, 1, 1, 0.75))
+		draw_string(_font, Vector2(x + 34, 126), str(_score[team]), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
 
 
-func _lerp_pose(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
-	var out: Dictionary = {}
-	for key in a.keys():
-		if a[key] is Vector2:
-			out[key] = (a[key] as Vector2).lerp(b[key] as Vector2, k)
-		else:
-			out[key] = lerpf(float(a[key]), float(b[key]), k)
-	return out
+func _draw_ball_with_trail() -> void:
+	# 궤적 잔상
+	for i in range(_ball_trail.size()):
+		var tp: Vector2 = _ball_trail[i]
+		var a: float = 0.20 - float(i) * 0.026
+		if a <= 0.0:
+			continue
+		draw_circle(tp, 8.5 - float(i) * 0.9, Color(1, 1, 1, a))
+	# 속도선 (빠른 구간)
+	if _phase == "rally":
+		var ev: Dictionary = _events[_event_idx]
+		var vel: Vector2 = (ev["to"] as Vector2) - (ev["from"] as Vector2)
+		if vel.length() > 150.0:
+			var dir_v: Vector2 = vel.normalized()
+			for i in range(3):
+				var off: Vector2 = Vector2(-dir_v.y, dir_v.x) * (float(i) - 1.0) * 7.0
+				draw_line(_ball_pos + off - dir_v * 30.0, _ball_pos + off - dir_v * 13.0, Color(1, 1, 1, 0.55), 2.4)
+	_draw_pixel_volleyball(_ball_pos, 13.5, _t * 5.0)
 
 
-func _draw_pose(p: Dictionary) -> void:
-	_character(p["o"], p["hip"], p["sho"], p["head"], p["hf"], p["ef"],
-		p["hb"], p["eb"], p["kf"], p["ff"], p["kb"], p["fb"],
-		float(p["pony"]), float(p["shadow"]))
-
-
-func _pose_ready(o: Vector2, bob: float = 0.0) -> Dictionary:
-	return _mk_pose(o, Vector2(0, -50 + bob), Vector2(7, -82 + bob), Vector2(11, -104 + bob),
-		Vector2(30, -52 + bob), Vector2(20, -66 + bob), Vector2(-25, -58 + bob), Vector2(-16, -70 + bob),
-		Vector2(15, -25), Vector2(13, -2), Vector2(-14, -26), Vector2(-18, -2), sin(_t * 2.4) * 2.0)
-
-
-func _pose_dig(d: float) -> Dictionary:
-	# 준비 자세 -> 수평 다이빙 자세 보간 (디그/타이틀 정착 공용)
-	var o: Vector2 = Vector2(196.0 + d * 58.0, FLOOR_Y + 28)
-	return _mk_pose(o,
-		Vector2(0, -50).lerp(Vector2(-6, -26), d),
-		Vector2(8, -80).lerp(Vector2(34, -30), d),
-		Vector2(12, -102).lerp(Vector2(56, -38), d),
-		Vector2(34, -46).lerp(Vector2(96, -18), d),
-		Vector2(24, -62).lerp(Vector2(66, -24), d),
-		Vector2(-24, -62).lerp(Vector2(30, -8), d),
-		Vector2(-14, -74).lerp(Vector2(6, -18), d),
-		Vector2(16, -25).lerp(Vector2(-34, -18), d),
-		Vector2(12, -2).lerp(Vector2(-66, -26), d),
-		Vector2(-14, -27).lerp(Vector2(-38, -30), d),
-		Vector2(-18, -2).lerp(Vector2(-74, -12), d),
-		-d * 8.0 + sin(_t * 8.0) * 2.0)
-
-
-func _pose_spike(u: float) -> Dictionary:
-	# 디그와 같은 캐릭터로 다시 그린 스파이크:
-	# 준비 -> 웅크림 -> 도움닫기 -> 점프(팔 뒤로 젖힘) -> 타격 -> 팔로스루 -> 착지 -> 회복
-	var y: float = FLOOR_Y + 28
-	var keys: Array = [
-		[0.00, _mk_pose(Vector2(204, y), Vector2(0, -50), Vector2(7, -82), Vector2(11, -104),
-			Vector2(30, -52), Vector2(20, -66), Vector2(-25, -58), Vector2(-16, -70),
-			Vector2(15, -25), Vector2(13, -2), Vector2(-14, -26), Vector2(-18, -2), 0.0)],
-		[0.18, _mk_pose(Vector2(212, y), Vector2(-3, -40), Vector2(10, -68), Vector2(15, -90),
-			Vector2(28, -38), Vector2(16, -54), Vector2(-30, -44), Vector2(-18, -58),
-			Vector2(20, -20), Vector2(14, -2), Vector2(-16, -20), Vector2(-20, -2), 2.0)],
-		[0.30, _mk_pose(Vector2(226, y), Vector2(0, -54), Vector2(9, -86), Vector2(13, -108),
-			Vector2(-24, -96), Vector2(-8, -92), Vector2(28, -64), Vector2(16, -76),
-			Vector2(24, -28), Vector2(28, -6), Vector2(-18, -30), Vector2(-30, -14), -6.0, 0.9)],
-		[0.38, _mk_pose(Vector2(234, y), Vector2(2, -122), Vector2(8, -154), Vector2(13, -176),
-			Vector2(-18, -188), Vector2(2, -176), Vector2(34, -126), Vector2(20, -140),
-			Vector2(18, -92), Vector2(8, -64), Vector2(-12, -96), Vector2(-28, -76), -10.0, 0.55)],
-		[0.42, _mk_pose(Vector2(234, y), Vector2(4, -124), Vector2(12, -156), Vector2(17, -178),
-			Vector2(52, -198), Vector2(34, -182), Vector2(30, -122), Vector2(18, -138),
-			Vector2(20, -94), Vector2(12, -66), Vector2(-10, -98), Vector2(-24, -78), -8.0, 0.52)],
-		[0.52, _mk_pose(Vector2(238, y), Vector2(6, -106), Vector2(16, -136), Vector2(22, -158),
-			Vector2(48, -132), Vector2(36, -150), Vector2(24, -106), Vector2(14, -122),
-			Vector2(22, -78), Vector2(16, -48), Vector2(-8, -82), Vector2(-22, -58), -4.0, 0.65)],
-		[0.70, _mk_pose(Vector2(242, y), Vector2(2, -42), Vector2(12, -72), Vector2(17, -94),
-			Vector2(38, -52), Vector2(26, -64), Vector2(-24, -50), Vector2(-14, -62),
-			Vector2(20, -21), Vector2(16, -2), Vector2(-15, -21), Vector2(-19, -2), 3.0)],
-		[0.86, _mk_pose(Vector2(232, y), Vector2(0, -50), Vector2(7, -82), Vector2(11, -104),
-			Vector2(30, -52), Vector2(20, -66), Vector2(-25, -58), Vector2(-16, -70),
-			Vector2(15, -25), Vector2(13, -2), Vector2(-14, -26), Vector2(-18, -2), 0.0)],
-		[1.00, _mk_pose(Vector2(204, y), Vector2(0, -50), Vector2(7, -82), Vector2(11, -104),
-			Vector2(30, -52), Vector2(20, -66), Vector2(-25, -58), Vector2(-16, -70),
-			Vector2(15, -25), Vector2(13, -2), Vector2(-14, -26), Vector2(-18, -2), 0.0)],
-	]
-	for i in range(keys.size() - 1):
-		var a_u: float = keys[i][0]
-		var b_u: float = keys[i + 1][0]
-		if u >= a_u and u <= b_u:
-			var k: float = _seg(u, a_u, b_u)
-			k = k * k * (3.0 - 2.0 * k)
-			return _lerp_pose(keys[i][1], keys[i + 1][1], k)
-	return keys[keys.size() - 1][1]
-
-
-func _spike_contact() -> Vector2:
-	return Vector2(234, FLOOR_Y + 28) + Vector2(60, -202)
-
-
-func _spike_ball(u: float) -> Vector2:
-	var contact: Vector2 = _spike_contact()
-	if u < 0.42:
-		var tu: float = _eo(u / 0.42)
-		return Vector2(lerpf(372.0, contact.x, tu), lerpf(96.0, contact.y, tu) - sin(tu * PI) * 30.0)
-	if u < 0.56:
-		var su: float = _seg(u, 0.42, 0.56)
-		return contact.lerp(Vector2(492, FLOOR_Y + 20), su * su)
-	if u < 0.84:
-		var bu: float = _seg(u, 0.56, 0.84)
-		return Vector2(lerpf(492.0, 548.0, bu), FLOOR_Y + 20.0 - sin(bu * PI) * 54.0)
-	return Vector2(548, FLOOR_Y + 20)
-
-
-func _draw_spike_scene() -> void:
-	var u: float = fmod(_t, CYCLE) / CYCLE
-	# 도움닫기 속도선 / 착지 먼지 (디그의 속도선과 같은 언어)
-	if u > 0.20 and u < 0.40:
-		for i in range(3):
-			var ly: float = FLOOR_Y - 30.0 + float(i * 16)
-			draw_line(Vector2(150 - float(i * 10), ly), Vector2(150 + _seg(u, 0.20, 0.40) * 60.0, ly), Color(1, 1, 1, 0.5), 2.6)
-	if u > 0.68 and u < 0.86:
-		var du: float = _seg(u, 0.68, 0.86)
-		for i in range(5):
-			var dx: float = 242.0 + (float(i) - 2.0) * (10.0 + du * 16.0)
-			draw_circle(Vector2(dx, FLOOR_Y + 30.0 - du * 6.0), 3.5 + du * 4.0, Color(1, 1, 1, (1.0 - du) * 0.5))
-	_draw_pose(_pose_spike(u))
-
-	var r: float = 18.0
-	var contact: Vector2 = _spike_contact()
-	var ball: Vector2 = _spike_ball(u)
-	if u >= 0.42 and u < 0.56:
-		var su: float = _seg(u, 0.42, 0.56)
-		for k in range(1, 5):
-			var pu: float = maxf(0.0, su - float(k) * 0.11)
-			_draw_pixel_volleyball(_spike_ball(0.42 + pu * 0.14), r * (1.0 - float(k) * 0.13), _t * 6.0, 0.30 - float(k) * 0.06)
-		_draw_impact_star(contact, su)
-	elif u >= 0.56 and u < 0.63:
-		_draw_impact_star(Vector2(492, FLOOR_Y + 22), _seg(u, 0.56, 0.63))
-	_draw_pixel_volleyball(ball, r, _t * 6.0, 1.0)
-
-
-func _draw_dig_scene() -> void:
-	# 강타 -> 몸 완전히 던지는 다이빙 디그(수평 몸/한 손 뻗기/슬라이딩)
-	# -> 공이 높이 튀어 화면 중앙에 박히고 링과 함께 머묾 (로딩 연출)
-	var u: float = fmod(_t, CYCLE) / CYCLE
-	var dive: float = _eo(_seg(u, 0.26, 0.40)) # 0=준비 1=수평 다이빙
-	var recover: float = _seg(u, 0.88, 1.0)
-	var d: float = dive * (1.0 - recover)
-	var o: Vector2 = Vector2(196.0 + d * 58.0, FLOOR_Y + 28) # 슬라이딩 자국 기준점
-	# 슬라이딩 자국 + 속도선
-	if d > 0.25:
-		draw_rect(Rect2(178, FLOOR_Y + 31, d * 120.0, 4.5), Color(1, 1, 1, 0.55))
-		draw_rect(Rect2(186, FLOOR_Y + 37, d * 92.0, 3.0), Color(1, 1, 1, 0.35))
-		for i in range(4):
-			var ly: float = FLOOR_Y - 34.0 + float(i * 13)
-			draw_line(Vector2(150 - float(i * 9), ly), Vector2(150 + d * 74.0, ly), Color(1, 1, 1, 0.55), 2.6)
-	_draw_pose(_pose_dig(d))
-
-	var r: float = 18.0
-	var hands: Vector2 = o + Vector2(100, -20)
-	var center: Vector2 = Vector2(320, 138)
-	var ball: Vector2
-	if u < 0.40:
-		var fu: float = u / 0.40
-		ball = Vector2(572, 66).lerp(hands, fu * fu)
-		for k in range(1, 5):
-			var pu: float = maxf(0.0, fu - float(k) * 0.10)
-			var pp: Vector2 = Vector2(572, 66).lerp(hands, pu * pu)
-			_draw_pixel_volleyball(pp, r * (1.0 - float(k) * 0.13), -_t * 7.0, 0.30 - float(k) * 0.06)
-	elif u < 0.62:
-		# 디그 성공: 공이 높이 튀어 중앙으로
-		var du: float = _seg(u, 0.40, 0.62)
-		ball = hands.lerp(center, _eo(du))
-		ball.y -= sin(du * PI) * 66.0
-		if u < 0.52:
-			_draw_impact_star(hands, _seg(u, 0.40, 0.52))
-	else:
-		# 중앙에 박힘: 살짝 눌렸다 자리잡고 링/균열과 함께 펄스
-		var eu: float = _seg(u, 0.62, 0.72)
-		var squash: float = sin(eu * PI) * 0.16
-		ball = center + Vector2(0, sin(_t * 3.2) * 2.0)
-		if eu < 1.0:
-			_draw_impact_star(center, eu)
-		# 박힌 자리 링 2겹 (로딩 펄스)
-		for ring in range(2):
-			var rp: float = fmod(_t * 0.55 + float(ring) * 0.5, 1.0)
-			var rr: float = r + 6.0 + rp * 30.0
-			draw_arc(ball, rr, 0.0, TAU, 48, Color(1, 1, 1, (1.0 - rp) * 0.65), 3.0)
-		# 균열선
-		for k in range(6):
-			var ka: float = TAU * float(k) / 6.0 + 0.4
-			var kd: Vector2 = Vector2(cos(ka), sin(ka))
-			draw_line(ball + kd * (r + 2.0), ball + kd * (r + 11.0), Color(1, 1, 1, 0.8), 2.4)
-		_draw_pixel_volleyball(ball, r * (1.0 + squash), -2.2, 1.0)
+func _draw_impact_text() -> void:
+	if _impact_t <= 0.0 or _impact_text == "":
 		return
-	_draw_pixel_volleyball(ball, r, -_t * 7.0, 1.0)
-
-
-func _dig_ball(u: float) -> Vector2:
-	var hands: Vector2 = Vector2(254.0, FLOOR_Y + 28) + Vector2(100, -20)
-	if u < 0.40:
-		var fu: float = u / 0.40
-		return Vector2(572, 66).lerp(hands, fu * fu)
-	if u < 0.62:
-		var du: float = _seg(u, 0.40, 0.62)
-		var b: Vector2 = hands.lerp(Vector2(320, 138), _eo(du))
-		b.y -= sin(du * PI) * 66.0
-		return b
-	return Vector2(320, 138)
-
-
-func _draw_title_scene() -> void:
-	# 로딩 끝 장면에서 같은 캐릭터/공이 타이틀 구도로 정착한다.
-	# 정착 후: 왼쪽 준비 자세 캐릭터(잔잔한 바운스) + 오른쪽 박힌 공(펄스 링).
-	var k: float = _settle * _settle * (3.0 - 2.0 * _settle)
-	var bob: float = sin(_t * 1.6) * 3.0
-	var title_pose: Dictionary = _pose_ready(Vector2(148, FLOOR_Y + 28), bob)
-	# 한 손을 살짝 들어 인사하는 타이틀 포즈
-	title_pose["hf"] = Vector2(34, -118 + bob + sin(_t * 2.6) * 4.0)
-	title_pose["ef"] = Vector2(24, -96 + bob)
-	var title_ball: Vector2 = Vector2(502, 172 + bob)
-	var pose: Dictionary = title_pose
-	var ball: Vector2 = title_ball
-	var ball_r: float = 34.0
-	if k < 1.0 and _carry_mode == "spike":
-		pose = _lerp_pose(_pose_spike(_carry_u), title_pose, k)
-		ball = _spike_ball(_carry_u).lerp(title_ball, k)
-		ball_r = lerpf(18.0, 34.0, k)
-	elif k < 1.0 and _carry_mode == "dig":
-		var d0: float = _eo(_seg(_carry_u, 0.26, 0.40)) * (1.0 - _seg(_carry_u, 0.88, 1.0))
-		pose = _lerp_pose(_pose_dig(d0), title_pose, k)
-		ball = _dig_ball(_carry_u).lerp(title_ball, k)
-		ball_r = lerpf(18.0, 34.0, k)
-	_draw_pose(pose)
-	# 박힌 공의 펄스 링/균열 (디그 로딩과 같은 연출 언어, 정착할수록 또렷해짐)
-	for ring in range(2):
-		var rp: float = fmod(_t * 0.55 + float(ring) * 0.5, 1.0)
-		var rr: float = ball_r + 6.0 + rp * 26.0
-		draw_arc(ball, rr, 0.0, TAU, 48, Color(1, 1, 1, (1.0 - rp) * 0.55 * k), 3.0)
-	for kk in range(6):
-		var ka: float = TAU * float(kk) / 6.0 + 0.4
+	if _font == null:
+		_font = get_theme_default_font()
+	var u: float = 1.0 - _impact_t / 0.95
+	var scale_pop: float = 1.0 + sin(minf(u * 3.0, 1.0) * PI) * 0.35
+	var font_size: int = int(26.0 * scale_pop)
+	var alpha: float = clampf(_impact_t / 0.35, 0.0, 1.0)
+	var pos: Vector2 = _impact_pos + Vector2(0, -u * 18.0)
+	var w: float = _font.get_string_size(_impact_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var col: Color = Color("#FFD166")
+	col.a = alpha
+	draw_string(_font, pos + Vector2(-w * 0.5 + 2.0, 2.0), _impact_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(0.07, 0.10, 0.18, alpha))
+	draw_string(_font, pos + Vector2(-w * 0.5, 0.0), _impact_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, col)
+	# 임팩트 별
+	for k in range(8):
+		var ka: float = TAU * float(k) / 8.0 + u * 0.8
 		var kd: Vector2 = Vector2(cos(ka), sin(ka))
-		draw_line(ball + kd * (ball_r + 2.0), ball + kd * (ball_r + 10.0), Color(1, 1, 1, 0.7 * k), 2.4)
-	_draw_pixel_volleyball(ball, ball_r, _t * 0.7, 1.0)
+		var c: Color = Color(1, 1, 1, alpha * 0.9)
+		draw_line(pos + Vector2(0, -8) + kd * 16.0, pos + Vector2(0, -8) + kd * (24.0 + u * 14.0), c, 2.6)
 
 
-func _draw_impact_star(center: Vector2, u: float) -> void:
-	if u < 0.0 or u > 1.0:
-		return
-	var a: float = 1.0 - u
-	var sr: float = 12.0 + u * 36.0
-	draw_circle(center, 8.0 * a, Color(1, 1, 1, a))
-	for k in range(10):
-		var ka: float = TAU * float(k) / 10.0
-		var kd: Vector2 = Vector2(cos(ka), sin(ka))
-		draw_line(center + kd * 5.0, center + kd * sr, Color("#FFD166", a), 3.2)
-
-
-func _draw_pixel_volleyball(center: Vector2, r: float, spin: float, alpha: float) -> void:
-	# 셀 1.0px 고밀도: 패널 곡선 3밴드 + 솔기 + 음영 + 하이라이트
-	var step: float = 1.0 if r > 24.0 else 1.1
+func _draw_pixel_volleyball(center: Vector2, r: float, spin: float) -> void:
+	var step: float = 1.4
 	var ri: int = int(ceilf(r + step))
 	var cs: float = cos(spin)
 	var sn: float = sin(spin)
@@ -513,29 +466,20 @@ func _draw_pixel_volleyball(center: Vector2, r: float, spin: float, alpha: float
 			var dist: float = sqrt(px_c * px_c + py_c * py_c)
 			if dist <= r + 0.8:
 				var col: Color
-				if dist > r - 1.8:
+				if dist > r - 1.6:
 					col = NAVY
 				else:
 					var rx: float = (px_c * cs - py_c * sn) / maxf(1.0, r)
 					var ry: float = (px_c * sn + py_c * cs) / maxf(1.0, r)
 					var band: float = ry + rx * 0.45 + sin(rx * 2.6) * 0.16
-					var band2: float = rx - ry * 0.35 + cos(ry * 2.2) * 0.10
-					if absf(band + 0.30) < 0.045 or absf(band - 0.32) < 0.045 or absf(band2 + 0.55) < 0.04:
+					if absf(band + 0.30) < 0.06 or absf(band - 0.32) < 0.06:
 						col = NAVY
 					elif band < -0.30:
 						col = Color("#2B4C9B")
 					elif band > 0.32:
 						col = CORAL
-					elif band2 < -0.55:
-						col = Color("#2B4C9B")
 					else:
 						col = Color.WHITE
-					# 구면 음영 + 하이라이트
-					var shade: float = clampf((px_c / r) * 0.16 + (py_c / r) * 0.10, -0.18, 0.26)
-					col = col.darkened(shade) if shade > 0.0 else col.lightened(-shade)
-					if Vector2(px_c, py_c).distance_to(Vector2(-r * 0.38, -r * 0.42)) < r * 0.20:
-						col = col.lightened(0.35)
-				col.a = alpha
 				draw_rect(Rect2(roundf(center.x + x), roundf(center.y + y), step, step), col)
 			x += step
 		y += step
