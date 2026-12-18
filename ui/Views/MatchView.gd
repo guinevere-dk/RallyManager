@@ -1959,6 +1959,7 @@ func _record_career_match_result_and_exit(player_sets: int, opp_sets: int, playe
 
 	var e: MatchEngine = director.engine
 	var box_home: Array[Dictionary] = []
+	var box_away: Array[Dictionary] = []
 	var best_away: Dictionary = {}
 	var best_away_score: float = -1.0
 	var team_h: Dictionary = {"pts": 0, "atk_att": 0, "atk_kill": 0, "atk_err": 0, "rcv_att": 0, "rcv_good": 0, "rcv_err": 0, "blk": 0, "srv_ace": 0, "srv_err": 0, "dig_ok": 0}
@@ -1978,6 +1979,7 @@ func _record_career_match_result_and_exit(player_sets: int, opp_sets: int, playe
 		var ace_v: int = int(row_raw.get("srv_ace", 0))
 		var srv_err: int = int(row_raw.get("srv_err", 0))
 		var dig_v: int = int(row_raw.get("dig_ok", 0))
+		var ast_v: int = int(row_raw.get("ast", 0))
 		var is_away_p: bool = not (e.home_rot.starter_ids.has(pid) or e.home_rot.libero_id == pid or e.home_rot.bench_ids.has(pid))
 		var t_acc: Dictionary = team_a if is_away_p else team_h
 		t_acc["pts"] = int(t_acc["pts"]) + pts
@@ -2009,12 +2011,14 @@ func _record_career_match_result_and_exit(player_sets: int, opp_sets: int, playe
 			"srv_err": srv_err,
 			"err": atk_err + rcv_err + srv_err,
 			"dig_ok": dig_v,
+			"ast": ast_v,
 			"is_away": is_away_p,
 			"player_data": pd.duplicate(true)
 		}
 		if not is_away_p:
 			box_home.append(entry)
 		else:
+			box_away.append(entry)
 			var a_sc: float = float(pts) + float(blk_v + ace_v) * 0.5
 			if a_sc > best_away_score:
 				best_away_score = a_sc
@@ -2049,6 +2053,8 @@ func _record_career_match_result_and_exit(player_sets: int, opp_sets: int, playe
 		"was_five_set": (player_sets + opp_sets == 5),
 		"set_history": director.engine.set_history.duplicate(true),
 		"boxscore_home": box_home,
+		"boxscore_away": box_away,
+		"opp_id": _opp_id,
 		"team_stats_home": team_h,
 		"team_stats_away": team_a,
 		"mvp_player": mvp_p,

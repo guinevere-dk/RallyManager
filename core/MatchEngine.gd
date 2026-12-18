@@ -599,6 +599,8 @@ func simulate_single_rally() -> Dictionary:
 		else:
 			_stat_inc(spiker_id, "atk_kill")
 			_stat_inc(spiker_id, "pts")
+			if setter_id != "" and setter_id != spiker_id:
+				_stat_inc(setter_id, "ast")
 			var move_label: String = "A속공" if spiker_pos == "MB" else ("스트레이트" if is_straight else "스파이크")
 			_pending_choreography.append({
 				"type": "spike",
@@ -858,7 +860,7 @@ func _new_stat_row() -> Dictionary:
 	return {
 		"pts": 0, "atk_att": 0, "atk_kill": 0, "atk_err": 0,
 		"rcv_att": 0, "rcv_good": 0, "rcv_err": 0,
-		"blk": 0, "srv_ace": 0, "srv_err": 0, "dig_ok": 0
+		"blk": 0, "srv_ace": 0, "srv_err": 0, "dig_ok": 0, "ast": 0
 	}
 
 

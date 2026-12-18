@@ -293,6 +293,11 @@ func _normalize_roster_block(roster: Dictionary) -> void:
 			var stats: Dictionary = p["stats"] as Dictionary
 			for sk_var in stats.keys():
 				stats[sk_var] = int(stats[sk_var])
+		if p.has("growth") and typeof(p["growth"]) == TYPE_DICTIONARY:
+			var gr: Dictionary = p["growth"] as Dictionary
+			gr["xp"] = int(gr.get("xp", 0))
+			gr["level"] = maxi(1, int(gr.get("level", 1)))
+			gr["trend"] = str(gr.get("trend", "-"))
 		if p.has("appearance") and typeof(p["appearance"]) == TYPE_DICTIONARY:
 			var app: Dictionary = p["appearance"] as Dictionary
 			if app.has("hair"):

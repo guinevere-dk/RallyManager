@@ -385,6 +385,7 @@ func run_player_match_headless(state: Dictionary) -> Dictionary:
 	var opp_sets_v: int = a_sets if player_is_home else h_sets
 
 	var box_home: Array[Dictionary] = []
+	var box_away: Array[Dictionary] = []
 	var best_away: Dictionary = {}
 	var best_away_score: float = -1.0
 	var team_h: Dictionary = {"pts": 0, "atk_att": 0, "atk_kill": 0, "atk_err": 0, "rcv_att": 0, "rcv_good": 0, "rcv_err": 0, "blk": 0, "srv_ace": 0, "srv_err": 0, "dig_ok": 0}
@@ -406,6 +407,7 @@ func run_player_match_headless(state: Dictionary) -> Dictionary:
 		var ace_v: int = int(row_raw.get("srv_ace", 0))
 		var srv_err: int = int(row_raw.get("srv_err", 0))
 		var dig_v: int = int(row_raw.get("dig_ok", 0))
+		var ast_v: int = int(row_raw.get("ast", 0))
 		t_acc["pts"] = int(t_acc["pts"]) + pts
 		t_acc["atk_att"] = int(t_acc["atk_att"]) + atk_att
 		t_acc["atk_kill"] = int(t_acc["atk_kill"]) + atk_kill
@@ -435,12 +437,14 @@ func run_player_match_headless(state: Dictionary) -> Dictionary:
 			"srv_err": srv_err,
 			"err": atk_err + rcv_err + srv_err,
 			"dig_ok": dig_v,
+			"ast": ast_v,
 			"is_away": not is_player_p,
 			"player_data": pd.duplicate(true)
 		}
 		if is_player_p:
 			box_home.append(entry)
 		else:
+			box_away.append(entry)
 			var a_sc: float = float(pts) + float(blk_v + ace_v) * 0.5
 			if a_sc > best_away_score:
 				best_away_score = a_sc
@@ -476,6 +480,8 @@ func run_player_match_headless(state: Dictionary) -> Dictionary:
 		"was_five_set": (h_sets + a_sets == 5),
 		"set_history": sim_res.get("set_history", []),
 		"boxscore_home": box_home,
+		"boxscore_away": box_away,
+		"opp_id": opp_id,
 		"team_stats_home": team_h,
 		"team_stats_away": team_a,
 		"mvp_player": mvp_p
@@ -540,6 +546,7 @@ func settle_week_matches_and_finances(state: Dictionary, player_result: Dictiona
 		m["completed"] = true
 		m["set_score"] = "%d:%d" % [hs, as_val]
 		_apply_match_to_standings(league, h_id, a_id, hs, as_val)
+		_apply_growth_from_engine(hp, ap, ai_eng, hs > as_val)
 		ai_results.append({
 			"home_id": h_id,
 			"away_id": a_id,
@@ -849,6 +856,19 @@ func accumulate_match_stats(state: Dictionary, match_result: Dictionary) -> void
 	if box.is_empty():
 		return
 	var narr: Dictionary = state.get("narrative_and_analytics", {}) as Dictionary
+	# 이중 적립 방지: PostMatchView의 settled 플래그와 별개로, 경기 키를 state에 기록해
+	# 재진입/재호출/세이브 복원 시에도 시즌 스탯과 성장 XP가 두 번 쌓이지 않게 한다.
+	var meta_g: Dictionary = state.get("save_meta", {}) as Dictionary
+	var match_key: String = "%d:%d:%s:%s:%s" % [
+		int(meta_g.get("season", 1)), int(match_result.get("round", meta_g.get("week", 0))),
+		str(match_result.get("home_id", "")), str(match_result.get("away_id", "")),
+		"po" if bool(match_result.get("is_playoff", false)) else "reg"]
+	var applied: Dictionary = narr.get("growth_applied_matches", {}) as Dictionary
+	if bool(match_result.get("growth_applied", false)) or applied.has(match_key):
+		return
+	applied[match_key] = true
+	narr["growth_applied_matches"] = applied
+	match_result["growth_applied"] = true
 	var sstats: Dictionary = narr.get("season_player_stats", {}) as Dictionary
 	for row_var in box:
 		var row: Dictionary = row_var as Dictionary
@@ -861,6 +881,66 @@ func accumulate_match_stats(state: Dictionary, match_result: Dictionary) -> void
 		sstats[pid] = cur
 	narr["season_player_stats"] = sstats
 	state["narrative_and_analytics"] = narr
+	_apply_match_growth(state, match_result)
+
+
+## 경기 1회 성장 XP 적립: 홈 + 상대 AI 구단 동일 적용 (노출은 홈만)
+func _apply_match_growth(state: Dictionary, match_result: Dictionary) -> void:
+	var roster: Dictionary = state.get("roster_management", {}) as Dictionary
+	var home_players: Dictionary = roster.get("players", {}) as Dictionary
+	var mvp_id: String = str((match_result.get("mvp_player", {}) as Dictionary).get("id", ""))
+	var player_won: bool = bool(match_result.get("player_won", false))
+	_apply_growth_rows(home_players, match_result.get("boxscore_home", []) as Array, player_won, mvp_id)
+	var opp_id: String = str(match_result.get("opp_id", ""))
+	if opp_id == "":
+		var hid: String = str(match_result.get("home_id", ""))
+		opp_id = str(match_result.get("away_id", "")) if hid == "home" else hid
+	var ai_clubs: Dictionary = (state.get("league_state", {}) as Dictionary).get("ai_clubs", {}) as Dictionary
+	var opp_players: Dictionary = (ai_clubs.get(opp_id, {}) as Dictionary).get("players", {}) as Dictionary
+	if not opp_players.is_empty():
+		_apply_growth_rows(opp_players, match_result.get("boxscore_away", []) as Array, not player_won, mvp_id)
+
+
+func _apply_growth_rows(players: Dictionary, rows: Array, won: bool, mvp_id: String) -> void:
+	for row_var in rows:
+		var row: Dictionary = row_var as Dictionary
+		var pid: String = str(row.get("id", ""))
+		if pid == "" or not players.has(pid):
+			continue
+		var played: bool = false
+		for ak in ["atk_att", "rcv_att", "blk", "srv_ace", "srv_err", "dig_ok", "ast"]:
+			if int(row.get(ak, 0)) > 0:
+				played = true
+				break
+		if not played:
+			continue
+		var bonus: Array = ["match_win" if won else "match_loss"]
+		if pid == mvp_id:
+			bonus.append("mvp_match")
+		var p: Dictionary = players[pid] as Dictionary
+		var calc: Dictionary = GrowthSystem.calc_match_xp(p, row, bonus, true)
+		GrowthSystem.apply_xp(p, int(calc.get("final_xp", 0)))
+		players[pid] = p
+
+
+## AI 대 AI 헤드리스 경기 성장 적립 (정규리그 타 구단 + 플레이오프 AI 경기)
+func _apply_growth_from_engine(h_players: Dictionary, a_players: Dictionary, eng: MatchEngine, home_won: bool) -> void:
+	var best_pid: String = ""
+	var best_score: float = -1.0
+	for pid_var in eng.player_match_stats.keys():
+		var r: Dictionary = eng.player_match_stats[pid_var] as Dictionary
+		var sc: float = float(int(r.get("pts", 0))) + float(int(r.get("blk", 0)) + int(r.get("srv_ace", 0))) * 0.5
+		if sc > best_score:
+			best_score = sc
+			best_pid = str(pid_var)
+	for side in [[h_players, home_won], [a_players, not home_won]]:
+		var players: Dictionary = side[0] as Dictionary
+		var rows: Array = []
+		for pid_var in players.keys():
+			var row: Dictionary = (eng.player_match_stats.get(pid_var, {}) as Dictionary).duplicate()
+			row["id"] = str(pid_var)
+			rows.append(row)
+		_apply_growth_rows(players, rows, bool(side[1]), best_pid)
 
 
 func _get_club_display_name(state: Dictionary, cid: String) -> String:
@@ -894,6 +974,7 @@ func _sim_club_match_headless(state: Dictionary, h_id: String, a_id: String) -> 
 	var res: Dictionary = eng.simulate_full_match_headless()
 	var hs: int = int(res.get("home_sets", 3))
 	var as_val: int = int(res.get("away_sets", 1))
+	_apply_growth_from_engine(h_players, a_players, eng, hs > as_val)
 	return {"home_sets": hs, "away_sets": as_val, "winner_id": h_id if hs > as_val else a_id}
 
 
@@ -1070,6 +1151,33 @@ func _calc_player_ovr(p: Dictionary) -> float:
 	return sum_v / 6.0
 
 
+## 시즌 종료 보너스: 플레이오프 진출 구단 전원 playoff, 우승 구단 champion 추가.
+## finalize_season_awards의 season_awards 중복 가드 안에서만 호출되어 1회만 지급된다.
+## 노쇠는 start_next_season의 _apply_aging_to_roster가 이미 처리하므로 여기서 중복 적용하지 않는다.
+func _apply_season_growth_bonus(state: Dictionary, po: Dictionary, champ_id: String) -> void:
+	var league: Dictionary = state.get("league_state", {}) as Dictionary
+	var ai_clubs: Dictionary = league.get("ai_clubs", {}) as Dictionary
+	var roster: Dictionary = state.get("roster_management", {}) as Dictionary
+	var seeds: Array = po.get("seeds", []) as Array
+	var club_ids: Array = seeds.duplicate()
+	if champ_id != "" and not club_ids.has(champ_id):
+		club_ids.append(champ_id)
+	for cid_var in club_ids:
+		var cid: String = str(cid_var)
+		var players: Dictionary = (roster.get("players", {}) as Dictionary) if cid == "home" else ((ai_clubs.get(cid, {}) as Dictionary).get("players", {}) as Dictionary)
+		var bonus_keys: Array = ["playoff"]
+		if cid == champ_id:
+			bonus_keys.append("champion")
+		var bonus_xp: int = 0
+		for bk in bonus_keys:
+			bonus_xp += int(GrowthSystem.BONUS_XP.get(str(bk), 0))
+		for pid_var in players.keys():
+			var p: Dictionary = players[pid_var] as Dictionary
+			var scaled: int = roundi(float(bonus_xp) * GrowthSystem.age_multiplier(int(p.get("age", 24))) * GrowthSystem.potential_factor(p))
+			GrowthSystem.apply_xp(p, scaled)
+			players[pid_var] = p
+
+
 func finalize_season_awards(state: Dictionary) -> Dictionary:
 	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
 	var season_num: int = int(meta.get("season", 1))
@@ -1218,6 +1326,7 @@ func finalize_season_awards(state: Dictionary) -> Dictionary:
 		"bonus_awarded": bonus_funds if goal_achieved else 0
 	}
 	league["season_awards"] = awards
+	_apply_season_growth_bonus(state, po, champ_id)
 
 	var hof: Array = narr.get("hall_of_fame", []) as Array
 	hof.append({
@@ -1297,6 +1406,7 @@ func start_next_season(state: Dictionary) -> Dictionary:
 	league["season_awards"] = {}
 	var narr: Dictionary = state.get("narrative_and_analytics", {}) as Dictionary
 	narr["season_player_stats"] = {}
+	narr["growth_applied_matches"] = {}
 	state["narrative_and_analytics"] = narr
 	var club: Dictionary = state.get("club_status", {}) as Dictionary
 	club["season_goal"] = _make_season_goal(str(meta.get("scenario_id", "rebuild_dynasty")), next_season)
@@ -1315,6 +1425,11 @@ func _apply_aging_to_roster(roster: Dictionary) -> void:
 			var st: Dictionary = p.get("stats", {}) as Dictionary
 			for phys_key in ["jmp", "spd", "sta"]:
 				st[phys_key] = maxi(40, int(st.get(phys_key, 70)) - 2)
+		# 노쇠는 위 기존 에이징이 담당. 성장 추세 화살표만 새 나이 기준으로 갱신한다.
+		var gr: Dictionary = GrowthSystem.ensure_growth(p)
+		gr["trend"] = GrowthSystem.trend_arrow(p)
+		p["growth"] = gr
+		players[pid_var] = p
 
 
 func _build_active_lineup(roster: Dictionary) -> Dictionary:
