@@ -1,0 +1,152 @@
+name: Build Android Debug APK (Godot 4.7.2)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+    inputs:
+      godot_version:
+        description: "Godot version (without -stable)"
+        required: false
+        default: "4.7.2"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    name: Export Android Debug APK
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: ${{ inputs.godot_version || '4.7.2' }}
+      PRESET_NAME: Android (Debug APK)
+      APK_OUTPUT: build/RallyManager_debug.apk
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Verify Android SDK & build-tools
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=${SDK_DIR}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK_DIR}" >> "$GITHUB_ENV"
+          if [ ! -d "${SDK_DIR}/build-tools" ] || [ -z "$(ls -A "${SDK_DIR}/build-tools" 2>/dev/null)" ]; then
+            yes | "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0" "platform-tools"
+          fi
+          ls -la "${SDK_DIR}/build-tools"
+
+      - name: Cache Godot ${{ env.GODOT_VERSION }} & Export Templates
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/godot-bin
+            ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+          key: godot-linux-${{ env.GODOT_VERSION }}-stable-v1
+
+      - name: Download Godot ${{ env.GODOT_VERSION }} Editor & Export Templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          VER="${GODOT_VERSION}"
+          mkdir -p /tmp/godot-bin ~/.local/share/godot/export_templates/"${VER}.stable"
+
+          EDITOR_URL="https://github.com/godotengine/godot/releases/download/${VER}-stable/Godot_v${VER}-stable_linux.x86_64.zip"
+          TMPL_URL="https://github.com/godotengine/godot/releases/download/${VER}-stable/Godot_v${VER}-stable_export_templates.tpz"
+
+          echo "Downloading Godot Editor: ${EDITOR_URL}"
+          curl -fSL "${EDITOR_URL}" -o /tmp/godot_editor.zip
+          unzip -q -o /tmp/godot_editor.zip -d /tmp/godot-bin
+          chmod +x "/tmp/godot-bin/Godot_v${VER}-stable_linux.x86_64"
+          rm -f /tmp/godot_editor.zip
+
+          echo "Downloading Export Templates: ${TMPL_URL}"
+          curl -fSL "${TMPL_URL}" -o /tmp/godot_templates.tpz
+          unzip -q -o /tmp/godot_templates.tpz -d /tmp/godot-templates-extract
+          mv /tmp/godot-templates-extract/templates/* ~/.local/share/godot/export_templates/"${VER}.stable"/
+          rm -rf /tmp/godot_templates.tpz /tmp/godot-templates-extract
+
+      - name: Configure Debug Keystore & Godot Android Settings
+        run: |
+          set -euo pipefail
+          KEYSTORE_DIR="${HOME}/.local/share/godot/keystores"
+          KEYSTORE_PATH="${KEYSTORE_DIR}/debug.keystore"
+          mkdir -p "${KEYSTORE_DIR}" "${HOME}/.config/godot"
+
+          if [ ! -f "${KEYSTORE_PATH}" ]; then
+            keytool -keyalg RSA -genkeypair \
+              -alias androiddebugkey \
+              -keypass android \
+              -keystore "${KEYSTORE_PATH}" \
+              -storepass android \
+              -dname "CN=Android Debug,O=Android,C=US" \
+              -validity 9999 \
+              -deststoretype pkcs12
+          fi
+
+          # Godot 4.7 editor settings (Android SDK / JDK / debug keystore)
+          for CFG_NAME in editor_settings-4.7.tres editor_settings-4.tres; do
+            cat > "${HOME}/.config/godot/${CFG_NAME}" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/debug_keystore = "${KEYSTORE_PATH}"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+          done
+
+          # Override Windows-specific debug keystore path & exclude AI Studio web files in CI workspace only
+          sed -i "s|^keystore/debug=.*|keystore/debug=\"${KEYSTORE_PATH}\"|" export_presets.cfg
+          sed -i 's|^exclude_filter=.*|exclude_filter="tests/*,docs/*,build/*,.agents/*,.github/*,src/*,public/*,dist/*,node_modules/*"|' export_presets.cfg
+
+      - name: Clean web-only workspace files before Godot import
+        run: |
+          rm -rf src public dist node_modules
+
+      - name: Import Godot project resources
+        run: |
+          GODOT_BIN="/tmp/godot-bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          "${GODOT_BIN}" --headless --path . --import || true
+
+      - name: Export Android Debug APK
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          GODOT_BIN="/tmp/godot-bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          "${GODOT_BIN}" --headless --verbose --path . --export-debug "${PRESET_NAME}" "${APK_OUTPUT}"
+          ls -lh "${APK_OUTPUT}"
+
+      - name: Upload APK as Workflow Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RallyManager-debug-apk-${{ github.run_number }}
+          path: ${{ env.APK_OUTPUT }}
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Publish Direct-Download Debug Release (debug-latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: debug-latest
+          name: "RallyManager Debug APK (Latest #${{ github.run_number }})"
+          body: |
+            자동 빌드된 RallyManager Android Debug APK입니다.
+            - Commit: `${{ github.sha }}`
+            - Godot: `${{ env.GODOT_VERSION }}-stable`
+            - 아래 `RallyManager_debug.apk`를 스마트폰에서 바로 다운로드해 설치할 수 있습니다.
+          prerelease: true
+          make_latest: "false"
+          files: ${{ env.APK_OUTPUT }}
