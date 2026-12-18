@@ -162,7 +162,7 @@ func _build_ui_layout() -> void:
 	score_box.add_theme_constant_override("separation", 0)
 	top_hbox.add_child(score_box)
 
-	_set_label.text = "SET 1 (블루 스톰 vs 레드 피닉스)"
+	_set_label.text = "SET 1 (와일드카드 vs 레드 피닉스)"
 	_set_label.add_theme_font_override("font", _font_bold)
 	_set_label.add_theme_font_size_override("font_size", 8)
 	score_box.add_child(_set_label)
@@ -316,11 +316,11 @@ func _connect_engine_signals() -> void:
 		_refresh_tactic_buttons()
 	)
 	director.engine.set_finished.connect(func(s_num: int, winner: String, _hs: int, _as: int) -> void:
-		_ticker_label.text = "제 %d세트 종료! (%s 승리)" % [s_num, "블루 스톰" if winner == "home" else "레드 피닉스"]
+		_ticker_label.text = "제 %d세트 종료! (%s 승리)" % [s_num, "와일드카드" if winner == "home" else "레드 피닉스"]
 		_refresh_scoreboard()
 	)
 	director.engine.match_finished.connect(func(winner: String, _hs: int, _as: int) -> void:
-		_ticker_label.text = "경기 종료! %s 최종 승리 — 데모 재시작 중..." % ("블루 스톰" if winner == "home" else "레드 피닉스")
+		_ticker_label.text = "경기 종료! %s 최종 승리 — 데모 재시작 중..." % ("와일드카드" if winner == "home" else "레드 피닉스")
 		director.start_demo_match(director.playback_speed)
 		court_renderer.bind_engine(director.engine)
 		_refresh_scoreboard()
@@ -398,7 +398,7 @@ func _refresh_scoreboard() -> void:
 	var e: MatchEngine = director.engine
 	var srv_h: String = "● " if e.serving_team == "home" else ""
 	var srv_a: String = " ●" if e.serving_team == "away" else ""
-	_set_label.text = "SET %d  |  블루 스톰 VC vs 레드 피닉스" % e.set_num
+	_set_label.text = "SET %d  |  와일드카드 VC vs 레드 피닉스" % e.set_num
 	_score_label.text = "%s블루 [%d] %02d : %02d [%d] 레드%s" % [
 		srv_h, e.home_sets, e.home_score, e.away_score, e.away_sets, srv_a
 	]

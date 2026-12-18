@@ -30,7 +30,7 @@ var _exit_cancel_btn: Button = null
 var _exit_action: Callable = Callable()
 
 
-func new_career(scenario_id: String = "rebuild_dynasty", slot_id: int = 1, club_name: String = "블루 스톰 VC", league_division: String = "women") -> Dictionary:
+func new_career(scenario_id: String = "rebuild_dynasty", slot_id: int = 1, club_name: String = "와일드카드 VC", league_division: String = "women") -> Dictionary:
 	active_slot_id = clampi(slot_id, 1, 99)
 	current_state = simulator.create_new_save_state(scenario_id, club_name, league_division)
 	last_match_result = {}
@@ -297,6 +297,14 @@ func handle_back_request() -> bool:
 			else:
 				c.visible = false
 			return true
+
+	var press_mp: Variant = cur.get("_press_modal")
+	if press_mp is Control and (press_mp as Control).visible:
+		if cur.has_method("_skip_press_conference"):
+			cur.call("_skip_press_conference")
+		else:
+			(press_mp as Control).visible = false
+		return true
 
 	for modal_prop in ["_event_modal", "_result_modal", "_update_modal"]:
 		var mp: Variant = cur.get(modal_prop)

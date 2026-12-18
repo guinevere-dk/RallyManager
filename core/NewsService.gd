@@ -194,7 +194,7 @@ static func generate_weekly_issue(state: Dictionary) -> Dictionary:
 	var standings: Array[Dictionary] = _sorted_standings_copy(state)
 	var opp_name: String = _find_next_opponent_name(state, week)
 	var club: Dictionary = state.get("club_status", {}) as Dictionary
-	var club_name: String = str(club.get("club_name", "블루 스톰 VC"))
+	var club_name: String = str(club.get("club_name", "와일드카드 VC"))
 
 	var narr: Dictionary = state.get("narrative_and_analytics", {}) as Dictionary
 	var archive: Array = narr.get("newspaper_archive", []) as Array
@@ -288,18 +288,7 @@ static func generate_weekly_issue(state: Dictionary) -> Dictionary:
 		art_interview = {
 			"tag": "선수 인터뷰",
 			"title": it_title,
-			"body": "[%s] %s (%s)가 다가오는 %s전을 앞두고 각오를 밝혔습니다." % [s_pos, s_name, reason_tag, opp_name],
-			"interview": {
-				"player_id": str(star_p.get("id", "")),
-				"player_name": s_name,
-				"pos": s_pos,
-				"answered": false,
-				"answer_feedback": "",
-				"choices": [
-					{"label": "공격적인 플레이를 주문한다 (신뢰 +2)", "trust_delta": 2, "stamina_delta": 0},
-					{"label": "컨디션·멘탈 안정을 격려한다 (선수 체력 +3)", "trust_delta": 0, "stamina_delta": 3}
-				]
-			}
+			"body": "[%s] %s (%s)가 다가오는 %s전을 앞두고 \"훈련에서 준비한 호흡을 코트 위에서 반드시 증명하겠다\"며 각오를 밝혔습니다." % [s_pos, s_name, reason_tag, opp_name]
 		}
 
 	var mini_st: Array[Dictionary] = _build_mini_standings(standings)
@@ -429,12 +418,416 @@ static func generate_postmatch_article(state: Dictionary, match_result: Dictiona
 		"badge": ("S%d·PO 리포트" % season) if is_po else ("S%d·%dR 리포트" % [season, week]),
 		"headline": hl,
 		"lead_body": "%s\n%s\n%s" % [line1, line2, line3],
+		"director_quote": str(match_result.get("director_quote", "")),
 		"mvp_player": mvp.duplicate(true),
 		"photo_player": mvp_pd.duplicate(true),
 		"photo_caption": "▲ %s전 수훈 %s (%d득점)" % [opp_name, mvp_name, mvp_pts]
 	}
 	_archive_push(state, article)
 	return article
+
+
+## 경기 후 코치진 데이터 분석지 생성 (실제 팀/개인 스탯 기반 강점·약점·코치 코멘트)
+static func build_postmatch_analysis(state: Dictionary, match_result: Dictionary) -> Dictionary:
+	var h_stats: Dictionary = (match_result.get("team_stats_home", {}) as Dictionary).duplicate(true)
+	var a_stats: Dictionary = (match_result.get("team_stats_away", {}) as Dictionary).duplicate(true)
+	var box_home: Array = match_result.get("boxscore_home", []) as Array
+
+	var top_name: String = "주전 선수단"
+	var top_pts: int = 0
+	var top_atk_pct: int = 0
+	if h_stats.is_empty():
+		var pts: int = 0
+		var atk_att: int = 0
+		var atk_kill: int = 0
+		var rcv_att: int = 0
+		var rcv_good: int = 0
+		var blk: int = 0
+		var ace: int = 0
+		for r_var in box_home:
+			var r: Dictionary = r_var as Dictionary
+			pts += int(r.get("pts", 0))
+			atk_att += int(r.get("atk_att", 0))
+			atk_kill += int(r.get("atk_kill", 0))
+			rcv_att += int(r.get("rcv_att", 0))
+			rcv_good += int(r.get("rcv_good", 0))
+			blk += int(r.get("blk", 0))
+			ace += int(r.get("srv_ace", 0))
+		h_stats = {
+			"pts": pts,
+			"atk_att": atk_att,
+			"atk_kill": atk_kill,
+			"atk_err": 0,
+			"atk_pct": roundi(float(atk_kill) / float(maxi(1, atk_att)) * 100.0) if atk_att > 0 else 44,
+			"rcv_att": rcv_att,
+			"rcv_good": rcv_good,
+			"rcv_err": 0,
+			"rcv_pct": roundi(float(rcv_good) / float(maxi(1, rcv_att)) * 100.0) if rcv_att > 0 else 58,
+			"blk": blk,
+			"srv_ace": ace,
+			"srv_err": 0,
+			"dig_ok": maxi(4, rcv_good / 2),
+			"total_err": maxi(4, roundi(float(atk_att) * 0.08))
+		}
+
+	for r_var in box_home:
+		var r: Dictionary = r_var as Dictionary
+		var r_pts: int = int(r.get("pts", 0))
+		if r_pts > top_pts:
+			top_pts = r_pts
+			top_name = str(r.get("name", top_name))
+			top_atk_pct = int(r.get("atk_pct", 0))
+
+	if a_stats.is_empty():
+		var won_fb: bool = bool(match_result.get("player_won", false))
+		a_stats = {
+			"atk_pct": clampi(int(h_stats.get("atk_pct", 44)) + (-5 if won_fb else 5), 28, 65),
+			"rcv_pct": clampi(int(h_stats.get("rcv_pct", 56)) + (-4 if won_fb else 4), 35, 78),
+			"blk": maxi(2, int(h_stats.get("blk", 5)) + (-2 if won_fb else 2)),
+			"srv_ace": maxi(1, int(h_stats.get("srv_ace", 3)) + (-1 if won_fb else 1)),
+			"dig_ok": maxi(4, int(h_stats.get("dig_ok", 8))),
+			"total_err": maxi(4, int(h_stats.get("total_err", 8)) + (2 if won_fb else -2))
+		}
+
+	var h_atk: int = int(h_stats.get("atk_pct", 0))
+	var a_atk: int = int(a_stats.get("atk_pct", 0))
+	var h_rcv: int = int(h_stats.get("rcv_pct", 0))
+	var a_rcv: int = int(a_stats.get("rcv_pct", 0))
+	var h_blk: int = int(h_stats.get("blk", 0))
+	var a_blk: int = int(a_stats.get("blk", 0))
+	var h_ace: int = int(h_stats.get("srv_ace", 0))
+	var a_ace: int = int(a_stats.get("srv_ace", 0))
+	var h_err: int = int(h_stats.get("total_err", 0))
+	var a_err: int = int(a_stats.get("total_err", 0))
+	var h_dig: int = int(h_stats.get("dig_ok", 0))
+
+	var won: bool = bool(match_result.get("player_won", false))
+	var p_sets: int = int(match_result.get("player_sets", match_result.get("home_sets", 0)))
+	var o_sets: int = int(match_result.get("opp_sets", match_result.get("away_sets", 0)))
+	var opp_name: String = str(match_result.get("opp_name", "상대 구단"))
+
+	# 가장 체력이 많이 소모된 주전 파악
+	var tired_name: String = ""
+	var min_stam: float = 100.0
+	var roster_players: Dictionary = (state.get("roster_management", {}) as Dictionary).get("players", {}) as Dictionary
+	for pid_var in roster_players.keys():
+		var p: Dictionary = roster_players[pid_var] as Dictionary
+		var st_v: float = float(p.get("stamina", 100.0))
+		if st_v < min_stam:
+			min_stam = st_v
+			tired_name = str(p.get("name", ""))
+
+	# 강점 도출 (최대 2개)
+	var strengths: Array[String] = []
+	if h_atk >= 46 or h_atk >= a_atk + 5:
+		strengths.append("공격 결정력 우위: 공격성공률 %d%%(상대 %d%%)로 득점 루트가 매끄러웠습니다." % [h_atk, a_atk])
+	if h_blk >= 6 or h_blk >= a_blk + 3:
+		strengths.append("높이의 우위: 팀 블로킹 %d개(상대 %d개)로 상대 주포를 효과적으로 차단했습니다." % [h_blk, a_blk])
+	if h_rcv >= 62 or h_rcv >= a_rcv + 6:
+		strengths.append("안정된 서브리시브: 리시브 효율 %d%%(상대 %d%%)로 세트 플레이 전개가 살아났습니다." % [h_rcv, a_rcv])
+	if h_ace >= 4 or h_ace >= a_ace + 2:
+		strengths.append("강서브 압박: 서브에이스 %d개(상대 %d개)로 상대 리시브 라인을 흔들었습니다." % [h_ace, a_ace])
+	if h_err <= 8 or h_err + 3 <= a_err:
+		strengths.append("안정된 범실 관리: 팀 범실 %d개(상대 %d개)로 자멸 없이 집중력을 유지했습니다." % [h_err, a_err])
+	if strengths.is_empty():
+		if top_pts > 0:
+			strengths.append("에이스 활약: %s가 %d득점(공격 %d%%)으로 공격의 중심을 지켜냈습니다." % [top_name, top_pts, top_atk_pct])
+		else:
+			strengths.append("팀 조직력: 끝까지 수비 디그(%d회)와 연결 플레이를 포기하지 않았습니다." % h_dig)
+	if strengths.size() > 2:
+		strengths.resize(2)
+
+	# 약점 도출 (최대 2개) & 다음 주 추천 훈련 결정
+	var weaknesses: Array[String] = []
+	var rec_focus: String = "offense"
+	var rec_text: String = "추천 훈련: 스트레이트 공략 훈련 (공격 결정력 극대화)"
+
+	if h_rcv > 0 and (h_rcv < 52 or h_rcv + 7 <= a_rcv):
+		weaknesses.append("리시브 흔들림: 리시브 효율 %d%%(상대 %d%%)로 이단 연결 비중이 높았습니다." % [h_rcv, a_rcv])
+		rec_focus = "defense"
+		rec_text = "추천 훈련: 리시브·수비 재정비 (리시브 안정 및 디그 보강)"
+	if h_err >= 11 or h_err >= a_err + 4:
+		weaknesses.append("범실 관리 필요: 팀 범실 %d개(상대 %d개)가 세트 승부처에서 부담이 됐습니다." % [h_err, a_err])
+		if rec_focus == "offense":
+			rec_focus = "defense"
+			rec_text = "추천 훈련: 리시브·수비 재정비 (범실 억제 및 수비 밸런스)"
+	if h_atk < 40 or h_atk + 6 <= a_atk:
+		weaknesses.append("공격 효율 저하: 공격성공률 %d%%(상대 %d%%) — 코스 분산과 속공 활용이 필요합니다." % [h_atk, a_atk])
+		rec_focus = "offense"
+		rec_text = "추천 훈련: 스트레이트 공략 훈련 (공격 코스 다변화)"
+	if h_blk <= 3 and a_blk >= h_blk + 3:
+		weaknesses.append("블로킹 열세: 블로킹 %d개 vs 상대 %d개 — 중앙 블로킹 타이밍 보완이 필요합니다." % [h_blk, a_blk])
+		rec_focus = "serve_target"
+		rec_text = "추천 훈련: 목적타·블로킹 훈련 (상대 리시브 흔들기 + 블록 강화)"
+	if min_stam < 58.0 and tired_name != "":
+		weaknesses.append("후반 체력 부담: %s 체력 %d%% — 다음 경기는 7인 벤치 적극 로테이션을 권장합니다." % [tired_name, roundi(min_stam)])
+	if weaknesses.is_empty():
+		weaknesses.append("큰 약점은 없었으나 서브 에이스(%d개)·블로킹(%d개)의 세트 초반 주도권 유지가 과제입니다." % [h_ace, h_blk])
+		rec_focus = "serve_target"
+		rec_text = "추천 훈련: 목적타·블로킹 훈련 (강서브로 선제 주도권 확보)"
+	if weaknesses.size() > 2:
+		weaknesses.resize(2)
+
+	# 구단 코치진 캐릭터별 데이터 기반 코멘트 생성
+	var club: Dictionary = state.get("club_status", {}) as Dictionary
+	var hired: Dictionary = club.get("coaches", {}) as Dictionary
+	var coaches_out: Array[Dictionary] = []
+
+	var head_line: String = ""
+	if won:
+		if p_sets + o_sets == 5:
+			head_line = "%s전 5세트 혈투를 %d:%d로 잡아냈습니다! 공격 %d%%와 승부처 집중력이 결정적이었습니다." % [opp_name, p_sets, o_sets, h_atk]
+		else:
+			head_line = "%s를 %d:%d로 제압했습니다. 공격 %d%% · 블로킹 %d개로 경기 주도권을 확실히 쥐었습니다." % [opp_name, p_sets, o_sets, h_atk, h_blk]
+	else:
+		head_line = "%s전 %d:%d 패배는 아쉽지만, 범실(%d개)과 리시브(%d%%)를 다듬으면 충분히 설욕할 수 있습니다." % [opp_name, p_sets, o_sets, h_err, h_rcv]
+
+	coaches_out.append({
+		"role": "head",
+		"role_label": "수석코치",
+		"name": "수석코치",
+		"coach_data": {"id": "chief_assistant", "name": "수석코치"},
+		"line": head_line
+	})
+
+	var off_c: Variant = hired.get("offense", null)
+	var off_data: Dictionary = (off_c as Dictionary) if typeof(off_c) == TYPE_DICTIONARY else {"id": "analyst_offense", "name": "전력분석 코치"}
+	var off_line: String = ""
+	if h_atk >= 45:
+		off_line = "%s(%d득점)을 축으로 공격성공률 %d%%를 기록했습니다. 다음 경기에서도 빠른 윙·속공 조합을 유지합시다." % [top_name, top_pts, h_atk]
+	else:
+		off_line = "팀 공격성공률이 %d%%에 머물렀습니다. 상대 블로커가 몰릴 때 스트레이트·후위 공격 전환이 필요합니다." % h_atk
+	coaches_out.append({
+		"role": "offense",
+		"role_label": "공격 코치" if typeof(off_c) == TYPE_DICTIONARY else "전력분석",
+		"name": str(off_data.get("name", "공격 코치")),
+		"coach_data": off_data,
+		"line": off_line
+	})
+
+	var def_c: Variant = hired.get("defense", null)
+	var fit_c: Variant = hired.get("fitness", null)
+	var third_role: String = "defense"
+	var third_label: String = "수비·체력"
+	var third_data: Dictionary = {"id": "analyst_defense", "name": "수비·컨디션 코치"}
+	if typeof(def_c) == TYPE_DICTIONARY:
+		third_role = "defense"
+		third_label = "수비 코치"
+		third_data = def_c as Dictionary
+	elif typeof(fit_c) == TYPE_DICTIONARY:
+		third_role = "fitness"
+		third_label = "피지컬 코치"
+		third_data = fit_c as Dictionary
+
+	var third_line: String = ""
+	if third_role == "fitness" or (min_stam < 60.0 and tired_name != ""):
+		third_line = "디그 %d회·블로킹 %d개로 버텼으나 %s 체력이 %d%%까지 내려갔습니다. 주간 회복과 벤치 활용을 챙겨야 합니다." % [h_dig, h_blk, tired_name if tired_name != "" else "주전진", roundi(min_stam)]
+	elif h_rcv >= 60:
+		third_line = "리시브 효율 %d%% · 블로킹 %d개 · 디그 %d회로 수비 조직력이 매우 탄탄했습니다." % [h_rcv, h_blk, h_dig]
+	else:
+		third_line = "리시브 효율 %d%%(상대 %d%%), 서브에이스 %d개를 기록했습니다. 목적타 대비 리시브 대형 점검이 필요합니다." % [h_rcv, a_rcv, h_ace]
+	coaches_out.append({
+		"role": third_role,
+		"role_label": third_label,
+		"name": str(third_data.get("name", "수비 코치")),
+		"coach_data": third_data,
+		"line": third_line
+	})
+
+	return {
+		"home_stats": h_stats,
+		"away_stats": a_stats,
+		"strengths": strengths,
+		"weaknesses": weaknesses,
+		"recommended_focus": rec_focus,
+		"recommendation": rec_text,
+		"coaches": coaches_out,
+		"top_scorer_name": top_name,
+		"top_scorer_pts": top_pts,
+		"top_scorer_atk_pct": top_atk_pct
+	}
+
+
+## 경기 종료 직후 1~2문항 공식 기자회견 생성 (실제 경기 결과/스탯/MVP 기반)
+static func generate_postmatch_press_conference(state: Dictionary, match_result: Dictionary, analysis: Dictionary) -> Dictionary:
+	var club_name: String = _club_display_name(state, "home")
+	var opp_name: String = str(match_result.get("opp_name", "상대 구단"))
+	var won: bool = bool(match_result.get("player_won", false))
+	var p_sets: int = int(match_result.get("player_sets", match_result.get("home_sets", 0)))
+	var o_sets: int = int(match_result.get("opp_sets", match_result.get("away_sets", 0)))
+	var was_five: bool = bool(match_result.get("was_five_set", false)) or (p_sets + o_sets == 5)
+	var h_stats: Dictionary = analysis.get("home_stats", {}) as Dictionary
+	var h_atk: int = int(h_stats.get("atk_pct", 45))
+	var h_rcv: int = int(h_stats.get("rcv_pct", 55))
+	var h_blk: int = int(h_stats.get("blk", 4))
+	var h_err: int = int(h_stats.get("total_err", 8))
+
+	var mvp: Dictionary = match_result.get("mvp_player", {}) as Dictionary
+	var mvp_name: String = str(mvp.get("name", analysis.get("top_scorer_name", "주전 에이스")))
+	var mvp_pts: int = int(mvp.get("pts", analysis.get("top_scorer_pts", 12)))
+	var mvp_is_home: bool = not bool(mvp.get("is_away", false))
+
+	var questions: Array[Dictionary] = []
+
+	# Q1: 경기 총평 질문
+	if won and was_five:
+		questions.append({
+			"reporter": "박지훈 배구전문기자 · RALLY SPORTS DAILY",
+			"question": "\"감독님, %s와의 5세트 풀세트 혈투 끝에 %d:%d 극적 승리를 거뒀습니다. 승부처에서 어떤 점을 가장 강조하셨나요?\"" % [opp_name, p_sets, o_sets],
+			"choices": [
+				{
+					"label": "\"끝까지 흔들리지 않은 선수들의 투지가 승리 비결입니다\" (체력 +4)",
+					"quote": "끝까지 포기하지 않은 선수들의 투지가 5세트 대역전을 만들었습니다.",
+					"trust_delta": 0,
+					"stamina_delta": 4
+				},
+				{
+					"label": "\"준비한 전술과 교체 카드가 정확히 적중했습니다\" (구단주 신뢰 +3)",
+					"quote": "승부처에서 준비한 전술과 교체 타이밍이 정확히 맞아떨어졌습니다.",
+					"trust_delta": 3,
+					"stamina_delta": 0
+				},
+				{
+					"label": "\"팬들 응원 덕분입니다. 다음 경기도 이 기세를 잇겠습니다\" (신뢰 +1, 체력 +2)",
+					"quote": "팬들의 열띤 응원 덕분에 마지막까지 집중력을 지킬 수 있었습니다.",
+					"trust_delta": 1,
+					"stamina_delta": 2
+				}
+			]
+		})
+	elif won:
+		questions.append({
+			"reporter": "박지훈 배구전문기자 · RALLY SPORTS DAILY",
+			"question": "\"%s전 %d:%d 승리 축하드립니다! 팀 공격성공률 %d%%·블로킹 %d개를 기록했는데, 오늘 경기력을 평가해 주시겠습니까?\"" % [opp_name, p_sets, o_sets, h_atk, h_blk],
+			"choices": [
+				{
+					"label": "\"완벽한 팀워크였습니다. 선수들에게 공을 돌립니다\" (선수단 체력 +4)",
+					"quote": "코트 안팎의 모든 선수들이 한마음으로 만든 값진 승리였습니다.",
+					"trust_delta": 0,
+					"stamina_delta": 4
+				},
+				{
+					"label": "\"우승을 향한 %s의 저력을 증명한 경기였습니다\" (구단주 신뢰 +2)" % club_name,
+					"quote": "우리 팀이 왜 우승 후보인지 코트 위에서 확실히 증명했습니다.",
+					"trust_delta": 2,
+					"stamina_delta": 0
+				},
+				{
+					"label": "\"승리는 기쁘지만 범실(%d개) 등 보완점을 바로 점검하겠습니다\" (신뢰 +1, 체력 +2)" % h_err,
+					"quote": "승리에 안주하지 않고 오늘 나온 세부 과제까지 확실히 보완하겠습니다.",
+					"trust_delta": 1,
+					"stamina_delta": 2
+				}
+			]
+		})
+	else:
+		questions.append({
+			"reporter": "김서윤 스포츠부 기자 · RALLY SPORTS DAILY",
+			"question": "\"아쉽게 %s에 %d:%d로 패했습니다. 리시브 %d%%·범실 %d개가 나왔는데, 오늘 경기에서 가장 아쉬웠던 부분은 무엇인가요?\"" % [opp_name, p_sets, o_sets, h_rcv, h_err],
+			"choices": [
+				{
+					"label": "\"전술 준비가 부족했던 제 책임입니다. 다음 라운드 반드시 반등합니다\" (구단주 신뢰 +2)",
+					"quote": "오늘 패배는 전적으로 감독의 책임입니다. 다음 경기에서 반드시 반등하겠습니다.",
+					"trust_delta": 2,
+					"stamina_delta": 0
+				},
+				{
+					"label": "\"선수들은 끝까지 잘 싸웠습니다. 빠르게 회복해 재정비하겠습니다\" (선수단 체력 +4)",
+					"quote": "결과는 아쉽지만 선수들의 투지는 훌륭했습니다. 체력을 회복해 다시 일어서겠습니다.",
+					"trust_delta": 0,
+					"stamina_delta": 4
+				},
+				{
+					"label": "\"오늘 드러난 약점을 훈련으로 보완해 더 단단한 팀이 되겠습니다\" (신뢰 +1, 체력 +2)",
+					"quote": "패배에서 분명한 교훈을 얻었습니다. 다음 주 훈련부터 확실히 바꾸겠습니다.",
+					"trust_delta": 1,
+					"stamina_delta": 2
+				}
+			]
+		})
+
+	# Q2: 데이터/수훈 선수 스포트라이트 질문
+	if won and mvp_is_home:
+		questions.append({
+			"reporter": "이도현 현장취재기자 · RALLY TV",
+			"question": "\"오늘 %d득점으로 경기 MVP에 선정된 %s 선수의 활약이 눈부셨습니다. 다음 라운드 운영 계획은 어떻게 되시나요?\"" % [mvp_pts, mvp_name],
+			"choices": [
+				{
+					"label": "\"%s를 중심으로 공격 템포를 한 단계 더 끌어올리겠습니다\" (구단주 신뢰 +2)" % mvp_name,
+					"quote": "%s의 좋은 감각을 살려 다음 라운드에서도 공격적인 배구를 펼치겠습니다." % mvp_name,
+					"trust_delta": 2,
+					"stamina_delta": 0
+				},
+				{
+					"label": "\"주전과 7인 벤치 자원을 고루 활용해 체력을 관리하겠습니다\" (선수단 체력 +3)",
+					"quote": "긴 시즌을 대비해 벤치 자원까지 고르게 기용하며 팀 컨디션을 관리하겠습니다.",
+					"trust_delta": 0,
+					"stamina_delta": 3
+				}
+			]
+		})
+	else:
+		var top_weak: String = str((analysis.get("weaknesses", ["조직력 보완"]) as Array)[0]) if not (analysis.get("weaknesses", []) as Array).is_empty() else "수비와 범실 관리"
+		var short_weak: String = top_weak.split(":")[0]
+		questions.append({
+			"reporter": "이도현 현장취재기자 · RALLY TV",
+			"question": "\"다가오는 주간 훈련에서는 '%s' 보완이 핵심으로 보입니다. 팬들에게 한 말씀 부탁드립니다.\"" % short_weak,
+			"choices": [
+				{
+					"label": "\"코치진과 데이터를 정밀 분석해 확실히 달라진 경기력을 보이겠습니다\" (구단주 신뢰 +2)",
+					"quote": "코치진과 전력 분석을 마쳤습니다. 다음 경기에서는 확실히 달라진 모습을 보여드리겠습니다.",
+					"trust_delta": 2,
+					"stamina_delta": 0
+				},
+				{
+					"label": "\"선수단 컨디션 회복과 자신감 회복을 최우선으로 챙기겠습니다\" (선수단 체력 +3)",
+					"quote": "선수들이 자신감을 되찾고 최고의 컨디션으로 코트에 설 수 있도록 돕겠습니다.",
+					"trust_delta": 0,
+					"stamina_delta": 3
+				}
+			]
+		})
+
+	return {
+		"club_name": club_name,
+		"opp_name": opp_name,
+		"won": won,
+		"questions": questions
+	}
+
+
+## 경기 후 기자회견 답변 효과 적용
+static func apply_press_conference_choice(state: Dictionary, choice: Dictionary) -> Dictionary:
+	var td: int = int(choice.get("trust_delta", 0))
+	var sd: int = int(choice.get("stamina_delta", 0))
+	var msgs: Array[String] = []
+	if td != 0:
+		var club: Dictionary = state.get("club_status", {}) as Dictionary
+		club["owner_trust"] = clampi(int(club.get("owner_trust", 75)) + td, 0, 100)
+		msgs.append("구단주 신뢰도 %+d" % td)
+	if sd != 0:
+		var players: Dictionary = (state.get("roster_management", {}) as Dictionary).get("players", {}) as Dictionary
+		for pid_var in players.keys():
+			var p: Dictionary = players[pid_var] as Dictionary
+			p["stamina"] = minf(100.0, float(p.get("stamina", 100.0)) + float(sd))
+		msgs.append("선수단 체력 +%d%%" % sd)
+	var fb: String = ", ".join(msgs) if not msgs.is_empty() else "기자회견 답변 완료"
+	return {
+		"feedback": fb,
+		"quote": str(choice.get("quote", ""))
+	}
+
+
+## 경기 후 신문 기사에 감독 기자회견 발언 반영 (아카이브 포함)
+static func set_postmatch_director_quote(state: Dictionary, match_result: Dictionary, quote: String, feedback: String = "") -> Dictionary:
+	var article: Dictionary = generate_postmatch_article(state, match_result)
+	if quote != "":
+		article["director_quote"] = quote
+	if feedback != "":
+		article["answered"] = true
+		article["answer_feedback"] = feedback
+	return article
+
 
 
 ## 장면 3: 이적·드래프트·방출 속보 기사 + 구단주/언론 코멘트 선택지 2개

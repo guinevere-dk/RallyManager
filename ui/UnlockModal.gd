@@ -18,23 +18,23 @@ var _status_lbl: Label = Label.new()
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_CENTER)
-	offset_left = -184.0
-	offset_right = 184.0
-	offset_top = -119.0
-	offset_bottom = 119.0
+	offset_left = -194.0
+	offset_right = 194.0
+	offset_top = -126.0
+	offset_bottom = 126.0
 	visible = false
 	z_index = 70
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#132038")))
+	add_theme_stylebox_override("panel", ThemePreset.make_flush_modal_style(Color("#F8FAFC"), Color("#1E3A5F")))
 	ThemePreset.attach_modal_dimmer(self, 0.76)
 
-	var root_v: VBoxContainer = VBoxContainer.new()
-	root_v.add_theme_constant_override("separation", 6)
-	add_child(root_v)
+	var outer_v: VBoxContainer = VBoxContainer.new()
+	outer_v.add_theme_constant_override("separation", 0)
+	add_child(outer_v)
 
 	var hdr: PanelContainer = PanelContainer.new()
-	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#FACC15")))
-	root_v.add_child(hdr)
+	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#FACC15"), true))
+	outer_v.add_child(hdr)
 
 	var hdr_r: HBoxContainer = HBoxContainer.new()
 	hdr_r.add_theme_constant_override("separation", 6)
@@ -45,14 +45,26 @@ func _init() -> void:
 	_title_lbl.add_theme_color_override("font_color", Color("#FACC15"))
 	hdr_r.add_child(_title_lbl)
 
-	InputHandler.ensure_touch_target(_close_btn, 62.0, 22.0)
+	InputHandler.ensure_touch_target(_close_btn, 60.0, 22.0)
 	_close_btn.add_theme_font_size_override("font_size", 8)
-	ThemePreset.apply_button_theme(_close_btn, preset, false)
+	ThemePreset.apply_header_button_theme(_close_btn, preset, false, Color("#FACC15"))
 	_close_btn.pressed.connect(close)
 	hdr_r.add_child(_close_btn)
 
+	var body_pad: MarginContainer = MarginContainer.new()
+	body_pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_pad.add_theme_constant_override("margin_left", 14)
+	body_pad.add_theme_constant_override("margin_right", 14)
+	body_pad.add_theme_constant_override("margin_top", 10)
+	body_pad.add_theme_constant_override("margin_bottom", 12)
+	outer_v.add_child(body_pad)
+
+	var root_v: VBoxContainer = VBoxContainer.new()
+	root_v.add_theme_constant_override("separation", 7)
+	body_pad.add_child(root_v)
+
 	var hero_card: PanelContainer = PanelContainer.new()
-	hero_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(true, Color("#F59E0B")))
+	hero_card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(true, Color("#FFFBEB"), Color("#F59E0B")))
 	root_v.add_child(hero_card)
 
 	var hv: VBoxContainer = VBoxContainer.new()
@@ -70,7 +82,7 @@ func _init() -> void:
 	hv.add_child(_sub_lbl)
 
 	var feat_card: PanelContainer = PanelContainer.new()
-	feat_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(false, Color("#CBD5E1")))
+	feat_card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(false, Color("#FFFFFF"), Color("#CBD5E1")))
 	root_v.add_child(feat_card)
 
 	var feat_l: Label = Label.new()
@@ -91,15 +103,15 @@ func _init() -> void:
 	btn_row.add_theme_constant_override("separation", 8)
 	root_v.add_child(btn_row)
 
-	InputHandler.ensure_touch_target(_buy_btn, 210.0, 32.0)
+	InputHandler.ensure_touch_target(_buy_btn, 214.0, 32.0)
 	_buy_btn.add_theme_font_size_override("font_size", 10)
 	ThemePreset.apply_button_theme(_buy_btn, preset, true, true, false)
 	_buy_btn.pressed.connect(_on_buy_pressed)
 	btn_row.add_child(_buy_btn)
 
-	InputHandler.ensure_touch_target(_restore_btn, 96.0, 32.0)
+	InputHandler.ensure_touch_target(_restore_btn, 92.0, 32.0)
 	_restore_btn.add_theme_font_size_override("font_size", 8)
-	ThemePreset.apply_button_theme(_restore_btn, preset, false)
+	ThemePreset.apply_ghost_button_theme(_restore_btn, preset, false)
 	_restore_btn.pressed.connect(_on_restore_pressed)
 	btn_row.add_child(_restore_btn)
 

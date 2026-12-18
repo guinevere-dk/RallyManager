@@ -13,6 +13,7 @@ var rally_interval_sec: float = 2.6
 var wait_check: Callable = Callable()
 var _elapsed_timer: float = 0.0
 var _last_advice_key: String = ""
+var last_advice_meta: Dictionary = {}
 
 
 func _process(delta: float) -> void:
@@ -38,10 +39,20 @@ func _evaluate_touchline_advice() -> void:
 		var key: String = "streak_%d_%d" % [engine.set_num, engine.away_streak]
 		if _last_advice_key != key:
 			_last_advice_key = key
+			last_advice_meta = {
+				"kind": "timeout_or_straight",
+				"set_num": engine.set_num,
+				"streak": engine.away_streak
+			}
+			var streak_msg: String = (
+				"감독님, %d연속 실점입니다! 작전타임이나 공격 전환을 할까요?" % engine.away_streak
+				if engine.home_timeouts > 0
+				else "감독님, %d연속 실점입니다! 공격 코스를 전환해 흐름을 끊을까요?" % engine.away_streak
+			)
 			emit_signal(
 				"coach_advice_triggered",
 				"💡 수석코치 조언",
-				"감독님, %d연속 실점입니다! 작전타임이나 공격 전환을 할까요?" % engine.away_streak,
+				streak_msg,
 				"timeout_or_straight"
 			)
 		return
@@ -50,9 +61,14 @@ func _evaluate_touchline_advice() -> void:
 	var ds_eval: Dictionary = engine.home_rot.evaluate_double_switch_state(engine.players_db)
 	if bool(ds_eval.get("recommend_now", false)):
 		var ds_mode: String = str(ds_eval.get("mode", ""))
-		var ds_key: String = "ds_%d_%s" % [engine.set_num, ds_mode]
+		var ds_key: String = "ds_%d_%s_%d" % [engine.set_num, ds_mode, engine.home_rot.subs_used_this_set]
 		if _last_advice_key != ds_key:
 			_last_advice_key = ds_key
+			last_advice_meta = {
+				"kind": "double_switch",
+				"set_num": engine.set_num,
+				"ds_mode": ds_mode
+			}
 			var msg: String = (
 				"감독님, 세터가 전위로 올라왔어요. 지금 더블 스위치 쓰는 게 어때요?"
 				if ds_mode == "ACTIVATE"
@@ -85,6 +101,11 @@ func _evaluate_touchline_advice() -> void:
 				var s_key: String = "low_stam_%d_%s" % [engine.set_num, low_pid]
 				if _last_advice_key != s_key:
 					_last_advice_key = s_key
+					last_advice_meta = {
+						"kind": "open_sub",
+						"set_num": engine.set_num,
+						"target_pid": low_pid
+					}
 					var low_name: String = str((engine.players_db.get(low_pid, {}) as Dictionary).get("name", low_pid))
 					emit_signal(
 						"coach_advice_triggered",

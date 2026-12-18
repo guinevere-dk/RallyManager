@@ -95,7 +95,7 @@
   "clubs": [
     {
       "id": "home",
-      "name": "블루 스톰 VC",
+      "name": "와일드카드 VC",
       "ai_tier": "player",
       "base_ovr": 74,
       "funds": 12000,

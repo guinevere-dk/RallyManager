@@ -13,23 +13,23 @@ var _badges_hbox: HBoxContainer = HBoxContainer.new()
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_CENTER)
-	offset_left = -222.0
-	offset_right = 222.0
-	offset_top = -132.0
-	offset_bottom = 132.0
+	offset_left = -226.0
+	offset_right = 226.0
+	offset_top = -138.0
+	offset_bottom = 138.0
 	visible = false
 	z_index = 68
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#132038")))
+	add_theme_stylebox_override("panel", ThemePreset.make_flush_modal_style(Color("#F8FAFC"), Color("#1E3A5F")))
 	ThemePreset.attach_modal_dimmer(self, 0.76)
 
-	var root_v: VBoxContainer = VBoxContainer.new()
-	root_v.add_theme_constant_override("separation", 6)
-	add_child(root_v)
+	var outer_v: VBoxContainer = VBoxContainer.new()
+	outer_v.add_theme_constant_override("separation", 0)
+	add_child(outer_v)
 
 	var hdr: PanelContainer = PanelContainer.new()
-	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#FACC15")))
-	root_v.add_child(hdr)
+	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#FACC15"), true))
+	outer_v.add_child(hdr)
 
 	var hdr_r: HBoxContainer = HBoxContainer.new()
 	hdr_r.add_theme_constant_override("separation", 6)
@@ -44,14 +44,26 @@ func _init() -> void:
 
 	var close_btn: Button = Button.new()
 	close_btn.text = "닫기 [X]"
-	InputHandler.ensure_touch_target(close_btn, 62.0, 22.0)
+	InputHandler.ensure_touch_target(close_btn, 60.0, 22.0)
 	close_btn.add_theme_font_size_override("font_size", 8)
-	ThemePreset.apply_button_theme(close_btn, preset, false)
+	ThemePreset.apply_header_button_theme(close_btn, preset, false, Color("#FACC15"))
 	close_btn.pressed.connect(close)
 	hdr_r.add_child(close_btn)
 
+	var body_pad: MarginContainer = MarginContainer.new()
+	body_pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_pad.add_theme_constant_override("margin_left", 12)
+	body_pad.add_theme_constant_override("margin_right", 12)
+	body_pad.add_theme_constant_override("margin_top", 8)
+	body_pad.add_theme_constant_override("margin_bottom", 10)
+	outer_v.add_child(body_pad)
+
+	var root_v: VBoxContainer = VBoxContainer.new()
+	root_v.add_theme_constant_override("separation", 6)
+	body_pad.add_child(root_v)
+
 	var sum_card: PanelContainer = PanelContainer.new()
-	sum_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(true, Color("#F59E0B")))
+	sum_card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(true, Color("#FFFBEB"), Color("#F59E0B")))
 	root_v.add_child(sum_card)
 
 	_summary_lbl.add_theme_font_override("font", ThemePreset.create_stat_font(true))
@@ -65,7 +77,7 @@ func _init() -> void:
 	root_v.add_child(sc)
 
 	_records_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_records_vbox.add_theme_constant_override("separation", 4)
+	_records_vbox.add_theme_constant_override("separation", 5)
 	sc.add_child(_records_vbox)
 
 	_badges_hbox.add_theme_constant_override("separation", 6)
@@ -108,7 +120,7 @@ func _render(state: Dictionary) -> void:
 
 	if hof.is_empty():
 		var empty_card: PanelContainer = PanelContainer.new()
-		empty_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(false))
+		empty_card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(false, Color("#FFFFFF"), Color("#E2E8F0")))
 		_records_vbox.add_child(empty_card)
 		var emp_row: HBoxContainer = HBoxContainer.new()
 		emp_row.add_theme_constant_override("separation", 10)
@@ -144,7 +156,7 @@ func _render(state: Dictionary) -> void:
 		var goal_desc: String = str(goal_d.get("label", goal_d.get("description", "정규리그 상위권 도약")))
 
 		var prog_card: PanelContainer = PanelContainer.new()
-		prog_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(false, Color("#38BDF8")))
+		prog_card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(false, Color("#F0F9FF"), Color("#7DD3FC")))
 		_records_vbox.add_child(prog_card)
 		var pv: VBoxContainer = VBoxContainer.new()
 		pv.add_theme_constant_override("separation", 4)
@@ -188,7 +200,11 @@ func _render(state: Dictionary) -> void:
 		var rec_txt: String = str(rec.get("player_record", "%d승 %d패" % [int(rec.get("player_wins", 0)), int(rec.get("player_losses", 0))]))
 		var card: PanelContainer = PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(won_t, Color("#FACC15") if won_t else Color("#CBD5E1")))
+		card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(
+			won_t,
+			Color("#FFFBEB") if won_t else Color("#FFFFFF"),
+			Color("#F59E0B") if won_t else Color("#E2E8F0")
+		))
 		_records_vbox.add_child(card)
 
 		var cv: VBoxContainer = VBoxContainer.new()
@@ -231,13 +247,13 @@ func _render_milestone_badges(seasons: int, goals_ok: int, top4: int, champs: in
 		var unlocked: bool = bool(sp["ok"])
 		var bp: PanelContainer = PanelContainer.new()
 		bp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var b_sb: StyleBoxFlat = ThemePreset.make_panel_style(
-			preset,
+		var b_sb: StyleBoxFlat = ThemePreset.make_tag_style(
 			Color("#FEF3C7") if unlocked else Color("#F1F5F9"),
-			Color("#F59E0B") if unlocked else Color("#CBD5E1")
+			Color("#F59E0B") if unlocked else Color("#CBD5E1"),
+			4
 		)
-		b_sb.content_margin_left = 5.0
-		b_sb.content_margin_right = 5.0
+		b_sb.content_margin_left = 6.0
+		b_sb.content_margin_right = 6.0
 		b_sb.content_margin_top = 4.0
 		b_sb.content_margin_bottom = 4.0
 		bp.add_theme_stylebox_override("panel", b_sb)

@@ -30,7 +30,7 @@ func _ready() -> void:
 func _ensure_active_career() -> void:
 	var gs: Object = get_node_or_null("/root/GameState")
 	if gs != null and (gs.get("current_state") as Dictionary).is_empty():
-		gs.call("new_career", "rebuild_dynasty", 1, "블루 스톰 VC")
+		gs.call("new_career", "rebuild_dynasty", 1, "와일드카드 VC")
 
 
 func _build_ui() -> void:
@@ -57,22 +57,33 @@ func _build_ui() -> void:
 	InputHandler.ensure_touch_target(back_btn, 64.0, 24.0)
 	back_btn.add_theme_font_override("font", _font_bold)
 	back_btn.add_theme_font_size_override("font_size", 9)
-	_style_button(back_btn, false)
+	ThemePreset.apply_header_button_theme(back_btn, preset, false)
 	back_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://ui/Views/HubView.tscn"))
 	top_hbox.add_child(back_btn)
 
-	# 역순 지명 순서 바 (y: 44..64)
-	_order_lbl.position = Vector2(8, 44)
-	_order_lbl.size = Vector2(624, 18)
+	# 역순 지명 순서 바 (y: 43..64)
+	var order_bar: PanelContainer = PanelContainer.new()
+	order_bar.position = Vector2(8, 43)
+	order_bar.size = Vector2(624, 21)
+	var ord_sb: StyleBoxFlat = ThemePreset.make_subcard_style(false, Color("#FFFBEB"), Color("#FCD34D"))
+	ord_sb.content_margin_left = 8.0
+	ord_sb.content_margin_right = 8.0
+	ord_sb.content_margin_top = 2.0
+	ord_sb.content_margin_bottom = 2.0
+	order_bar.add_theme_stylebox_override("panel", ord_sb)
+	stage.add_child(order_bar)
+
+	_order_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_order_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_order_lbl.add_theme_font_override("font", _font_bold)
 	_order_lbl.add_theme_font_size_override("font_size", 8)
-	_order_lbl.add_theme_color_override("font_color", Color("#B45309"))
-	stage.add_child(_order_lbl)
+	_order_lbl.add_theme_color_override("font_color", Color("#92400E"))
+	order_bar.add_child(_order_lbl)
 
-	# 트라이아웃 유망주 / 결과 로그 리스트 (y: 66..308)
+	# 트라이아웃 유망주 / 결과 로그 리스트 (y: 67..308)
 	var list_panel: PanelContainer = PanelContainer.new()
-	list_panel.position = Vector2(8, 66)
-	list_panel.size = Vector2(624, 242)
+	list_panel.position = Vector2(8, 67)
+	list_panel.size = Vector2(624, 241)
 	list_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset))
 	stage.add_child(list_panel)
 
@@ -99,7 +110,7 @@ func _build_ui() -> void:
 	InputHandler.ensure_touch_target(_action_btn, 250.0, 32.0)
 	_action_btn.add_theme_font_override("font", _font_bold)
 	_action_btn.add_theme_font_size_override("font_size", 10)
-	_style_button(_action_btn, true)
+	ThemePreset.apply_button_theme(_action_btn, preset, true, true, false)
 	_action_btn.pressed.connect(_on_execute_draft_pressed)
 	stage.add_child(_action_btn)
 
@@ -110,7 +121,7 @@ func _build_ui() -> void:
 	InputHandler.ensure_touch_target(_next_season_btn, 250.0, 32.0)
 	_next_season_btn.add_theme_font_override("font", _font_bold)
 	_next_season_btn.add_theme_font_size_override("font_size", 10)
-	_style_button(_next_season_btn, true)
+	ThemePreset.apply_button_theme(_next_season_btn, preset, true, true, false)
 	_next_season_btn.pressed.connect(_on_start_next_season_pressed)
 	stage.add_child(_next_season_btn)
 	stage.add_child(_detail_modal)
@@ -186,7 +197,7 @@ func _refresh_draft() -> void:
 
 		var is_sel: bool = (_selected_prospect_id == pid)
 		var card: PanelContainer = PanelContainer.new()
-		card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(is_sel))
+		card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(is_sel))
 		_list_vbox.add_child(card)
 
 		var row: HBoxContainer = HBoxContainer.new()
@@ -235,7 +246,7 @@ func _refresh_draft() -> void:
 		pick_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		pick_btn.add_theme_font_override("font", _font_bold)
 		pick_btn.add_theme_font_size_override("font_size", 8)
-		ThemePreset.apply_button_theme(pick_btn, preset, is_sel, true)
+		ThemePreset.apply_segment_button_theme(pick_btn, preset, is_sel, Color("#0284C7"), false)
 		pick_btn.pressed.connect(func() -> void:
 			_selected_prospect_id = pid
 			_refresh_draft()
@@ -251,7 +262,7 @@ func _refresh_draft() -> void:
 		var has_pick: bool = (_selected_prospect_id != "")
 		_action_btn.disabled = not has_pick
 		_action_btn.text = "선택 완료 / 역순 드래프트 실행" if has_pick else "지명할 유망주를 먼저 선택하세요"
-		ThemePreset.apply_button_theme(_action_btn, preset, has_pick, true, true)
+		ThemePreset.apply_button_theme(_action_btn, preset, has_pick, true, false)
 		if _status_lbl.text == "":
 			_status_lbl.text = "스카우팅 조사권(5회)으로 유망주 잠재력(?)을 확인한 뒤 지명 대상을 선택하세요."
 
@@ -294,11 +305,4 @@ func _on_start_next_season_pressed() -> void:
 
 
 func _style_button(btn: Button, is_active: bool) -> void:
-	btn.add_theme_stylebox_override("normal", ThemePreset.make_button_style(preset, is_active, false))
-	btn.add_theme_stylebox_override("hover", ThemePreset.make_button_style(preset, is_active, true))
-	btn.add_theme_stylebox_override("pressed", ThemePreset.make_button_style(preset, true, false))
-	var col: Color = (preset["btn_active_text"] as Color) if is_active else (preset["hud_text"] as Color)
-	btn.add_theme_color_override("font_color", col)
-	btn.add_theme_color_override("font_hover_color", col)
-	btn.add_theme_stylebox_override("disabled", ThemePreset.make_disabled_button_style(preset))
-	btn.add_theme_color_override("font_disabled_color", preset["hud_text_muted"] as Color)
+	ThemePreset.apply_button_theme(btn, preset, is_active, false, false)

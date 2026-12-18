@@ -117,17 +117,19 @@ func _draw() -> void:
 	if w <= 10.0 or h <= 10.0:
 		return
 
-	# 패널 배경 (밝은 크림·스카이 카드)
-	draw_rect(Rect2(0, 0, w, h), Color("#FFFDF7"))
-	draw_rect(Rect2(0, 0, w, h), Color("#93C5FD"), false, 2.0)
+	# 패널 배경 (깔끔한 화이트 스튜디오 카드 + 브로드캐스트 상단 바)
+	draw_rect(Rect2(0, 0, w, h), Color("#FFFFFF"))
+	draw_rect(Rect2(0, 0, w, 24), Color("#0F1B30"))
+	draw_rect(Rect2(0, 23, w, 2), Color("#06B6D4"))
+	draw_rect(Rect2(0, 0, w, h), Color("#CBD5E1"), false, 1.0)
 
-	draw_string(_font_bold, Vector2(10, 18), "전력 분석 히트맵 — %s" % opponent_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#0284C7"))
+	draw_string(_font_bold, Vector2(10, 16), "전력 분석 히트맵 · %s" % opponent_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#FFFFFF"))
 
 	# 코트 영역 (좌: 우리 수비 코트 / 우: 상대 리시브·공격 코트)
 	var pad_x: float = 16.0
-	var top_y: float = 30.0
+	var top_y: float = 34.0
 	var court_w: float = w - pad_x * 2.0
-	var court_h: float = h - 78.0
+	var court_h: float = h - 82.0
 	var court_rect: Rect2 = Rect2(pad_x, top_y, court_w, court_h)
 
 	# 화사한 코랄 에이프런 & 밝은 우드 코트 바닥
@@ -191,13 +193,12 @@ func _draw() -> void:
 		draw_rect(Rect2(mid_pt.x - tw * 0.5, mid_pt.y - 7, tw, 14), col, false, 1.5)
 		draw_string(_font_bold, Vector2(mid_pt.x - tw * 0.5 + 4, mid_pt.y + 3), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#1E293B"))
 
-	# 설명 가능한 전술 1줄 배너 + 하단 범례
+	# 설명 가능한 전술 1줄 배너 + 하단 범례 (두꺼운 좌측 보더 제거 -> 깔끔한 앰버 틴트 카드)
 	if explain_banner != "":
 		var ban_r: Rect2 = Rect2(pad_x - 2.0, h - 41.0, court_w + 4.0, 17.0)
-		draw_rect(ban_r, Color("#FEF3C7"))
-		draw_rect(Rect2(ban_r.position.x, ban_r.position.y, 4.0, ban_r.size.y), Color("#D97706"))
-		draw_rect(ban_r, Color("#F59E0B"), false, 1.0)
-		draw_string(_font_bold, Vector2(ban_r.position.x + 8.0, ban_r.position.y + 12.0), explain_banner, HORIZONTAL_ALIGNMENT_LEFT, int(ban_r.size.x - 12.0), 8, Color("#0F172A"))
+		draw_rect(ban_r, Color("#FFFBEB"))
+		draw_rect(ban_r, Color("#FCD34D"), false, 1.0)
+		draw_string(_font_bold, Vector2(ban_r.position.x + 6.0, ban_r.position.y + 12.0), explain_banner, HORIZONTAL_ALIGNMENT_LEFT, int(ban_r.size.x - 10.0), 8, Color("#92400E"))
 
 	draw_circle(Vector2(pad_x + 8, h - 13), 5.0, Color(0.94, 0.27, 0.27, 0.72))
 	draw_string(_font_bold, Vector2(pad_x + 17, h - 9), "리시브 취약 구역(실패율)", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#334155"))

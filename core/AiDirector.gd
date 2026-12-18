@@ -136,7 +136,7 @@ func sign_fa_player(state: Dictionary, fa_player: Dictionary) -> Dictionary:
 
 	var tpl: String = _get_news_template("fa_sign", "[FA 영입] {team_name}, {player_name}({pos}) 영입")
 	_append_news(state, tpl.format({
-		"team_name": str(club.get("club_name", "블루 스톰 VC")),
+		"team_name": str(club.get("club_name", "와일드카드 VC")),
 		"player_name": str(clean_player.get("name", pid)),
 		"pos": str(clean_player.get("pos", "OH"))
 	}))
@@ -187,7 +187,7 @@ func release_player(state: Dictionary, player_id: String) -> Dictionary:
 
 	var tpl: String = _get_news_template("fa_release", "[방출 공시] {team_name}, {player_name} 방출")
 	_append_news(state, tpl.format({
-		"team_name": str(club.get("club_name", "블루 스톰 VC")),
+		"team_name": str(club.get("club_name", "와일드카드 VC")),
 		"player_name": pname
 	}))
 
@@ -214,7 +214,7 @@ func promote_from_reserve(state: Dictionary, player_id: String) -> Dictionary:
 	roster["reserve_ids"] = reserve_ids
 	roster["bench_ids"] = bench
 
-	var cname: String = str(club.get("club_name", "블루 스톰 VC"))
+	var cname: String = str(club.get("club_name", "와일드카드 VC"))
 	_append_news(state, "[1군 콜업] %s, 2군 %s(%s) 1군 승격" % [cname, str(rp.get("name", player_id)), str(rp.get("pos", "OH"))])
 	return {"ok": true, "player_id": player_id, "player": rp}
 
@@ -266,7 +266,7 @@ func demote_to_reserve(state: Dictionary, player_id: String) -> Dictionary:
 	reserves[player_id] = p_entry
 	reserve_ids.append(player_id)
 
-	var cname: String = str(club.get("club_name", "블루 스톰 VC"))
+	var cname: String = str(club.get("club_name", "와일드카드 VC"))
 	_append_news(state, "[2군 말소] %s, %s(%s) 2군 이동" % [cname, str(p_entry.get("name", player_id)), str(p_entry.get("pos", "OH"))])
 	return {"ok": true, "player_id": player_id, "roster_count": players.size()}
 
@@ -290,7 +290,7 @@ func estimate_sale_price(p: Dictionary) -> int:
 func sell_player(state: Dictionary, player_id: String, from_reserve: bool = false) -> Dictionary:
 	var club: Dictionary = state.get("club_status", {}) as Dictionary
 	var roster: Dictionary = state.get("roster_management", {}) as Dictionary
-	var cname: String = str(club.get("club_name", "블루 스톰 VC"))
+	var cname: String = str(club.get("club_name", "와일드카드 VC"))
 	if from_reserve:
 		var reserves: Dictionary = roster.get("reserves", {}) as Dictionary
 		var reserve_ids: Array = roster.get("reserve_ids", []) as Array
@@ -348,7 +348,7 @@ func hire_coach(state: Dictionary, role: String, coach_data: Dictionary, max_slo
 
 	var tpl: String = _get_news_template("coach_hire", "[코칭스태프 보강] {team_name}, {grade}급 {role_name} '{coach_name}' 선임")
 	_append_news(state, tpl.format({
-		"team_name": str(club.get("club_name", "블루 스톰 VC")),
+		"team_name": str(club.get("club_name", "와일드카드 VC")),
 		"grade": str(coach_data.get("grade", "B")),
 		"role_name": _role_label(role),
 		"coach_name": str(coach_data.get("name", "코치"))
@@ -533,7 +533,7 @@ func execute_rookie_draft(state: Dictionary, draft_state: Dictionary, player_pic
 				roster["reserve_ids"] = []
 			(roster["reserves"] as Dictionary)[rid] = rookie_entry
 			(roster["reserve_ids"] as Array).append(rid)
-			team_name = str(club.get("club_name", "블루 스톰 VC"))
+			team_name = str(club.get("club_name", "와일드카드 VC"))
 		else:
 			var ac: Dictionary = ai_clubs.get(cid, {}) as Dictionary
 			if not ac.is_empty():

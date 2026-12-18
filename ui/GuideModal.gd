@@ -66,23 +66,23 @@ var _tip_lbl: Label = Label.new()
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_CENTER)
-	offset_left = -214.0
-	offset_right = 214.0
-	offset_top = -122.0
-	offset_bottom = 122.0
+	offset_left = -222.0
+	offset_right = 222.0
+	offset_top = -130.0
+	offset_bottom = 130.0
 	visible = false
 	z_index = 69
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#132038")))
+	add_theme_stylebox_override("panel", ThemePreset.make_flush_modal_style(Color("#F8FAFC"), Color("#1E3A5F")))
 	ThemePreset.attach_modal_dimmer(self, 0.76)
 
-	var root_v: VBoxContainer = VBoxContainer.new()
-	root_v.add_theme_constant_override("separation", 6)
-	add_child(root_v)
+	var outer_v: VBoxContainer = VBoxContainer.new()
+	outer_v.add_theme_constant_override("separation", 0)
+	add_child(outer_v)
 
 	var hdr: PanelContainer = PanelContainer.new()
-	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#06B6D4")))
-	root_v.add_child(hdr)
+	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#06B6D4"), true))
+	outer_v.add_child(hdr)
 
 	var hdr_r: HBoxContainer = HBoxContainer.new()
 	hdr_r.add_theme_constant_override("separation", 6)
@@ -97,11 +97,23 @@ func _init() -> void:
 
 	var close_btn: Button = Button.new()
 	close_btn.text = "닫기 [X]"
-	InputHandler.ensure_touch_target(close_btn, 62.0, 22.0)
+	InputHandler.ensure_touch_target(close_btn, 60.0, 22.0)
 	close_btn.add_theme_font_size_override("font_size", 8)
-	ThemePreset.apply_button_theme(close_btn, preset, false)
+	ThemePreset.apply_header_button_theme(close_btn, preset, false)
 	close_btn.pressed.connect(close)
 	hdr_r.add_child(close_btn)
+
+	var body_pad: MarginContainer = MarginContainer.new()
+	body_pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_pad.add_theme_constant_override("margin_left", 12)
+	body_pad.add_theme_constant_override("margin_right", 12)
+	body_pad.add_theme_constant_override("margin_top", 8)
+	body_pad.add_theme_constant_override("margin_bottom", 10)
+	outer_v.add_child(body_pad)
+
+	var root_v: VBoxContainer = VBoxContainer.new()
+	root_v.add_theme_constant_override("separation", 6)
+	body_pad.add_child(root_v)
 
 	var tab_r: HBoxContainer = HBoxContainer.new()
 	tab_r.add_theme_constant_override("separation", 4)
@@ -126,7 +138,8 @@ func _init() -> void:
 		_tab_btns.append(tb)
 
 	var body_card: PanelContainer = PanelContainer.new()
-	body_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(true, Color("#0284C7")))
+	body_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(false, Color("#FFFFFF"), Color("#CBD5E1")))
 	root_v.add_child(body_card)
 
 	var bv: VBoxContainer = VBoxContainer.new()
@@ -142,7 +155,7 @@ func _init() -> void:
 	bv.add_child(_bullets_vbox)
 
 	var tip_bar: PanelContainer = PanelContainer.new()
-	tip_bar.add_theme_stylebox_override("panel", ThemePreset.make_ribbon_style(Color("#132038"), Color("#FACC15")))
+	tip_bar.add_theme_stylebox_override("panel", ThemePreset.make_dark_hud_style(Color("#0F1D33"), Color("#F59E0B"), 4))
 	root_v.add_child(tip_bar)
 	ThemePreset.apply_font_token(_tip_lbl, "section", 8)
 	_tip_lbl.add_theme_color_override("font_color", Color("#FDE68A"))
@@ -162,7 +175,7 @@ func close() -> void:
 
 func _render_tab() -> void:
 	for i in range(_tab_btns.size()):
-		ThemePreset.apply_button_theme(_tab_btns[i], preset, i == _active_idx)
+		ThemePreset.apply_segment_button_theme(_tab_btns[i], preset, i == _active_idx, Color("#0284C7"), false)
 	ThemePreset.clear_children(_bullets_vbox)
 
 	var t: Dictionary = GUIDE_TABS[_active_idx]
