@@ -122,6 +122,11 @@ var _bounce_dir: Vector2 = Vector2.ZERO
 var _last_was_rcv_err: bool = false
 var _active_set_spot_norm: Vector2 = Vector2(-0.14, 0.68)
 
+var _dig_fx_pos: Vector2 = Vector2.ZERO
+var _dig_fx_timer: float = 0.0
+var _dig_fx_max: float = 0.6
+var _serve_routine: Dictionary = {}
+
 var _impact_pos: Vector2 = Vector2.ZERO
 var _impact_timer: float = 0.0
 var _impact_text: String = ""
@@ -550,6 +555,7 @@ func is_choreography_busy() -> bool:
 func flush_choreography() -> void:
 	_rally_queue.clear()
 	_active_beat = {}
+	_serve_routine = {}
 	_beat_timer = 0.0
 	_opening_hold_timer = 0.0
 	_opening_whistle_delay = 0.0
@@ -805,6 +811,18 @@ func _process(delta: float) -> void:
 			_ball_t = minf(1.0, _ball_t + delta * _ball_speed * maxf(1.0, playback_speed * 0.7))
 			if _ball_t >= 1.0:
 				_ball_active = false
+
+	if _dig_fx_timer > 0.0:
+		_dig_fx_timer = maxf(0.0, _dig_fx_timer - mot_dt)
+
+	if not _serve_routine.is_empty():
+		var r_timer: float = float(_serve_routine.get("timer", 0.0)) - mot_dt
+		_serve_routine["timer"] = r_timer
+		if r_timer <= 0.0 and not bool(_serve_routine.get("jump_started", false)):
+			_serve_routine["jump_started"] = true
+			_start_player_jump_motion(str(_serve_routine.get("pid", "")), 9.0, "spike", _serve_routine.get("pt", Vector2.ZERO) as Vector2)
+		if r_timer <= -0.30:
+			_serve_routine = {}
 
 	if _choreography_active:
 		var spd_step: float = delta * maxf(1.0, playback_speed)
@@ -1264,14 +1282,50 @@ func _start_player_dig_slide(pid: String, team: String, target_norm: Vector2) ->
 	var dir_px: Vector2 = delta_px.normalized() if delta_px.length() > 2.0 else Vector2(0.0, 1.0 if target_norm.y >= 0.5 else -1.0)
 	_player_dig_slides[pid] = {
 		"team": team,
-		"timer": 0.44,
-		"max_time": 0.44,
+		"timer": 0.66,
+		"max_time": 0.66,
 		"dir": dir_px,
 		"target_norm": target_norm,
 		"dust_cd": 0.04
 	}
 	_player_poses[pid] = "dig"
-	spawn_dust(cur_pt, 4)
+	_dig_fx_pos = tgt_pt
+	_dig_fx_timer = 0.66
+	_dig_fx_max = 0.66
+	spawn_dust(cur_pt, 7)
+	spawn_dust(tgt_pt, 5)
+
+
+func _pick_serve_routine(pid: String) -> String:
+	# 선수마다 고정 루틴: trait 키워드 우선, 없으면 pid 해시로 결정(같은 선수는 항상 같은 루틴)
+	var pdata: Dictionary = (engine.players_db.get(pid, {}) as Dictionary) if engine != null else {}
+	var traits_v: Variant = pdata.get("traits", [])
+	if typeof(traits_v) == TYPE_ARRAY:
+		for tr_var in (traits_v as Array):
+			var tr: String = str(tr_var).to_lower()
+			if tr.find("power") != -1 or tr.find("serve") != -1 or tr.find("ace") != -1:
+				return "bounce"
+			if tr.find("mental") != -1 or tr.find("focus") != -1 or tr.find("clutch") != -1:
+				return "breath"
+			if tr.find("star") != -1 or tr.find("show") != -1:
+				return "spin"
+	var kinds: Array[String] = ["bounce", "breath", "hair", "uniform", "spin"]
+	return kinds[abs(pid.hash()) % kinds.size()]
+
+
+func _serve_routine_label(kind: String) -> String:
+	match kind:
+		"bounce":
+			return "공 튀기기"
+		"breath":
+			return "심호흡"
+		"hair":
+			return "머리 넘기기"
+		"uniform":
+			return "유니폼 정리"
+		"spin":
+			return "공 돌리기"
+	return ""
 
 
 func _play_beat(beat: Dictionary) -> void:
@@ -1286,13 +1340,20 @@ func _play_beat(beat: Dictionary) -> void:
 
 	if b_type == "serve":
 		_last_was_rcv_err = false
-		_beat_duration = 0.74
-		_beat_launch_delay = 0.24
+		# 서브 루틴: 득점 후 텀을 만드는 준비 동작. 배속일수록 짧게.
+		var routine_dur: float = 0.12 if playback_speed >= 2.9 else (0.38 if playback_speed >= 1.9 else 0.90)
+		_beat_duration = routine_dur + 0.74
+		_beat_launch_delay = routine_dur + 0.24
 		_beat_launched = false
-		var srv_norm: Vector2 = Vector2(-0.92 if team == "home" else 0.92, _get_player_norm_or_base(team, actor).y)
+		# 엔드라인(±1.0) 뒤 코트 밖에서 서브
+		var srv_norm: Vector2 = Vector2(-1.09 if team == "home" else 1.09, clampf(_get_player_norm_or_base(team, actor).y, 0.18, 0.82))
 		_player_norm_pos[actor] = srv_norm
 		var srv_pt: Vector2 = _court_point(srv_norm.x, srv_norm.y)
-		_start_player_jump_motion(actor, 9.0, "spike", srv_pt)
+		_serve_routine = {
+			"pid": actor, "team": team, "kind": _pick_serve_routine(actor),
+			"timer": routine_dur, "max_time": routine_dur, "pt": srv_pt, "jump_started": false
+		}
+		_player_poses[actor] = "receive"
 		var srv_outcome: String = str(beat.get("outcome", "ok"))
 		if srv_outcome == "ace":
 			_last_was_rcv_err = true
@@ -1508,7 +1569,13 @@ func _play_beat(beat: Dictionary) -> void:
 		_ball_fast = false
 		_bounce_active = false
 		_bounce_stage = 0
-		spawn_dust(_ball_start, 5)
+		spawn_dust(_ball_start, 9)
+		spawn_burst(_ball_start + Vector2(0.0, -8.0), Color("#34D399"), 10)
+		_impact_pos = _ball_start
+		_impact_timer = 0.55
+		_impact_text = "DIG!"
+		if playback_speed < 2.9:
+			trigger_hitstop(0.035)
 		if c_sty == "super" and playback_speed < 2.9:
 			spawn_burst(_ball_start + Vector2(0.0, -10.0), Color("#10B981"), 12)
 			var p_info2: Dictionary = (engine.players_db.get(actor, {}) as Dictionary) if engine != null else {}
@@ -1615,8 +1682,8 @@ func _apply_team_anti_overlap(court: Array[String], team: String, active_pid: St
 	var n: int = mini(6, court.size())
 	if n < 2:
 		return
-	var min_x: float = -0.92 if team == "home" else 0.10
-	var max_x: float = -0.10 if team == "home" else 0.92
+	var min_x: float = -1.12 if team == "home" else 0.10
+	var max_x: float = -0.10 if team == "home" else 1.12
 	var min_rx: float = 0.16
 	var min_ry: float = 0.19
 	for _iter in range(2):
@@ -1703,7 +1770,8 @@ func _update_all_player_targets(delta: float) -> void:
 			elif _choreography_active and b_type != "":
 				if pid == b_actor:
 					if b_type == "serve":
-						tx = 0.94 * sign_x
+						tx = 1.09 * sign_x
+						ty = clampf(ty, 0.18, 0.82)
 					elif b_type == "receive" or b_type == "dig":
 						tx = clampf(_ball_start_norm.x, -0.92, -0.10) if team == "home" else clampf(_ball_start_norm.x, 0.10, 0.92)
 						ty = clampf(_ball_start_norm.y, 0.14, 0.86)
@@ -1780,6 +1848,8 @@ func _draw() -> void:
 	_draw_impact_ring(char_style)
 	_draw_players_and_net(char_style)
 	if not _timeout_active:
+		_draw_dig_fx()
+		_draw_serve_routine_fx()
 		_draw_ball_and_trajectory(char_style)
 		_draw_particles()
 	_draw_sideline_coaches()
@@ -2150,11 +2220,15 @@ func _draw_single_player(
 		var sl_d: Dictionary = _player_dig_slides[pid] as Dictionary
 		var sl_u: float = clampf(float(sl_d.get("timer", 0.0)) / maxf(0.01, float(sl_d.get("max_time", 0.44))), 0.0, 1.0)
 		var sl_dir: Vector2 = sl_d.get("dir", Vector2.ZERO) as Vector2
-		var lunge_amp: float = sin(sl_u * PI) * 7.5
-		dig_lunge = sl_dir * lunge_amp
-		# 디그 횡이동 슬라이딩 궤적 라인
-		draw_line(base_pos - sl_dir * 12.0, base_pos + dig_lunge, Color(1.0, 0.98, 0.90, 0.55 * sl_u), 2.5)
-		draw_line(base_pos - sl_dir * 8.0 + Vector2(0.0, -3.0), base_pos + dig_lunge + Vector2(0.0, -3.0), Color(0.22, 0.74, 0.97, 0.40 * sl_u), 1.5)
+		var lunge_amp: float = sin(sl_u * PI) * 14.0
+		dig_lunge = sl_dir * lunge_amp + Vector2(0.0, sin(sl_u * PI) * 3.0)
+		# 디그 슬라이딩 궤적: 바닥 자국 + 속도선 3줄
+		draw_line(base_pos - sl_dir * 20.0, base_pos + dig_lunge, Color(1.0, 0.98, 0.90, 0.65 * sl_u), 3.5)
+		for ln_i in range(3):
+			var ln_off: Vector2 = Vector2(0.0, -4.0 - float(ln_i) * 5.0)
+			draw_line(base_pos - sl_dir * (16.0 + float(ln_i) * 5.0) + ln_off, base_pos + dig_lunge + ln_off, Color(0.22, 0.74, 0.97, 0.50 * sl_u), 2.0)
+		# 몸 던진 선수 강조 링
+		draw_arc(base_pos + dig_lunge + Vector2(0.0, -6.0), 13.0 + sin(sl_u * PI) * 4.0, 0.0, TAU, 20, Color(0.20, 0.83, 0.60, 0.75 * sl_u), 2.0)
 		pose = "dig"
 
 	# 바닥 그림자
@@ -2349,6 +2423,58 @@ func _ball_height_at(t_ease: float) -> float:
 	return lerpf(_ball_start_z, _ball_end_z, t_ease) + 4.0 * _ball_peak * t_ease * (1.0 - t_ease)
 
 
+func _draw_dig_fx() -> void:
+	# 디그 지점 임팩트 링 + 십자 마커 (공이 닿는 순간이 보이게)
+	if _dig_fx_timer <= 0.0:
+		return
+	var u: float = clampf(1.0 - _dig_fx_timer / maxf(0.01, _dig_fx_max), 0.0, 1.0)
+	var alpha: float = (1.0 - u) * 0.9
+	var ring_r: float = 6.0 + u * 20.0
+	draw_arc(_dig_fx_pos + Vector2(0.0, -4.0), ring_r, 0.0, TAU, 24, Color(0.20, 0.83, 0.60, alpha), 2.5)
+	draw_arc(_dig_fx_pos + Vector2(0.0, -4.0), ring_r * 0.55, 0.0, TAU, 18, Color(1.0, 1.0, 1.0, alpha * 0.8), 1.5)
+	for ang_i in range(4):
+		var ang: float = float(ang_i) * PI * 0.5 + 0.4
+		var dir_v: Vector2 = Vector2(cos(ang), sin(ang) * 0.6)
+		draw_line(_dig_fx_pos + Vector2(0.0, -4.0) + dir_v * (ring_r + 2.0), _dig_fx_pos + Vector2(0.0, -4.0) + dir_v * (ring_r + 7.0), Color(0.20, 0.83, 0.60, alpha), 2.0)
+
+
+func _draw_serve_routine_fx() -> void:
+	if _serve_routine.is_empty() or float(_serve_routine.get("timer", 0.0)) <= 0.0:
+		return
+	var pt: Vector2 = _serve_routine.get("pt", Vector2.ZERO) as Vector2
+	var kind: String = str(_serve_routine.get("kind", "bounce"))
+	var max_t: float = maxf(0.01, float(_serve_routine.get("max_time", 0.9)))
+	var elapsed: float = max_t - float(_serve_routine.get("timer", 0.0))
+	var fade: float = clampf(elapsed / 0.15, 0.0, 1.0) * clampf(float(_serve_routine.get("timer", 0.0)) / 0.15, 0.0, 1.0)
+	# 서버 발밑 준비 링
+	draw_arc(pt + Vector2(0.0, 1.0), 12.0 + sin(elapsed * 6.0) * 1.5, 0.0, TAU, 20, Color(0.98, 0.80, 0.08, 0.65 * fade), 1.8)
+	if kind == "breath":
+		# 심호흡: 머리 위로 퍼지는 링
+		var br: float = 6.0 + fmod(elapsed * 14.0, 12.0)
+		draw_arc(pt + Vector2(0.0, -24.0), br, 0.0, TAU, 18, Color(0.56, 0.85, 0.98, 0.55 * fade), 1.5)
+	elif kind == "hair":
+		# 머리 넘기기: 머리 위 반짝임
+		for sp_i in range(3):
+			var sp: Vector2 = pt + Vector2(-8.0 + float(sp_i) * 8.0, -30.0 - absf(sin(elapsed * 8.0 + float(sp_i))) * 4.0)
+			draw_line(sp + Vector2(-3.0, 0.0), sp + Vector2(3.0, 0.0), Color(0.99, 0.88, 0.28, 0.9 * fade), 1.5)
+			draw_line(sp + Vector2(0.0, -3.0), sp + Vector2(0.0, 3.0), Color(0.99, 0.88, 0.28, 0.9 * fade), 1.5)
+	elif kind == "uniform":
+		# 유니폼 정리: 몸통 양쪽 당김선
+		var tug: float = sin(elapsed * 10.0) * 2.0
+		draw_line(pt + Vector2(-9.0, -12.0 + tug), pt + Vector2(-5.0, -9.0), Color(1.0, 1.0, 1.0, 0.8 * fade), 1.5)
+		draw_line(pt + Vector2(9.0, -12.0 - tug), pt + Vector2(5.0, -9.0), Color(1.0, 1.0, 1.0, 0.8 * fade), 1.5)
+	elif kind == "spin":
+		# 공 돌리기: 손 위 회전 궤적
+		draw_arc(pt + Vector2(0.0, -16.0), 9.0, elapsed * 9.0, elapsed * 9.0 + PI * 1.3, 14, Color(0.98, 0.80, 0.08, 0.85 * fade), 2.0)
+	# 루틴 이름표
+	var label: String = _serve_routine_label(kind)
+	if label != "" and playback_speed < 2.9:
+		var tw: float = font_bold.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x + 8.0
+		var bx: float = clampf(pt.x - tw * 0.5, 4.0, 636.0 - tw)
+		draw_rect(Rect2(bx, pt.y - 46.0, tw, 11.0), Color(0.06, 0.09, 0.16, 0.78 * fade))
+		draw_string(font_bold, Vector2(bx + 4.0, pt.y - 38.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(1.0, 1.0, 1.0, fade))
+
+
 func _draw_ball_and_trajectory(char_style: String) -> void:
 	var ground_pos: Vector2
 	var z_h: float
@@ -2362,7 +2488,20 @@ func _draw_ball_and_trajectory(char_style: String) -> void:
 		var actor_pt: Vector2 = _find_player_screen_pos(team, actor) if actor != "" else _ball_start
 		var pre_u: float = clampf((_beat_duration - _beat_timer) / maxf(0.01, _beat_launch_delay), 0.0, 1.0)
 		ground_pos = actor_pt
-		if str(_active_beat.get("type", "")) == "serve":
+		if str(_active_beat.get("type", "")) == "serve" and not _serve_routine.is_empty() and float(_serve_routine.get("timer", 0.0)) > 0.0:
+			# 루틴 중: 공은 서버 손에. 종류별 공 움직임
+			var r_kind: String = str(_serve_routine.get("kind", "bounce"))
+			var r_elapsed: float = float(_serve_routine.get("max_time", 0.9)) - float(_serve_routine.get("timer", 0.0))
+			if r_kind == "bounce":
+				z_h = 3.0 + absf(sin(r_elapsed * 9.0)) * 11.0
+				ground_pos = actor_pt + Vector2((10.0 if team == "home" else -10.0), 2.0)
+			elif r_kind == "breath":
+				z_h = 13.0 + sin(r_elapsed * 3.4) * 2.5
+			elif r_kind == "spin":
+				z_h = 15.0 + absf(sin(r_elapsed * 7.0)) * 3.0
+			else:
+				z_h = 12.0 + sin(r_elapsed * 4.0) * 1.5
+		elif str(_active_beat.get("type", "")) == "serve":
 			# 토스 궤적: 14px에서 부드럽게 30px 정점까지 상승 후 손끝에서 정지
 			z_h = 14.0 + sin(pre_u * PI * 0.5) * 16.0
 		else:
@@ -3205,8 +3344,14 @@ static func _sd_attached_arms(
 		_sd_px(canvas, anchor, tx_out - 1.6, -15.8, 3.2, 7.2, s, sx, sy, ol)
 		_sd_px(canvas, anchor, sh_x - (0.3 if dir_x >= 0.0 else 2.2), -10.5, 2.5, 2.0, s, sx, sy, jersey_col)
 		_sd_px(canvas, anchor, tx_out - 0.9, -15.0, 1.8, 5.0, s, sx, sy, skin_col)
-	elif pose == "receive" or pose == "dig":
-		# 리시브/디그: 어깨에서 앞쪽으로 팔을 뻗어 언더핸드 자세 연결
+	elif pose == "dig":
+		# 디그: 두 팔을 바닥 가까이 길게 뻗어 몸 던진 자세
+		var dx0: float = sh_x - 0.8 if dir_x >= 0.0 else sh_x - 7.6
+		_sd_px(canvas, anchor, dx0, -7.6, 8.4, 3.4, s, sx, sy, ol)
+		_sd_px(canvas, anchor, sh_x - (0.3 if dir_x >= 0.0 else 1.7), -7.0, 2.0, 2.2, s, sx, sy, jersey_col)
+		_sd_px(canvas, anchor, sh_x + dir_x * 5.2 - 1.8, -6.8, 3.6, 1.8, s, sx, sy, skin_col)
+	elif pose == "receive":
+		# 리시브: 어깨에서 앞쪽으로 팔을 뻗어 언더핸드 자세 연결
 		var rx0: float = sh_x - 0.8 if dir_x >= 0.0 else sh_x - 4.4
 		_sd_px(canvas, anchor, rx0, -9.2, 5.2, 3.8, s, sx, sy, ol)
 		_sd_px(canvas, anchor, sh_x - (0.3 if dir_x >= 0.0 else 1.7), -8.6, 2.0, 2.4, s, sx, sy, jersey_col)
@@ -3770,7 +3915,10 @@ static func draw_sd_character_sprite(
 	if pose == "spike" or pose == "block":
 		sx = 0.89
 		sy = 1.13
-	elif pose == "receive" or pose == "dig":
+	elif pose == "dig":
+		sx = 1.28
+		sy = 0.72
+	elif pose == "receive":
 		sx = 1.12
 		sy = 0.86
 	elif pose == "set":

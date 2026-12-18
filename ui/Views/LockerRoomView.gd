@@ -1747,6 +1747,21 @@ class _MatchIntroCanvas extends Control:
 		draw_line(Vector2(404.0, 126.0), Vector2(414.0, 304.0), Color(1.0, 1.0, 1.0, 0.72), 2.0)
 		draw_line(Vector2(320.0, 126.0), Vector2(320.0, 304.0), l_col, 2.5)
 
+		# 양쪽 코트 바닥 팀 로고: 인사 단계에 코트가 비어 보이지 않게 크게 표시
+		# 입장 중 페이드인 -> 인사(1.4~2.5s) 최대 -> 포지션 전개 때 옅어짐
+		var emblem_alpha: float = 0.0
+		if _t < 1.40:
+			emblem_alpha = _ease_out(clampf(_t / 1.10, 0.0, 1.0)) * 0.55
+		elif _t < 2.50:
+			emblem_alpha = 0.92
+		elif _t < 3.55:
+			emblem_alpha = lerpf(0.92, 0.30, _ease_in_out(clampf((_t - 2.50) / 1.05, 0.0, 1.0)))
+		else:
+			emblem_alpha = 0.30
+		var emblem_scale: float = 0.82 + 0.18 * _ease_out(clampf(_t / 1.40, 0.0, 1.0))
+		_draw_court_floor_emblem(Vector2(178.0, 214.0), home_prim, home_sec, home_letter, home_name, emblem_alpha, emblem_scale)
+		_draw_court_floor_emblem(Vector2(462.0, 214.0), away_prim, away_sec, away_letter, away_name, emblem_alpha, emblem_scale)
+
 		# 중앙 네트 (입장 연출의 중심 축)
 		draw_rect(Rect2(318.0, 102.0, 4.0, 206.0), Color("#E2E8F0"))
 		for ny in range(114, 302, 10):
@@ -1813,6 +1828,48 @@ class _MatchIntroCanvas extends Control:
 			draw_rect(Rect2(0.0, 180.0 + bh * 0.5 - 3.0, 640.0, 3.0), Color("#FACC15"))
 			if fu > 0.45:
 				draw_string(_font_px, Vector2(0.0, 188.0), "SET 1  ·  PLAY BALL!", HORIZONTAL_ALIGNMENT_CENTER, 640.0, 18, Color("#FFFFFF"))
+
+	func _draw_court_floor_emblem(center: Vector2, prim: Color, sec: Color, letter: String, team_name: String, alpha: float, scl: float) -> void:
+		if alpha <= 0.01:
+			return
+		# 코트 바닥에 칠한 로고처럼 원근으로 눌린 타원 엠블럼
+		var rx: float = 74.0 * scl
+		var ry: float = 40.0 * scl
+		var pulse: float = 1.0 + sin(_t * 3.2) * 0.015
+		rx *= pulse
+		ry *= pulse
+		# 외곽 링 (팀 세컨드 컬러)
+		var outer_pts: PackedVector2Array = PackedVector2Array()
+		var inner_pts: PackedVector2Array = PackedVector2Array()
+		for seg in range(36):
+			var ang: float = TAU * float(seg) / 36.0
+			outer_pts.append(center + Vector2(cos(ang) * rx, sin(ang) * ry))
+			inner_pts.append(center + Vector2(cos(ang) * rx * 0.86, sin(ang) * ry * 0.86))
+		draw_colored_polygon(outer_pts, Color(sec.r, sec.g, sec.b, alpha * 0.85))
+		draw_colored_polygon(inner_pts, Color(prim.r, prim.g, prim.b, alpha * 0.78))
+		# 방패 실루엣 (바닥 페인팅 느낌으로 반투명)
+		var sh_w: float = rx * 0.52
+		var sh_h: float = ry * 1.45
+		var shield_pts: PackedVector2Array = PackedVector2Array([
+			center + Vector2(-sh_w, -sh_h * 0.62),
+			center + Vector2(0.0, -sh_h * 0.78),
+			center + Vector2(sh_w, -sh_h * 0.62),
+			center + Vector2(sh_w * 0.88, sh_h * 0.10),
+			center + Vector2(0.0, sh_h * 0.72),
+			center + Vector2(-sh_w * 0.88, sh_h * 0.10)
+		])
+		draw_colored_polygon(shield_pts, Color(0.05, 0.08, 0.16, alpha * 0.42))
+		# 이니셜 크게
+		var letter_sz: int = int(44.0 * scl)
+		draw_string(_font_px, center + Vector2(-60.0, 14.0 * scl), letter, HORIZONTAL_ALIGNMENT_CENTER, 120.0, letter_sz, Color(1.0, 1.0, 1.0, alpha))
+		# 팀명 (엠블럼 아래)
+		var short_name: String = team_name.split(" ")[0] if team_name.strip_edges() != "" else team_name
+		draw_string(_font_b, center + Vector2(-90.0, ry + 16.0), short_name, HORIZONTAL_ALIGNMENT_CENTER, 180.0, 11, Color(1.0, 1.0, 1.0, alpha * 0.95))
+		# 배구공 점 3개 장식 (상단 아치)
+		for dot_i in range(3):
+			var dot_ang: float = -PI * 0.5 + (float(dot_i) - 1.0) * 0.55
+			var dot_pos: Vector2 = center + Vector2(cos(dot_ang) * rx * 0.70, sin(dot_ang) * ry * 0.70)
+			draw_circle(dot_pos, 3.2, Color(1.0, 1.0, 1.0, alpha * 0.85))
 
 	func _draw_team_entrance(team: String, roster: Array[Dictionary], prim: Color, sec: Color) -> void:
 		var is_home: bool = (team == "home")
