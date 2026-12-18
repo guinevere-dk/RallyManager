@@ -56,9 +56,10 @@ func _ready() -> void:
 func _build_ui() -> void:
 	var stage: Control = ThemePreset.attach_responsive_stage(self, Color("#63C3ED"))
 
-	# 로딩과 같은 배경 (밝은 스카이 + 코트 + 디그 캐릭터/공)이라 전환이 이어진다
+	# 타이틀 배경 (밝은 스카이 + 코트 + 캐릭터/공). 로딩은 studio_max 아레나 버전으로
+	# 원복됐고, main의 스카이색 페이드를 거쳐 이 배경으로 이어진다.
 	_hero_canvas = TitleBackdrop.new()
-	# 로딩에서 넘어온 모드/시간으로 시작해 같은 장면이 정착하는 연출
+	# carry 메타가 비어 있으면 정착 연출 없이 타이틀 기본 구도로 바로 표시
 	var carry_mode: String = str(Engine.get_meta("rally_carry_mode", ""))
 	var carry_time: float = float(Engine.get_meta("rally_carry_time", 0.0))
 	_hero_canvas.call("begin_title", carry_mode, carry_time)
@@ -94,7 +95,7 @@ func _build_ui() -> void:
 	_title_layer.position = Vector2.ZERO
 	_title_layer.size = Vector2(640, 360)
 	_title_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title_layer.modulate = Color(1, 1, 1, 1) # 제목은 로딩과 같은 자리라 끊기지 않게 즉시 표시
+	_title_layer.modulate = Color(1, 1, 1, 1) # 제목은 즉시 표시, 서브/메뉴만 페이드인
 	_sub_lbl.modulate = Color(1, 1, 1, 0)
 	stage.add_child(_title_layer)
 
@@ -191,7 +192,7 @@ func _build_ui() -> void:
 	util_row.add_child(_btn_lang)
 
 	var ver_lbl: Label = Label.new()
-	ver_lbl.text = "v1.1.1"
+	ver_lbl.text = "v1.1.2"
 	ver_lbl.position = Vector2(540, 8)
 	ver_lbl.size = Vector2(88, 16)
 	ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
