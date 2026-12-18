@@ -176,7 +176,7 @@ func _build_ui() -> void:
 	util_row.add_child(_btn_lang)
 
 	var ver_lbl: Label = Label.new()
-	ver_lbl.text = "v1.1.0-dev"
+	ver_lbl.text = "v1.1.0"
 	ver_lbl.position = Vector2(564, 338)
 	ver_lbl.size = Vector2(64, 14)
 	ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
