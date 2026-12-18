@@ -1169,8 +1169,22 @@ func _trigger_set_prejump() -> void:
 		var spk_norm: Vector2 = Vector2(-0.15 if team == "home" else 0.15, clampf(_get_player_norm_or_base(team, actor).y, 0.18, 0.82))
 		_start_player_jump_motion(actor, 16.0, "spike", _court_point(spk_norm.x, spk_norm.y))
 	var blockers: Array = next_beat.get("blockers", []) as Array
-	for bi in range(mini(2, blockers.size())):
-		var b_pid: String = str(blockers[bi])
+	# 페이크 유혹 성공 시 중앙 블로커는 이미 페이크에 떠 있어 사이드 블로커만 뜬다(원블로킹)
+	var jump_blockers: Array = []
+	var decoy_lured: bool = bool(next_beat.get("decoy_lured", false)) and str(next_beat.get("decoy_id", "")) != ""
+	var central_id: String = str(next_beat.get("central_blocker", ""))
+	var spk_y: float = clampf(_get_player_norm_or_base(team, actor).y, 0.18, 0.82)
+	var sorted_blockers: Array = blockers.duplicate()
+	sorted_blockers.sort_custom(func(a: Variant, b: Variant) -> bool:
+		return absf(_get_player_norm_or_base(target_team, str(a)).y - spk_y) < absf(_get_player_norm_or_base(target_team, str(b)).y - spk_y))
+	for b_var in sorted_blockers:
+		if jump_blockers.size() >= (1 if decoy_lured else 2):
+			break
+		if decoy_lured and str(b_var) == central_id:
+			continue
+		jump_blockers.append(str(b_var))
+	for b_pid_var in jump_blockers:
+		var b_pid: String = str(b_pid_var)
 		var b_pos: Vector2 = _find_player_screen_pos(target_team, b_pid)
 		_start_player_jump_motion(b_pid, 12.0, "block", b_pos)
 
@@ -1482,6 +1496,19 @@ func _play_beat(beat: Dictionary) -> void:
 		_bounce_stage = 0
 		if not bool(beat.get("tactic_ok", true)) and playback_speed < 2.9:
 			trigger_hitstop(0.04)
+		# 속공 페이크: MB가 중앙에서 페이크 점프, 유혹당한 중앙 블로커도 같이 뜬다
+		var decoy_id: String = str(beat.get("decoy_id", ""))
+		if decoy_id != "":
+			var decoy_norm: Vector2 = Vector2(-0.15 if team == "home" else 0.15, 0.50)
+			_start_player_jump_motion(decoy_id, 15.0, "spike", _court_point(decoy_norm.x, decoy_norm.y))
+			if bool(beat.get("decoy_lured", false)):
+				var cb_id: String = str(beat.get("central_blocker", ""))
+				if cb_id != "":
+					var cb_norm: Vector2 = Vector2(0.15 if team == "home" else -0.15, 0.50)
+					_start_player_jump_motion(cb_id, 13.0, "block", _court_point(cb_norm.x, cb_norm.y))
+				_impact_pos = _court_point(atk_x, atk_y)
+				_impact_timer = 0.55
+				_impact_text = "원블로킹 찬스!"
 		_push_beat_callout(team, "offense", actor, c_txt, c_sty)
 		choreography_beat.emit("receive", team, "")
 
@@ -1547,10 +1574,18 @@ func _play_beat(beat: Dictionary) -> void:
 			_beat_launched = false
 			_start_player_jump_motion(actor, 16.0, "spike", spk_pt)
 			var blockers: Array = beat.get("blockers", []) as Array
-			for bi in range(mini(2, blockers.size())):
-				var b_pid: String = str(blockers[bi])
+			var decoy_lured2: bool = bool(beat.get("decoy_lured", false)) and str(beat.get("decoy_id", "")) != ""
+			var central_id2: String = str(beat.get("central_blocker", ""))
+			var jumped: int = 0
+			for b_var2 in blockers:
+				if jumped >= (1 if decoy_lured2 else 2):
+					break
+				if decoy_lured2 and str(b_var2) == central_id2:
+					continue
+				var b_pid: String = str(b_var2)
 				var b_pos: Vector2 = _find_player_screen_pos(target_team, b_pid)
 				_start_player_jump_motion(b_pid, 12.0, "block", b_pos)
+				jumped += 1
 
 		if outcome == "blocked" and playback_speed < 2.9:
 			var p_info: Dictionary = (engine.players_db.get(c_actor_real, {}) as Dictionary) if engine != null else {}

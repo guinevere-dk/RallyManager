@@ -57,6 +57,8 @@ var growth_signals: Dictionary = {
 	"away": {"tactic_hits": 0, "weakness_sets": {}}
 }
 var _set_start_stats: Dictionary = {}
+## 속공 위협 누적(심리전): 진짜 속공을 쓸수록 상대 중앙 블로커가 페이크에 잘 속는다
+var decoy_threat: Dictionary = {"home": 0.0, "away": 0.0}
 var _data_manager: Object = null
 
 
@@ -122,6 +124,7 @@ func setup_match(
 		"home": {"tactic_hits": 0, "weakness_sets": {}},
 		"away": {"tactic_hits": 0, "weakness_sets": {}}
 	}
+	decoy_threat = {"home": 0.0, "away": 0.0}
 	for pid_var in players_db.keys():
 		var pid: String = str(pid_var)
 		player_match_stats[pid] = _new_stat_row()
@@ -462,6 +465,28 @@ func simulate_single_rally() -> Dictionary:
 		else:
 			set_txt = "작전 불발 → 2단 연결!" if not tactic_ok else ("A속공 토스!" if spiker_pos == "MB" else "오픈 토스!")
 		var set_sty: String = "warn" if not tactic_ok else ("routine" if is_oos_set else "good")
+
+		# --- 속공 페이크: 사이드 공격 시 MB가 페이크 점프로 중앙 블로커 유혹 ---
+		var decoy_id: String = ""
+		var decoy_lured: bool = false
+		var central_blocker_id: String = def_court_now[2]
+		if tactic_ok and not is_oos_set and spiker_pos != "MB":
+			for fa_id in front_attackers:
+				if fa_id != spiker_id and str((players_db.get(fa_id, {}) as Dictionary).get("pos", "")) == "MB":
+					decoy_id = fa_id
+					break
+		if decoy_id != "":
+			var fake_val: float = get_effective_stat(decoy_id, "tec") * 0.40 + get_effective_stat(decoy_id, "jmp") * 0.30 + get_effective_stat(decoy_id, "vis") * 0.30
+			var read_val: float = get_effective_stat(central_blocker_id, "vis") * 0.50 + get_effective_stat(central_blocker_id, "foc") * 0.50
+			var lure_prob: float = clampf(0.38 + (fake_val - read_val) * 0.006 + float(decoy_threat.get(cur_off_team, 0.0)) * 0.04, 0.15, 0.75)
+			decoy_lured = randf() < lure_prob
+			if decoy_lured:
+				_growth_tactic_hit(cur_off_team)  # 페이크 성공 = 전술 성공
+			decoy_threat[cur_off_team] = maxf(0.0, float(decoy_threat.get(cur_off_team, 0.0)) - 0.15)
+		if spiker_pos == "MB" and tactic_ok and not is_oos_set:
+			# 진짜 속공: 다음 페이크 유혹 확률 누적 상승
+			decoy_threat[cur_off_team] = minf(2.4, float(decoy_threat.get(cur_off_team, 0.0)) + 0.6)
+
 		_emit_callout(cur_off_team, "offense", setter_id, set_txt, set_sty)
 		_pending_choreography.append({
 			"type": "set",
@@ -472,6 +497,9 @@ func simulate_single_rally() -> Dictionary:
 			"target_actor": spiker_id,
 			"is_emergency_set": is_oos_set,
 			"tactic_ok": tactic_ok,
+			"decoy_id": decoy_id,
+			"decoy_lured": decoy_lured,
+			"central_blocker": central_blocker_id,
 			"callout_text": set_txt,
 			"callout_style": set_sty
 		})
@@ -508,6 +536,9 @@ func simulate_single_rally() -> Dictionary:
 				"target_team": cur_def_team,
 				"target_actor": "",
 				"blockers": [def_court_now[1], def_court_now[2], def_court_now[3]],
+				"decoy_id": decoy_id,
+				"decoy_lured": decoy_lured,
+				"central_blocker": central_blocker_id,
 				"outcome": "out",
 				"callout_text": "공격 라인 아웃!",
 				"callout_style": "bad"
@@ -530,6 +561,9 @@ func simulate_single_rally() -> Dictionary:
 			atk_val += 16.0
 
 		var blk_mult: float = pb_blk_factor if tactic_ok else 1.12
+		if decoy_id != "":
+			# 유혹 성공: 중앙 블로커가 페이크에 묶여 원블로킹 / 실패: 투블로킹 완성
+			blk_mult *= 0.80 if decoy_lured else 1.04
 		if cur_def_team == "home" and str(tactics.get("block", "auto")) == "commit" and spiker_pos == "MB":
 			blk_mult *= 1.15
 		var blk_val: float = (blk_sum / 3.0) * blk_mult + _rand_norm(9.0)
@@ -551,6 +585,9 @@ func simulate_single_rally() -> Dictionary:
 				"target_actor": lead_blocker_id,
 				"lead_blocker": lead_blocker_id,
 				"blockers": [def_court_now[1], def_court_now[2], def_court_now[3]],
+				"decoy_id": decoy_id,
+				"decoy_lured": decoy_lured,
+				"central_blocker": central_blocker_id,
 				"outcome": "blocked",
 				"callout_team": cur_def_team,
 				"callout_actor": lead_blocker_id,
@@ -594,6 +631,9 @@ func simulate_single_rally() -> Dictionary:
 				"target_team": cur_def_team,
 				"target_actor": digger_id,
 				"blockers": [def_court_now[1], def_court_now[2], def_court_now[3]],
+				"decoy_id": decoy_id,
+				"decoy_lured": decoy_lured,
+				"central_blocker": central_blocker_id,
 				"outcome": "dug",
 				"callout_text": "",
 				"callout_style": ""
@@ -634,6 +674,9 @@ func simulate_single_rally() -> Dictionary:
 				"target_team": cur_def_team,
 				"target_actor": digger_id,
 				"blockers": [def_court_now[1], def_court_now[2], def_court_now[3]],
+				"decoy_id": decoy_id,
+				"decoy_lured": decoy_lured,
+				"central_blocker": central_blocker_id,
 				"outcome": "kill",
 				"callout_text": "%s 강타!" % move_label,
 				"callout_style": "super" if spiker_pos == "MB" else "good"
