@@ -12,6 +12,7 @@ const MIN_MATCH_XP: int = 10
 const MISTAKE_CAP_RATIO: float = 0.40
 const STAT_CAP: int = 96
 const STAT_FLOOR: int = 30
+const TACTIC_HIT_THRESHOLD: int = 3  # 경기 중 전술 성공 횟수가 이 이상이면 tactic 보너스 1회
 
 # 액션 성공 XP (설계안 테이블)
 const ACTION_XP: Dictionary = {
@@ -102,6 +103,19 @@ static func potential_factor(p: Dictionary) -> float:
 	if gap >= 4:
 		return 0.45
 	return 0.12
+
+
+## 엔진 성장 신호(growth_signals 한쪽)를 보너스 키 목록으로 변환.
+## sig = {tactic_hits:int, weakness_count:int} (weakness_count는 세트당 1회 제한이 이미 적용된 세트 수)
+## tactic은 임계치 이상이면 1회(+35), weakness는 달성 세트 수만큼(+25 x N, 최대 5세트).
+static func bonus_keys_from_signals(sig: Dictionary) -> Array:
+	var keys: Array = []
+	if int(sig.get("tactic_hits", 0)) >= TACTIC_HIT_THRESHOLD:
+		keys.append("tactic")
+	var wk: int = clampi(int(sig.get("weakness_count", 0)), 0, 5)
+	for i in range(wk):
+		keys.append("weakness")
+	return keys
 
 
 ## 경기 1회분 XP 계산. row = MatchEngine.player_match_stats[pid]

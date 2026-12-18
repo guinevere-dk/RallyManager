@@ -51,6 +51,11 @@ var set_history: Array[Dictionary] = []
 var shake_events_this_set: int = 0
 var total_shake_events: int = 0
 var player_match_stats: Dictionary = {}
+## 성장 보너스 신호: 전술 성공 횟수 + 약점 공략 성공 세트 집합 (세트당 1회 제한)
+var growth_signals: Dictionary = {
+	"home": {"tactic_hits": 0, "weakness_sets": {}},
+	"away": {"tactic_hits": 0, "weakness_sets": {}}
+}
 var _set_start_stats: Dictionary = {}
 var _data_manager: Object = null
 
@@ -113,6 +118,10 @@ func setup_match(
 	shake_events_this_set = 0
 	total_shake_events = 0
 	player_match_stats.clear()
+	growth_signals = {
+		"home": {"tactic_hits": 0, "weakness_sets": {}},
+		"away": {"tactic_hits": 0, "weakness_sets": {}}
+	}
 	for pid_var in players_db.keys():
 		var pid: String = str(pid_var)
 		player_match_stats[pid] = _new_stat_row()
@@ -227,6 +236,7 @@ func simulate_full_match_headless() -> Dictionary:
 		safety += 1
 		simulate_single_rally()
 	return {
+		"growth_signals": get_growth_signals(),
 		"winner": "home" if home_sets == 3 else "away",
 		"home_sets": home_sets,
 		"away_sets": away_sets,
@@ -335,6 +345,10 @@ func simulate_single_rally() -> Dictionary:
 	})
 
 	if r_val <= -24.0:
+		if atk_team == "home" and str(tactics.get("serve", "auto")) != "auto":
+			_growth_tactic_hit("home")
+		if atk_team == "away" or str(tactics.get("serve", "auto")) == "target":
+			_growth_weakness_hit(atk_team)
 		_stat_inc(receiver_id, "rcv_err")
 		_stat_inc(server_id, "srv_ace")
 		_stat_inc(server_id, "pts")
@@ -360,6 +374,8 @@ func simulate_single_rally() -> Dictionary:
 	var rcv_sty: String = "good"
 	if r_val <= 2.0 or randf() < 0.14:
 		pass_grade = "C"
+		if atk_team == "home" and str(tactics.get("serve", "auto")) == "target" and r_val <= 2.0:
+			_growth_weakness_hit("home")
 		rcv_txt = "세터 리시브 흔들림!" if rcv_is_emergency else "리시브 흔들림!"
 		rcv_sty = "warn"
 		_emit_callout(def_team, "defense", receiver_id, rcv_txt, rcv_sty)
@@ -520,6 +536,8 @@ func simulate_single_rally() -> Dictionary:
 		var delta_net: float = (atk_val - blk_val) * 0.72
 
 		if delta_net <= -20.0:
+			if spiker_pos == "MB" and (cur_def_team == "away" or str(tactics.get("block", "auto")) == "commit"):
+				_growth_tactic_hit(cur_def_team)
 			var lead_blocker_id: String = def_court_now[2]
 			var lead_blocker_name: String = str((players_db.get(lead_blocker_id, {}) as Dictionary).get("name", lead_blocker_id))
 			_stat_inc(lead_blocker_id, "blk")
@@ -560,6 +578,8 @@ func simulate_single_rally() -> Dictionary:
 		var d_val: float = dig_pwr - incoming_pwr + _rand_norm(6.0)
 
 		if randf() >= kill_prob:
+			if cur_def_team == "home" and str(tactics.get("block", "auto")) == "delay":
+				_growth_tactic_hit("home")
 			_stat_inc(digger_id, "dig_ok")
 			var dig_txt: String = "발 디그!! 슈퍼 세이브!" if d_val <= 3.5 else "디그 성공! 반격!"
 			var dig_sty: String = "super" if d_val <= 3.5 else "good"
@@ -597,6 +617,10 @@ func simulate_single_rally() -> Dictionary:
 			cur_off_team = cur_def_team
 			cur_def_team = tmp
 		else:
+			if tactic_ok or is_straight:
+				_growth_tactic_hit(cur_off_team)
+			if weak_blk_found and (is_straight or cur_off_team == "away"):
+				_growth_weakness_hit(cur_off_team)
 			_stat_inc(spiker_id, "atk_kill")
 			_stat_inc(spiker_id, "pts")
 			if setter_id != "" and setter_id != spiker_id:
@@ -617,6 +641,32 @@ func simulate_single_rally() -> Dictionary:
 			return _finish_rally(cur_off_team, "%s %s 득점!" % [str(spiker.get("name", spiker_id)), move_label], action_counts, shaken_this_rally)
 
 	return _finish_rally(cur_off_team, "장기 랠리 끝 득점!", action_counts, shaken_this_rally)
+
+
+func _growth_tactic_hit(team: String) -> void:
+	var sig: Dictionary = growth_signals.get(team, {}) as Dictionary
+	sig["tactic_hits"] = int(sig.get("tactic_hits", 0)) + 1
+	growth_signals[team] = sig
+
+
+func _growth_weakness_hit(team: String) -> void:
+	var sig: Dictionary = growth_signals.get(team, {}) as Dictionary
+	var sets_hit: Dictionary = sig.get("weakness_sets", {}) as Dictionary
+	sets_hit[set_num] = true  # 세트당 1회 제한: 같은 세트 재달성은 무시
+	sig["weakness_sets"] = sets_hit
+	growth_signals[team] = sig
+
+
+## 성장 보너스 판정용 신호 요약: {home:{tactic_hits, weakness_count}, away:{...}}
+func get_growth_signals() -> Dictionary:
+	var out: Dictionary = {}
+	for team in ["home", "away"]:
+		var sig: Dictionary = growth_signals.get(team, {}) as Dictionary
+		out[team] = {
+			"tactic_hits": int(sig.get("tactic_hits", 0)),
+			"weakness_count": (sig.get("weakness_sets", {}) as Dictionary).size()
+		}
+	return out
 
 
 func _finish_rally(winner_team: String, reason: String, action_counts: Dictionary, shaken_this_rally: Dictionary) -> Dictionary:

@@ -2058,6 +2058,8 @@ func _record_career_match_result_and_exit(player_sets: int, opp_sets: int, playe
 		"team_stats_home": team_h,
 		"team_stats_away": team_a,
 		"mvp_player": mvp_p,
+		"growth_signals_player": director.engine.get_growth_signals().get("home", {}),
+		"growth_signals_opp": director.engine.get_growth_signals().get("away", {}),
 		"is_playoff": _is_playoff_match,
 		"playoff_round_key": _playoff_round_key,
 		"playoff_round_label": _playoff_round_label,

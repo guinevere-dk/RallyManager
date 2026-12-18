@@ -133,6 +133,11 @@ func open_player(p: Dictionary, is_away: bool = false, effective_stats: Dictiona
 			_add_info("성장: OVR %d (입단 대비 ▲ +%d)" % [cur_ovr, diff], Color("#16A34A"))
 		else:
 			_add_info("현재 OVR: %d" % cur_ovr, Color("#0284C7"))
+	if not hide_unscouted:
+		var gr: Dictionary = GrowthSystem.ensure_growth(p.duplicate(true))
+		var trend: String = GrowthSystem.trend_arrow(p)
+		var trend_col: Color = Color("#16A34A") if trend.begins_with("▲") else (Color("#DC2626") if trend == "▼" else Color("#64748B"))
+		_add_info("성장: Lv.%d %s (XP %d/%d)" % [int(gr.get("level", 1)), trend, int(gr.get("xp", 0)), GrowthSystem.XP_PER_LEVEL], trend_col)
 	_add_info("주급: %s" % ThemePreset.format_money(int(p.get("wage", 0))), Color("#475569"))
 
 	_live_bar.visible = (live_stat_text != "" and not hide_unscouted)
@@ -185,7 +190,43 @@ func open_player(p: Dictionary, is_away: bool = false, effective_stats: Dictiona
 		_add_gauge("블로킹", _avg(st, ["blk"]), _eff_avg(effective_stats, ["blk"]), Color("#6366F1"), false)
 		var sta_col: Color = Color("#22C55E") if stam >= 60.0 else (Color("#F59E0B") if stam >= 40.0 else Color("#EF4444"))
 		_add_gauge("체력", stam, -1.0, sta_col, false)
+		_add_xp_gauge(p)
 	visible = true
+
+
+func _add_xp_gauge(p: Dictionary) -> void:
+	var gr: Dictionary = GrowthSystem.ensure_growth(p.duplicate(true))
+	var xp_cur: int = int(gr.get("xp", 0))
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	_gauge_vbox.add_child(row)
+	var name_lbl: Label = Label.new()
+	name_lbl.text = "성장 XP"
+	name_lbl.custom_minimum_size = Vector2(52, 0)
+	ThemePreset.apply_font_token(name_lbl, "stat", 9)
+	name_lbl.add_theme_color_override("font_color", Color("#1E293B"))
+	row.add_child(name_lbl)
+	var bar: ProgressBar = ProgressBar.new()
+	bar.min_value = 0.0
+	bar.max_value = float(GrowthSystem.XP_PER_LEVEL)
+	bar.value = clampf(float(xp_cur), 0.0, float(GrowthSystem.XP_PER_LEVEL))
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(142, 10)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var fill: StyleBoxFlat = StyleBoxFlat.new()
+	fill.bg_color = Color("#06B6D4")
+	fill.set_corner_radius_all(3)
+	var bg: StyleBoxFlat = StyleBoxFlat.new()
+	bg.bg_color = Color("#E2E8F0")
+	bg.set_corner_radius_all(3)
+	bar.add_theme_stylebox_override("fill", fill)
+	bar.add_theme_stylebox_override("background", bg)
+	row.add_child(bar)
+	var val_lbl: Label = Label.new()
+	val_lbl.text = "%d/%d %s" % [xp_cur, GrowthSystem.XP_PER_LEVEL, GrowthSystem.trend_arrow(p)]
+	ThemePreset.apply_font_token(val_lbl, "stat", 9)
+	val_lbl.add_theme_color_override("font_color", Color("#0369A1"))
+	row.add_child(val_lbl)
 
 
 func _calc_quick_ovr(st: Dictionary, pos_str: String) -> int:

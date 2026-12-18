@@ -69,6 +69,7 @@ var _pending_post_event: Dictionary = {}
 var _event_diorama: EventDioramaCanvas = EventDioramaCanvas.new(78.0)
 
 var _settlement: Dictionary = {}
+var _growth_report_by_id: Dictionary = {}
 
 
 func _ready() -> void:
@@ -482,10 +483,11 @@ func _build_ui() -> void:
 		{"t": "선수", "w": 84.0, "a": HORIZONTAL_ALIGNMENT_LEFT},
 		{"t": "포지션", "w": 42.0, "a": HORIZONTAL_ALIGNMENT_CENTER},
 		{"t": "득점", "w": 46.0, "a": HORIZONTAL_ALIGNMENT_RIGHT},
-		{"t": "공격(성공/시도)", "w": 112.0, "a": HORIZONTAL_ALIGNMENT_CENTER},
-		{"t": "리시브(성공/시도)", "w": 112.0, "a": HORIZONTAL_ALIGNMENT_CENTER},
-		{"t": "블로킹", "w": 56.0, "a": HORIZONTAL_ALIGNMENT_RIGHT},
-		{"t": "서브에이스", "w": 64.0, "a": HORIZONTAL_ALIGNMENT_RIGHT}
+		{"t": "공격(성공/시도)", "w": 92.0, "a": HORIZONTAL_ALIGNMENT_CENTER},
+		{"t": "리시브(성공/시도)", "w": 92.0, "a": HORIZONTAL_ALIGNMENT_CENTER},
+		{"t": "블로킹", "w": 48.0, "a": HORIZONTAL_ALIGNMENT_RIGHT},
+		{"t": "서브에이스", "w": 56.0, "a": HORIZONTAL_ALIGNMENT_RIGHT},
+		{"t": "성장 XP", "w": 104.0, "a": HORIZONTAL_ALIGNMENT_CENTER}
 	]
 	for cs in col_specs:
 		var hl: Label = Label.new()
@@ -1116,6 +1118,10 @@ func _switch_tab(tab_key: String) -> void:
 
 
 func _render_boxscore_tab(last_res: Dictionary, home_name: String) -> void:
+	_growth_report_by_id.clear()
+	for rep_var in (last_res.get("growth_report_home", []) as Array):
+		var rep: Dictionary = rep_var as Dictionary
+		_growth_report_by_id[str(rep.get("id", ""))] = rep
 	var mvp: Dictionary = last_res.get("mvp_player", {}) as Dictionary
 	if mvp.is_empty():
 		_mvp_info_lbl.text = "MATCH MVP: 경기 데이터 집계 중"
@@ -1132,6 +1138,15 @@ func _render_boxscore_tab(last_res: Dictionary, home_name: String) -> void:
 			int(mvp.get("blk", 0)),
 			int(mvp.get("srv_ace", 0))
 		]
+		var gb: Dictionary = last_res.get("growth_bonus_player", {}) as Dictionary
+		if not gb.is_empty():
+			var gb_parts: Array[String] = []
+			if bool(gb.get("tactic_achieved", false)):
+				gb_parts.append("전술 달성 보너스 +%d XP" % int(GrowthSystem.BONUS_XP.get("tactic", 35)))
+			if int(gb.get("weakness_count", 0)) > 0:
+				gb_parts.append("약점 공략 %d세트 보너스 +%d XP" % [int(gb.get("weakness_count", 0)), int(gb.get("weakness_count", 0)) * int(GrowthSystem.BONUS_XP.get("weakness", 25))])
+			if not gb_parts.is_empty():
+				_mvp_info_lbl.text += "\n🎯 " + " · ".join(gb_parts)
 
 	for c in _box_rows_vbox.get_children():
 		c.queue_free()
@@ -1148,7 +1163,12 @@ func _render_boxscore_tab(last_res: Dictionary, home_name: String) -> void:
 		var r: Dictionary = rows[idx] as Dictionary
 		var row_p: PanelContainer = PanelContainer.new()
 		var sb: StyleBoxFlat = StyleBoxFlat.new()
-		sb.bg_color = Color("#F1F5F9") if (idx % 2 == 1) else Color("#FFFFFF")
+		var gr_rep: Dictionary = _growth_report_by_id.get(str(r.get("id", "")), {}) as Dictionary
+		var leveled: bool = int(gr_rep.get("levels_up", 0)) > 0
+		sb.bg_color = Color("#FEF3C7") if leveled else (Color("#F1F5F9") if (idx % 2 == 1) else Color("#FFFFFF"))
+		if leveled:
+			sb.border_color = Color("#F59E0B")
+			sb.set_border_width_all(1)
 		sb.content_margin_left = 6.0
 		sb.content_margin_right = 6.0
 		sb.content_margin_top = 2.0
@@ -1166,10 +1186,10 @@ func _render_boxscore_tab(last_res: Dictionary, home_name: String) -> void:
 			{"t": str(r.get("name", "")), "w": 84.0, "a": HORIZONTAL_ALIGNMENT_LEFT, "bold": true},
 			{"t": str(r.get("pos", "OH")), "w": 42.0, "a": HORIZONTAL_ALIGNMENT_CENTER, "bold": false},
 			{"t": "%d점" % int(r.get("pts", 0)), "w": 46.0, "a": HORIZONTAL_ALIGNMENT_RIGHT, "bold": true},
-			{"t": atk_str, "w": 112.0, "a": HORIZONTAL_ALIGNMENT_CENTER, "bold": false},
-			{"t": rcv_str, "w": 112.0, "a": HORIZONTAL_ALIGNMENT_CENTER, "bold": false},
-			{"t": "%d개" % int(r.get("blk", 0)), "w": 56.0, "a": HORIZONTAL_ALIGNMENT_RIGHT, "bold": false},
-			{"t": "%d개" % int(r.get("srv_ace", 0)), "w": 64.0, "a": HORIZONTAL_ALIGNMENT_RIGHT, "bold": false}
+			{"t": atk_str, "w": 92.0, "a": HORIZONTAL_ALIGNMENT_CENTER, "bold": false},
+			{"t": rcv_str, "w": 92.0, "a": HORIZONTAL_ALIGNMENT_CENTER, "bold": false},
+			{"t": "%d개" % int(r.get("blk", 0)), "w": 48.0, "a": HORIZONTAL_ALIGNMENT_RIGHT, "bold": false},
+			{"t": "%d개" % int(r.get("srv_ace", 0)), "w": 56.0, "a": HORIZONTAL_ALIGNMENT_RIGHT, "bold": false}
 		]
 		for cell in cells:
 			var cl: Label = Label.new()
@@ -1181,6 +1201,50 @@ func _render_boxscore_tab(last_res: Dictionary, home_name: String) -> void:
 			cl.add_theme_font_size_override("font_size", 8)
 			cl.add_theme_color_override("font_color", Color("#0F172A"))
 			row_h.add_child(cl)
+		row_h.add_child(_make_growth_cell(r, gr_rep))
+
+
+## 박스스코어 성장 XP 셀: 게이지 + 획득 XP/레벨 (레벨업 시 강조)
+func _make_growth_cell(r: Dictionary, rep: Dictionary) -> Control:
+	var cell: HBoxContainer = HBoxContainer.new()
+	cell.custom_minimum_size = Vector2(104.0, 0.0)
+	cell.add_theme_constant_override("separation", 4)
+	var pd: Dictionary = r.get("player_data", {}) as Dictionary
+	var gr: Dictionary = pd.get("growth", {}) as Dictionary
+	var xp_cur: int = int(rep.get("xp", gr.get("xp", 0)))
+	var xp_max: int = maxi(1, int(rep.get("xp_per_level", GrowthSystem.XP_PER_LEVEL)))
+	var level: int = int(rep.get("level", gr.get("level", 1)))
+	var gained: int = int(rep.get("xp_gained", 0))
+	var leveled: bool = int(rep.get("levels_up", 0)) > 0
+	var bar: ProgressBar = ProgressBar.new()
+	bar.min_value = 0.0
+	bar.max_value = float(xp_max)
+	bar.value = clampf(float(xp_cur), 0.0, float(xp_max))
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(44.0, 8.0)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var fill: StyleBoxFlat = StyleBoxFlat.new()
+	fill.bg_color = Color("#F59E0B") if leveled else Color("#06B6D4")
+	fill.set_corner_radius_all(3)
+	var bg: StyleBoxFlat = StyleBoxFlat.new()
+	bg.bg_color = Color("#E2E8F0")
+	bg.set_corner_radius_all(3)
+	bar.add_theme_stylebox_override("fill", fill)
+	bar.add_theme_stylebox_override("background", bg)
+	cell.add_child(bar)
+	var lbl: Label = Label.new()
+	if leveled:
+		lbl.text = "Lv%d ⬆ +%d" % [level, gained]
+	elif gained > 0:
+		lbl.text = "Lv%d +%d" % [level, gained]
+	else:
+		lbl.text = "Lv%d" % level
+	lbl.clip_text = true
+	lbl.add_theme_font_override("font", ThemePreset.create_stat_font(leveled))
+	lbl.add_theme_font_size_override("font_size", 8)
+	lbl.add_theme_color_override("font_color", Color("#B45309") if leveled else Color("#0369A1"))
+	cell.add_child(lbl)
+	return cell
 
 
 func _style_button(btn: Button, is_active: bool) -> void:

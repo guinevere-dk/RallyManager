@@ -484,7 +484,9 @@ func run_player_match_headless(state: Dictionary) -> Dictionary:
 		"opp_id": opp_id,
 		"team_stats_home": team_h,
 		"team_stats_away": team_a,
-		"mvp_player": mvp_p
+		"mvp_player": mvp_p,
+		"growth_signals_player": (sim_res.get("growth_signals", {}) as Dictionary).get("home" if player_is_home else "away", {}),
+		"growth_signals_opp": (sim_res.get("growth_signals", {}) as Dictionary).get("away" if player_is_home else "home", {})
 	}
 
 
@@ -890,7 +892,14 @@ func _apply_match_growth(state: Dictionary, match_result: Dictionary) -> void:
 	var home_players: Dictionary = roster.get("players", {}) as Dictionary
 	var mvp_id: String = str((match_result.get("mvp_player", {}) as Dictionary).get("id", ""))
 	var player_won: bool = bool(match_result.get("player_won", false))
-	_apply_growth_rows(home_players, match_result.get("boxscore_home", []) as Array, player_won, mvp_id)
+	var sig_player: Dictionary = match_result.get("growth_signals_player", {}) as Dictionary
+	var sig_opp: Dictionary = match_result.get("growth_signals_opp", {}) as Dictionary
+	match_result["growth_report_home"] = _apply_growth_rows(home_players, match_result.get("boxscore_home", []) as Array, player_won, mvp_id, GrowthSystem.bonus_keys_from_signals(sig_player))
+	match_result["growth_bonus_player"] = {
+		"tactic_hits": int(sig_player.get("tactic_hits", 0)),
+		"tactic_achieved": int(sig_player.get("tactic_hits", 0)) >= GrowthSystem.TACTIC_HIT_THRESHOLD,
+		"weakness_count": int(sig_player.get("weakness_count", 0))
+	}
 	var opp_id: String = str(match_result.get("opp_id", ""))
 	if opp_id == "":
 		var hid: String = str(match_result.get("home_id", ""))
@@ -898,10 +907,12 @@ func _apply_match_growth(state: Dictionary, match_result: Dictionary) -> void:
 	var ai_clubs: Dictionary = (state.get("league_state", {}) as Dictionary).get("ai_clubs", {}) as Dictionary
 	var opp_players: Dictionary = (ai_clubs.get(opp_id, {}) as Dictionary).get("players", {}) as Dictionary
 	if not opp_players.is_empty():
-		_apply_growth_rows(opp_players, match_result.get("boxscore_away", []) as Array, not player_won, mvp_id)
+		_apply_growth_rows(opp_players, match_result.get("boxscore_away", []) as Array, not player_won, mvp_id, GrowthSystem.bonus_keys_from_signals(sig_opp))
 
 
-func _apply_growth_rows(players: Dictionary, rows: Array, won: bool, mvp_id: String) -> void:
+## 반환: 선수별 성장 리포트 Array (PostMatchView XP 게이지용, 홈 노출)
+func _apply_growth_rows(players: Dictionary, rows: Array, won: bool, mvp_id: String, extra_bonus: Array = []) -> Array:
+	var report: Array = []
 	for row_var in rows:
 		var row: Dictionary = row_var as Dictionary
 		var pid: String = str(row.get("id", ""))
@@ -915,12 +926,24 @@ func _apply_growth_rows(players: Dictionary, rows: Array, won: bool, mvp_id: Str
 		if not played:
 			continue
 		var bonus: Array = ["match_win" if won else "match_loss"]
+		bonus.append_array(extra_bonus)
 		if pid == mvp_id:
 			bonus.append("mvp_match")
 		var p: Dictionary = players[pid] as Dictionary
 		var calc: Dictionary = GrowthSystem.calc_match_xp(p, row, bonus, true)
-		GrowthSystem.apply_xp(p, int(calc.get("final_xp", 0)))
+		var applied: Dictionary = GrowthSystem.apply_xp(p, int(calc.get("final_xp", 0)))
 		players[pid] = p
+		var gr: Dictionary = GrowthSystem.ensure_growth(p)
+		report.append({
+			"id": pid, "name": str(p.get("name", pid)),
+			"xp_gained": int(applied.get("gained", 0)),
+			"levels_up": int(applied.get("levels_up", 0)),
+			"stat_ups": applied.get("stat_ups", {}),
+			"level": int(gr.get("level", 1)), "xp": int(gr.get("xp", 0)),
+			"xp_per_level": GrowthSystem.XP_PER_LEVEL,
+			"trend": str(gr.get("trend", "-")), "bonus_keys": bonus.duplicate()
+		})
+	return report
 
 
 ## AI 대 AI 헤드리스 경기 성장 적립 (정규리그 타 구단 + 플레이오프 AI 경기)
@@ -933,14 +956,15 @@ func _apply_growth_from_engine(h_players: Dictionary, a_players: Dictionary, eng
 		if sc > best_score:
 			best_score = sc
 			best_pid = str(pid_var)
-	for side in [[h_players, home_won], [a_players, not home_won]]:
+	var sigs: Dictionary = eng.get_growth_signals()
+	for side in [[h_players, home_won, "home"], [a_players, not home_won, "away"]]:
 		var players: Dictionary = side[0] as Dictionary
 		var rows: Array = []
 		for pid_var in players.keys():
 			var row: Dictionary = (eng.player_match_stats.get(pid_var, {}) as Dictionary).duplicate()
 			row["id"] = str(pid_var)
 			rows.append(row)
-		_apply_growth_rows(players, rows, bool(side[1]), best_pid)
+		_apply_growth_rows(players, rows, bool(side[1]), best_pid, GrowthSystem.bonus_keys_from_signals(sigs.get(str(side[2]), {}) as Dictionary))
 
 
 func _get_club_display_name(state: Dictionary, cid: String) -> String:
