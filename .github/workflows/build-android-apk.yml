@@ -5,6 +5,8 @@ on:
     branches:
       - main
       - master
+      - migration/studio-max
+
   workflow_dispatch:
     inputs:
       godot_version:
