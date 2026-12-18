@@ -22,45 +22,66 @@ var _live_bar: Label = Label.new()
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_CENTER)
-	offset_left = -215.0
-	offset_right = 215.0
-	offset_top = -132.0
-	offset_bottom = 132.0
-	custom_minimum_size = Vector2(430, 264)
+	offset_left = -220.0
+	offset_right = 220.0
+	offset_top = -138.0
+	offset_bottom = 138.0
+	custom_minimum_size = Vector2(440, 276)
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 50
-	add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#0EA5E9")))
+	add_theme_stylebox_override("panel", ThemePreset.make_flush_modal_style(Color("#F8FAFC"), Color("#1E3A5F")))
 	ThemePreset.attach_modal_dimmer(self, 0.76)
 
 	var root: VBoxContainer = VBoxContainer.new()
-	root.add_theme_constant_override("separation", 6)
+	root.add_theme_constant_override("separation", 0)
 	add_child(root)
 
+	var hdr: PanelContainer = PanelContainer.new()
+	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#06B6D4"), true))
+	root.add_child(hdr)
+
 	var head: HBoxContainer = HBoxContainer.new()
-	root.add_child(head)
+	head.add_theme_constant_override("separation", 6)
+	hdr.add_child(head)
 	_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ThemePreset.apply_font_token(_title_lbl, "heading", 11)
-	_title_lbl.add_theme_color_override("font_color", Color("#1E293B"))
+	_title_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
 	head.add_child(_title_lbl)
 	var x_btn: Button = Button.new()
-	x_btn.text = "닫기 X"
-	InputHandler.ensure_touch_target(x_btn, 56.0, 24.0)
+	x_btn.text = "닫기 [X]"
+	InputHandler.ensure_touch_target(x_btn, 58.0, 22.0)
 	x_btn.add_theme_font_override("font", _font_bold)
-	x_btn.add_theme_font_size_override("font_size", 9)
-	ThemePreset.apply_button_theme(x_btn, preset, false)
+	x_btn.add_theme_font_size_override("font_size", 8)
+	ThemePreset.apply_header_button_theme(x_btn, preset, false)
 	x_btn.pressed.connect(close)
 	head.add_child(x_btn)
+
+	var body_pad: MarginContainer = MarginContainer.new()
+	body_pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_pad.add_theme_constant_override("margin_left", 12)
+	body_pad.add_theme_constant_override("margin_right", 12)
+	body_pad.add_theme_constant_override("margin_top", 8)
+	body_pad.add_theme_constant_override("margin_bottom", 10)
+	root.add_child(body_pad)
+
+	var body_v: VBoxContainer = VBoxContainer.new()
+	body_v.add_theme_constant_override("separation", 6)
+	body_pad.add_child(body_v)
 
 	var body: HBoxContainer = HBoxContainer.new()
 	body.add_theme_constant_override("separation", 10)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(body)
+	body_v.add_child(body)
+
+	var left_card: PanelContainer = PanelContainer.new()
+	left_card.custom_minimum_size = Vector2(138, 0)
+	left_card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(false, Color("#FFFFFF"), Color("#E2E8F0")))
+	body.add_child(left_card)
 
 	var left: VBoxContainer = VBoxContainer.new()
-	left.custom_minimum_size = Vector2(130, 0)
 	left.add_theme_constant_override("separation", 3)
-	body.add_child(left)
+	left_card.add_child(left)
 	_portrait.clickable = false
 	_portrait.animate = true
 	_portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -68,16 +89,21 @@ func _init() -> void:
 	_info_vbox.add_theme_constant_override("separation", 3)
 	left.add_child(_info_vbox)
 
+	var right_card: PanelContainer = PanelContainer.new()
+	right_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(false, Color("#FFFFFF"), Color("#E2E8F0")))
+	body.add_child(right_card)
+
 	_gauge_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_gauge_vbox.add_theme_constant_override("separation", 4)
-	body.add_child(_gauge_vbox)
+	_gauge_vbox.add_theme_constant_override("separation", 5)
+	right_card.add_child(_gauge_vbox)
 
 	_live_bar.visible = false
 	_live_bar.add_theme_font_override("font", _font_bold)
-	_live_bar.add_theme_font_size_override("font_size", 9)
+	_live_bar.add_theme_font_size_override("font_size", 8)
 	_live_bar.add_theme_color_override("font_color", Color("#FFFFFF"))
 	_live_bar.add_theme_stylebox_override("normal", ThemePreset.make_ribbon_style(Color("#132038"), Color("#06B6D4")))
-	root.add_child(_live_bar)
+	body_v.add_child(_live_bar)
 
 
 func close() -> void:
@@ -132,7 +158,7 @@ func open_player(p: Dictionary, is_away: bool = false, effective_stats: Dictiona
 		if bio_txt != "":
 			var bio_short: String = bio_txt.substr(0, 44) + ("..." if bio_txt.length() > 44 else "")
 			var bio_card: PanelContainer = PanelContainer.new()
-			bio_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(false, Color("#CBD5E1")))
+			bio_card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(false, Color("#F1F5F9"), Color("#E2E8F0")))
 			_info_vbox.add_child(bio_card)
 			var bio_lbl: Label = Label.new()
 			bio_lbl.text = bio_short
@@ -226,15 +252,13 @@ func _add_gauge(label_txt: String, value: float, eff: float, col: Color, unknown
 	bar.max_value = 100.0
 	bar.value = clampf(value, 0.0, 100.0)
 	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(150, 12)
+	bar.custom_minimum_size = Vector2(142, 10)
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var fill: StyleBoxFlat = StyleBoxFlat.new()
 	fill.bg_color = col
 	fill.set_corner_radius_all(3)
 	var bg: StyleBoxFlat = StyleBoxFlat.new()
 	bg.bg_color = Color("#E2E8F0")
-	bg.border_color = Color("#CBD5E1")
-	bg.set_border_width_all(1)
 	bg.set_corner_radius_all(3)
 	bar.add_theme_stylebox_override("fill", fill)
 	bar.add_theme_stylebox_override("background", bg)

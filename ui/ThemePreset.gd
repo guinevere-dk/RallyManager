@@ -2,7 +2,7 @@ class_name ThemePreset
 extends RefCounted
 
 ## 픽셀 아트 & UI 스타일 프리셋 정의 및 Godot Theme/StyleBox 헬퍼
-## hybrid_final: 밝은 아케이드 크림·스카이 테마 (전 뷰 공용)
+## hybrid_final: 프로 브로드캐스트 크림·네이비 스포츠 매니지먼트 테마 (전 뷰 공용)
 
 const FONT_GALMURI_REG_PATH: String = "res://assets/fonts/Galmuri11.ttf"
 const FONT_GALMURI_BOLD_PATH: String = "res://assets/fonts/Galmuri11-Bold.ttf"
@@ -93,7 +93,7 @@ static func get_preset(theme_id: String) -> Dictionary:
 			"display_name": "현재 테마: B 프로 브로드캐스트",
 			"char_style": "sd_chibi",
 			"bg_outer": Color("#E6EEF8"),
-			"bg_band": Color("#132038"),
+			"bg_band": Color("#0F1B30"),
 			"apron_color": Color("#245C8F"),
 			"court_back": Color("#E2A45E"),
 			"court_front": Color("#D28E47"),
@@ -117,34 +117,37 @@ static func get_preset(theme_id: String) -> Dictionary:
 			"home_libero_outline": Color("#1E1624"),
 			"away_libero": Color("#F59E0B"),
 			"away_libero_outline": Color("#1E1624"),
-			"hud_bg": Color("#FAFBFD"),
-			"hud_border": Color("#1E293B"),
-			"hud_border_width": 2,
-			"hud_corner_radius": 2,
+			"hud_bg": Color("#FFFFFF"),
+			"hud_border": Color("#CBD5E1"),
+			"hud_border_width": 1,
+			"hud_corner_radius": 4,
 			"hud_text": Color("#0F172A"),
-			"hud_text_muted": Color("#475569"),
+			"hud_text_muted": Color("#64748B"),
 			"hud_accent": Color("#0284C7"),
 			"hud_coral": Color("#EA580C"),
-			"header_bg": Color("#132038"),
+			"header_bg": Color("#0F1B30"),
 			"header_accent": Color("#06B6D4"),
-			"btn_bg": Color("#F1F5F9"),
-			"btn_hover": Color("#E0F2FE"),
-			"btn_border": Color("#1E293B"),
-			"btn_active_bg": Color("#1D4ED8"),
-			"btn_active_border": Color("#0F172A"),
+			"btn_bg": Color("#FFFFFF"),
+			"btn_hover": Color("#F0F9FF"),
+			"btn_border": Color("#CBD5E1"),
+			"btn_lip": Color("#94A3B8"),
+			"btn_active_bg": Color("#2563EB"),
+			"btn_active_hover": Color("#3B82F6"),
+			"btn_active_border": Color("#1D4ED8"),
+			"btn_active_lip": Color("#1E3A8A"),
 			"btn_active_text": Color("#FFFFFF"),
-			"btn_shadow_color": Color("#94A3B8"),
+			"btn_shadow_color": Color(0.06, 0.12, 0.24, 0.08),
 			"btn_shadow_size": 1,
-			"badge_bg": Color("#132038"),
+			"badge_bg": Color("#0F1B30"),
 			"badge_border": Color("#06B6D4"),
 			"badge_text": Color("#F8FAFC"),
-			"bubble_bg": Color("#132038F0"),
-			"bubble_border": Color("#06B6D4"),
+			"bubble_bg": Color("#0F1B30F2"),
+			"bubble_border": Color("#38BDF8"),
 			"bubble_text": Color("#F8FAFC"),
-			"bubble_radius": 2,
-			"bubble_border_width": 2,
-			"coach_bg": Color("#132038F5"),
-			"coach_border": Color("#06B6D4")
+			"bubble_radius": 4,
+			"bubble_border_width": 1,
+			"coach_bg": Color("#0F1B30F6"),
+			"coach_border": Color("#38BDF8")
 		}
 
 	if theme_id == "arcade_16bit":
@@ -181,16 +184,19 @@ static func get_preset(theme_id: String) -> Dictionary:
 			"away_libero_outline": Color("#15192B"),
 			"hud_bg": Color("#0F172AF2"),
 			"hud_border": Color("#94A3B8"),
-			"hud_border_width": 2,
-			"hud_corner_radius": 1,
+			"hud_border_width": 1,
+			"hud_corner_radius": 3,
 			"hud_text": Color("#F8FAFC"),
 			"hud_text_muted": Color("#CBD5E1"),
 			"hud_accent": Color("#F59E0B"),
 			"btn_bg": Color("#1E293B"),
 			"btn_hover": Color("#334155"),
 			"btn_border": Color("#64748B"),
+			"btn_lip": Color("#0F172A"),
 			"btn_active_bg": Color("#B45309"),
+			"btn_active_hover": Color("#D97706"),
 			"btn_active_border": Color("#FDE047"),
+			"btn_active_lip": Color("#78350F"),
 			"btn_active_text": Color("#FFFFFF"),
 			"btn_shadow_color": Color("#020617"),
 			"btn_shadow_size": 2,
@@ -200,8 +206,8 @@ static func get_preset(theme_id: String) -> Dictionary:
 			"bubble_bg": Color("#0F172AF0"),
 			"bubble_border": Color("#CBD5E1"),
 			"bubble_text": Color("#F8FAFC"),
-			"bubble_radius": 1,
-			"bubble_border_width": 2,
+			"bubble_radius": 2,
+			"bubble_border_width": 1,
 			"coach_bg": Color("#1E293BF5"),
 			"coach_border": Color("#F59E0B")
 		}
@@ -248,8 +254,11 @@ static func get_preset(theme_id: String) -> Dictionary:
 			"btn_bg": Color("#1E293BD9"),
 			"btn_hover": Color("#334155E8"),
 			"btn_border": Color("#334155"),
+			"btn_lip": Color("#0F172A"),
 			"btn_active_bg": Color("#0369A1"),
+			"btn_active_hover": Color("#0284C7"),
 			"btn_active_border": Color("#38BDF8"),
+			"btn_active_lip": Color("#0C4A6E"),
 			"btn_active_text": Color("#F0F9FF"),
 			"btn_shadow_color": Color("#00000000"),
 			"btn_shadow_size": 0,
@@ -299,19 +308,22 @@ static func get_preset(theme_id: String) -> Dictionary:
 		"away_libero_outline": Color("#111111"),
 		"hud_bg": Color("#FDF6E3"),
 		"hud_border": Color("#1E3A5F"),
-		"hud_border_width": 2,
+		"hud_border_width": 1,
 		"hud_corner_radius": 5,
 		"hud_text": Color("#1E3A5F"),
 		"hud_text_muted": Color("#5B6E87"),
 		"hud_accent": Color("#D97706"),
 		"btn_bg": Color("#FDECC8"),
 		"btn_hover": Color("#FCDFA6"),
-		"btn_border": Color("#1E3A5F"),
+		"btn_border": Color("#C29D69"),
+		"btn_lip": Color("#A37E4C"),
 		"btn_active_bg": Color("#1E3A5F"),
+		"btn_active_hover": Color("#2A4D7A"),
 		"btn_active_border": Color("#111827"),
+		"btn_active_lip": Color("#0B1324"),
 		"btn_active_text": Color("#FFFBF0"),
 		"btn_shadow_color": Color("#C29D69"),
-		"btn_shadow_size": 2,
+		"btn_shadow_size": 1,
 		"badge_bg": Color("#1E3A5F"),
 		"badge_border": Color("#F59E0B"),
 		"badge_text": Color("#FFFBF0"),
@@ -319,7 +331,7 @@ static func get_preset(theme_id: String) -> Dictionary:
 		"bubble_border": Color("#1E3A5F"),
 		"bubble_text": Color("#1E3A5F"),
 		"bubble_radius": 5,
-		"bubble_border_width": 2,
+		"bubble_border_width": 1,
 		"coach_bg": Color("#FFFBF0"),
 		"coach_border": Color("#D97706")
 	}
@@ -471,19 +483,45 @@ static func format_money(amount: int) -> String:
 	return "%d만원" % amount
 
 
+## 기본 카드·대시보드 패널 (섬세한 1px 헤어라인 + 절제된 입체감)
 static func make_panel_style(preset: Dictionary, bg_override: Color = Color(0, 0, 0, 0), border_override: Color = Color(0, 0, 0, 0)) -> StyleBoxFlat:
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
 	var bg: Color = bg_override if bg_override.a > 0.0 else (preset["hud_bg"] as Color)
-	var bd: Color = border_override if border_override.a > 0.0 else Color("#64748B")
-	var bw: int = 2 if border_override.a > 0.0 else 1
-	var cr: int = int(preset.get("hud_corner_radius", 2)) + 1
+	var bd: Color = border_override if border_override.a > 0.0 else Color("#CBD5E1")
+	var cr: int = int(preset.get("hud_corner_radius", 4)) + 1
 	sb.bg_color = bg
 	sb.border_color = bd
-	sb.set_border_width_all(bw)
+	sb.border_width_left = 1
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 2
 	sb.set_corner_radius_all(cr)
-	sb.shadow_color = Color(0.06, 0.09, 0.16, 0.12)
-	sb.shadow_size = 2
+	sb.shadow_color = Color(0.06, 0.12, 0.24, 0.08)
+	sb.shadow_size = 3
 	sb.shadow_offset = Vector2(0, 2)
+	sb.content_margin_left = 9.0
+	sb.content_margin_right = 9.0
+	sb.content_margin_top = 7.0
+	sb.content_margin_bottom = 7.0
+	return sb
+
+
+## 모달 프레임 (부드러운 섀도우 + 절제된 1px 프레임)
+static func make_modal_style(preset: Dictionary, bg_override: Color = Color(0, 0, 0, 0), border_override: Color = Color(0, 0, 0, 0)) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	var bg: Color = bg_override if bg_override.a > 0.0 else Color("#FAFBFD")
+	var bd: Color = border_override if border_override.a > 0.0 else Color("#334155")
+	var cr: int = int(preset.get("hud_corner_radius", 4)) + 2
+	sb.bg_color = bg
+	sb.border_color = bd
+	sb.border_width_left = 1
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 2
+	sb.set_corner_radius_all(cr)
+	sb.shadow_color = Color(0.04, 0.08, 0.16, 0.34)
+	sb.shadow_size = 8
+	sb.shadow_offset = Vector2(0, 4)
 	sb.content_margin_left = 10.0
 	sb.content_margin_right = 10.0
 	sb.content_margin_top = 8.0
@@ -491,106 +529,200 @@ static func make_panel_style(preset: Dictionary, bg_override: Color = Color(0, 0
 	return sb
 
 
-static func make_modal_style(preset: Dictionary, bg_override: Color = Color(0, 0, 0, 0), border_override: Color = Color(0, 0, 0, 0)) -> StyleBoxFlat:
+## 풀블리드(헤더 밀착형) 모달 프레임
+static func make_flush_modal_style(bg_override: Color = Color("#FAFBFD"), border_override: Color = Color("#1E293B")) -> StyleBoxFlat:
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	var bg: Color = bg_override if bg_override.a > 0.0 else Color("#FFFDF7")
-	var bd: Color = border_override if border_override.a > 0.0 else Color("#132038")
-	var cr: int = int(preset.get("hud_corner_radius", 2)) + 2
-	sb.bg_color = bg
-	sb.border_color = bd
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(cr)
-	sb.shadow_color = Color(0.04, 0.08, 0.16, 0.28)
-	sb.shadow_size = 4
-	sb.shadow_offset = Vector2(0, 3)
-	sb.content_margin_left = 12.0
-	sb.content_margin_right = 12.0
-	sb.content_margin_top = 10.0
-	sb.content_margin_bottom = 10.0
+	sb.bg_color = bg_override
+	sb.border_color = border_override
+	sb.border_width_left = 1
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 2
+	sb.set_corner_radius_all(6)
+	sb.shadow_color = Color(0.04, 0.08, 0.16, 0.38)
+	sb.shadow_size = 10
+	sb.shadow_offset = Vector2(0, 4)
+	sb.content_margin_left = 0.0
+	sb.content_margin_right = 0.0
+	sb.content_margin_top = 0.0
+	sb.content_margin_bottom = 0.0
 	return sb
 
 
-static func make_broadcast_header_style(accent_col: Color = Color("#06B6D4")) -> StyleBoxFlat:
+## 브로드캐스트 상단 네이비 바 (하단 2px 시그널 라인)
+static func make_broadcast_header_style(accent_col: Color = Color("#06B6D4"), rounded_top: bool = false) -> StyleBoxFlat:
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color("#132038")
+	sb.bg_color = Color("#0F1B30")
 	sb.border_color = accent_col
 	sb.border_width_left = 0
 	sb.border_width_top = 0
 	sb.border_width_right = 0
-	sb.border_width_bottom = 3
-	sb.set_corner_radius_all(0)
-	sb.content_margin_left = 8.0
-	sb.content_margin_right = 8.0
+	sb.border_width_bottom = 2
+	if rounded_top:
+		sb.corner_radius_top_left = 5
+		sb.corner_radius_top_right = 5
+		sb.corner_radius_bottom_left = 0
+		sb.corner_radius_bottom_right = 0
+	else:
+		sb.set_corner_radius_all(0)
+	sb.content_margin_left = 10.0
+	sb.content_margin_right = 10.0
 	sb.content_margin_top = 4.0
 	sb.content_margin_bottom = 4.0
 	return sb
 
 
-static func make_ribbon_style(bg_col: Color = Color("#132038"), accent_col: Color = Color("#06B6D4")) -> StyleBoxFlat:
+## 섹션 리본·팁 배너 (두꺼운 좌측 바 대신 깔끔한 하단 시그널 라인 + 3px 라운드)
+static func make_ribbon_style(bg_col: Color = Color("#0F1B30"), accent_col: Color = Color("#06B6D4")) -> StyleBoxFlat:
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
 	sb.bg_color = bg_col
 	sb.border_color = accent_col
-	sb.border_width_left = 4
+	sb.border_width_left = 0
 	sb.border_width_top = 0
 	sb.border_width_right = 0
-	sb.border_width_bottom = 0
-	sb.set_corner_radius_all(1)
-	sb.content_margin_left = 7.0
-	sb.content_margin_right = 7.0
-	sb.content_margin_top = 2.0
-	sb.content_margin_bottom = 2.0
+	sb.border_width_bottom = 2
+	sb.set_corner_radius_all(3)
+	sb.content_margin_left = 8.0
+	sb.content_margin_right = 8.0
+	sb.content_margin_top = 3.0
+	sb.content_margin_bottom = 3.0
 	return sb
 
 
-static func make_button_style(preset: Dictionary, is_active: bool = false, is_hover: bool = false, is_pressed: bool = false) -> StyleBoxFlat:
+## 다크 브로드캐스트 HUD 컨테이너 (MatchView 스코어버그·컨트롤바·전술바·코치카드 공용)
+static func make_dark_hud_style(bg_col: Color = Color("#0F1B30F2"), border_col: Color = Color("#2A3E5E"), corner_r: int = 5) -> StyleBoxFlat:
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	var cr: int = int(preset.get("hud_corner_radius", 2))
-	var bw: int = int(preset.get("hud_border_width", 2))
-	if is_active:
-		sb.bg_color = preset["btn_active_bg"] as Color
-		sb.border_color = preset["btn_active_border"] as Color
-	elif is_hover:
-		sb.bg_color = preset["btn_hover"] as Color
-		sb.border_color = preset["btn_border"] as Color
-	else:
-		sb.bg_color = preset["btn_bg"] as Color
-		sb.border_color = preset["btn_border"] as Color
+	sb.bg_color = bg_col
+	sb.border_color = border_col
+	sb.border_width_left = 1
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 2
+	sb.set_corner_radius_all(corner_r)
+	sb.shadow_color = Color(0.02, 0.05, 0.12, 0.30)
+	sb.shadow_size = 4
+	sb.shadow_offset = Vector2(0, 2)
+	sb.content_margin_left = 7.0
+	sb.content_margin_right = 7.0
+	sb.content_margin_top = 4.0
+	sb.content_margin_bottom = 4.0
+	return sb
 
-	sb.border_width_left = bw
-	sb.border_width_top = bw
-	sb.border_width_right = bw
-	sb.border_width_bottom = bw if is_pressed else (bw + 2)
-	sb.set_corner_radius_all(cr)
+
+## 컴팩트 상태 태그·배지 스타일
+static func make_tag_style(bg_col: Color, border_col: Color = Color(0, 0, 0, 0), corner_r: int = 3) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = bg_col
+	if border_col.a > 0.0:
+		sb.border_color = border_col
+		sb.set_border_width_all(1)
+	else:
+		sb.set_border_width_all(0)
+	sb.set_corner_radius_all(corner_r)
+	sb.content_margin_left = 5.0
+	sb.content_margin_right = 5.0
+	sb.content_margin_top = 1.0
+	sb.content_margin_bottom = 1.0
+	return sb
+
+
+## 깔끔한 내부 서브카드·리스트 행 스타일 (이중 박스 제거용)
+static func make_subcard_style(is_selected: bool = false, bg_override: Color = Color(0, 0, 0, 0), border_override: Color = Color(0, 0, 0, 0)) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	if bg_override.a > 0.0:
+		sb.bg_color = bg_override
+	else:
+		sb.bg_color = Color("#EFF6FF") if is_selected else Color("#F8FAFC")
+	var bd: Color = border_override if border_override.a > 0.0 else (Color("#2563EB") if is_selected else Color("#E2E8F0"))
+	sb.border_color = bd
+	sb.set_border_width_all(1)
+	if is_selected:
+		sb.border_width_bottom = 2
+	sb.set_corner_radius_all(4)
 	sb.content_margin_left = 6.0
 	sb.content_margin_right = 6.0
-	sb.content_margin_top = 4.0 if is_pressed else 2.0
-	sb.content_margin_bottom = 2.0 if is_pressed else 3.0
+	sb.content_margin_top = 4.0
+	sb.content_margin_bottom = 4.0
+	return sb
+
+
+## 프로 게임 버튼 스타일 (두꺼운 검정 와이어프레임 제거 · 섬세한 1px 보더 + 2px 하단 립)
+static func make_button_style(preset: Dictionary, is_active: bool = false, is_hover: bool = false, is_pressed: bool = false) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	var cr: int = int(preset.get("hud_corner_radius", 4))
+	var active_bg: Color = preset.get("btn_active_bg", Color("#2563EB")) as Color
+	var active_hover: Color = preset.get("btn_active_hover", active_bg.lightened(0.08)) as Color
+	var active_bd: Color = preset.get("btn_active_border", Color("#1D4ED8")) as Color
+	var active_lip: Color = preset.get("btn_active_lip", Color("#1E3A8A")) as Color
+	var base_bg: Color = preset.get("btn_bg", Color("#FFFFFF")) as Color
+	var hover_bg: Color = preset.get("btn_hover", Color("#F0F9FF")) as Color
+	var base_bd: Color = preset.get("btn_border", Color("#CBD5E1")) as Color
+	var base_lip: Color = preset.get("btn_lip", Color("#94A3B8")) as Color
+
+	if is_active:
+		if is_pressed:
+			sb.bg_color = active_bd
+			sb.border_color = active_lip
+		elif is_hover:
+			sb.bg_color = active_hover
+			sb.border_color = active_bd
+		else:
+			sb.bg_color = active_bg
+			sb.border_color = active_lip
+	elif is_pressed:
+		sb.bg_color = Color("#E0F2FE")
+		sb.border_color = Color("#0284C7")
+	elif is_hover:
+		sb.bg_color = hover_bg
+		sb.border_color = Color("#38BDF8")
+	else:
+		sb.bg_color = base_bg
+		sb.border_color = base_bd
+
+	sb.border_width_left = 1
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 1 if is_pressed else 2
+	sb.set_corner_radius_all(cr)
+	sb.content_margin_left = 8.0
+	sb.content_margin_right = 8.0
+	sb.content_margin_top = 4.0 if is_pressed else 3.0
+	sb.content_margin_bottom = 3.0 if is_pressed else 4.0
+	if not is_pressed:
+		sb.shadow_color = Color(0.06, 0.12, 0.24, 0.10 if is_active else 0.05)
+		sb.shadow_size = 1
+		sb.shadow_offset = Vector2(0, 1)
 	return sb
 
 
 static func make_disabled_button_style(preset: Dictionary) -> StyleBoxFlat:
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	var cr: int = int(preset.get("hud_corner_radius", 2))
-	sb.bg_color = Color("#E2E8F0")
-	sb.border_color = Color("#94A3B8")
-	sb.set_border_width_all(2)
-	sb.border_width_bottom = 3
+	var cr: int = int(preset.get("hud_corner_radius", 4))
+	sb.bg_color = Color("#F1F5F9")
+	sb.border_color = Color("#E2E8F0")
+	sb.set_border_width_all(1)
 	sb.set_corner_radius_all(cr)
-	sb.content_margin_left = 6.0
-	sb.content_margin_right = 6.0
-	sb.content_margin_top = 2.0
+	sb.content_margin_left = 8.0
+	sb.content_margin_right = 8.0
+	sb.content_margin_top = 3.0
 	sb.content_margin_bottom = 3.0
 	return sb
 
 
 static func make_card_style(is_selected: bool = false, border_override: Color = Color(0, 0, 0, 0)) -> StyleBoxFlat:
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color("#FFF7ED") if is_selected else Color("#FFFFFF")
-	var bd: Color = border_override if border_override.a > 0.0 else (Color("#EA580C") if is_selected else Color("#CBD5E1"))
+	var is_warm_border: bool = (border_override == Color("#EA580C") or border_override == Color("#F59E0B") or border_override == Color("#FACC15"))
+	if is_selected:
+		sb.bg_color = Color("#FFF7ED") if (is_warm_border or border_override.a == 0.0) else Color("#EFF6FF")
+	else:
+		sb.bg_color = Color("#FFFFFF")
+	var bd: Color = border_override if border_override.a > 0.0 else (Color("#EA580C") if is_selected else Color("#D8E2EE"))
 	sb.border_color = bd
-	sb.set_border_width_all(2 if is_selected else 1)
+	sb.border_width_left = 2 if is_selected else 1
+	sb.border_width_top = 2 if is_selected else 1
+	sb.border_width_right = 2 if is_selected else 1
 	sb.border_width_bottom = 3 if is_selected else 2
-	sb.set_corner_radius_all(3)
+	sb.set_corner_radius_all(4)
 	sb.content_margin_left = 8.0
 	sb.content_margin_right = 8.0
 	sb.content_margin_top = 6.0
@@ -598,7 +730,7 @@ static func make_card_style(is_selected: bool = false, border_override: Color = 
 	return sb
 
 
-static func attach_modal_dimmer(modal: Control, alpha: float = 0.76) -> ColorRect:
+static func attach_modal_dimmer(modal: Control, alpha: float = 0.72) -> ColorRect:
 	var dim: ColorRect = ColorRect.new()
 	dim.name = "_ModalDimmer"
 	dim.top_level = false
@@ -607,7 +739,7 @@ static func attach_modal_dimmer(modal: Control, alpha: float = 0.76) -> ColorRec
 	dim.offset_right = 400.0
 	dim.offset_top = -200.0
 	dim.offset_bottom = 200.0
-	dim.color = Color(0.04, 0.08, 0.16, alpha)
+	dim.color = Color(0.03, 0.07, 0.15, alpha)
 	dim.z_index = maxi(0, modal.z_index - 1)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.visible = modal.visible
@@ -655,10 +787,12 @@ static func apply_button_theme(btn: Button, preset: Dictionary, is_active: bool,
 	if is_coral and is_active:
 		var sb_n: StyleBoxFlat = make_button_style(preset, true, false, false)
 		sb_n.bg_color = Color("#EA580C")
-		sb_n.border_color = Color("#7C2D12")
+		sb_n.border_color = Color("#9A3412")
+		sb_n.border_width_bottom = 2
 		var sb_h: StyleBoxFlat = make_button_style(preset, true, true, false)
 		sb_h.bg_color = Color("#F97316")
-		sb_h.border_color = Color("#7C2D12")
+		sb_h.border_color = Color("#C2410C")
+		sb_h.border_width_bottom = 2
 		var sb_p: StyleBoxFlat = make_button_style(preset, true, false, true)
 		sb_p.bg_color = Color("#C2410C")
 		sb_p.border_color = Color("#7C2D12")
@@ -668,23 +802,256 @@ static func apply_button_theme(btn: Button, preset: Dictionary, is_active: bool,
 	else:
 		btn.add_theme_stylebox_override("normal", make_button_style(preset, is_active, false, false))
 		btn.add_theme_stylebox_override("hover", make_button_style(preset, is_active, true, false))
-		btn.add_theme_stylebox_override("pressed", make_button_style(preset, true, false, true))
+		btn.add_theme_stylebox_override("pressed", make_button_style(preset, is_active, false, true))
 	btn.add_theme_stylebox_override("disabled", make_disabled_button_style(preset))
+	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	var col: Color = (preset["btn_active_text"] as Color) if is_active else (preset["hud_text"] as Color)
+	var h_col: Color = (preset["btn_active_text"] as Color) if is_active else Color("#0369A1")
 	btn.add_theme_color_override("font_color", col)
-	btn.add_theme_color_override("font_hover_color", col)
-	btn.add_theme_color_override("font_pressed_color", preset["btn_active_text"] as Color)
-	btn.add_theme_color_override("font_disabled_color", preset["hud_text_muted"] as Color)
+	btn.add_theme_color_override("font_hover_color", h_col)
+	btn.add_theme_color_override("font_pressed_color", (preset["btn_active_text"] as Color) if is_active else Color("#0369A1"))
+	btn.add_theme_color_override("font_disabled_color", Color("#94A3B8"))
+
+
+## 다크 브로드캐스트 헤더·상단 HUD 전용 슬릭 네비게이션 버튼
+static func apply_header_button_theme(btn: Button, _preset: Dictionary, is_active: bool = false, accent_col: Color = Color("#0284C7")) -> void:
+	btn.add_theme_font_override("font", create_korean_font(true))
+	var sb_n: StyleBoxFlat = StyleBoxFlat.new()
+	var sb_h: StyleBoxFlat = StyleBoxFlat.new()
+	var sb_p: StyleBoxFlat = StyleBoxFlat.new()
+	var sb_d: StyleBoxFlat = StyleBoxFlat.new()
+	for sb in [sb_n, sb_h, sb_p, sb_d]:
+		sb.set_corner_radius_all(4)
+		sb.border_width_left = 1
+		sb.border_width_top = 1
+		sb.border_width_right = 1
+		sb.border_width_bottom = 2
+		sb.content_margin_left = 7.0
+		sb.content_margin_right = 7.0
+		sb.content_margin_top = 2.0
+		sb.content_margin_bottom = 3.0
+	sb_p.border_width_bottom = 1
+	sb_p.content_margin_top = 3.0
+	sb_p.content_margin_bottom = 2.0
+
+	if is_active:
+		sb_n.bg_color = accent_col
+		sb_n.border_color = accent_col.lightened(0.28)
+		sb_h.bg_color = accent_col.lightened(0.10)
+		sb_h.border_color = Color("#E0F2FE")
+		sb_p.bg_color = accent_col.darkened(0.14)
+		sb_p.border_color = accent_col
+	else:
+		sb_n.bg_color = Color("#1A2B48")
+		sb_n.border_color = Color("#2E4469")
+		sb_h.bg_color = Color("#243A5E")
+		sb_h.border_color = Color("#38BDF8")
+		sb_p.bg_color = Color("#132038")
+		sb_p.border_color = Color("#38BDF8")
+
+	sb_d.bg_color = Color("#142034")
+	sb_d.border_color = Color("#22324D")
+	sb_d.border_width_bottom = 1
+
+	btn.add_theme_stylebox_override("normal", sb_n)
+	btn.add_theme_stylebox_override("hover", sb_h)
+	btn.add_theme_stylebox_override("pressed", sb_p)
+	btn.add_theme_stylebox_override("disabled", sb_d)
+	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	btn.add_theme_color_override("font_color", Color("#FFFFFF") if is_active else Color("#E2E8F0"))
+	btn.add_theme_color_override("font_hover_color", Color("#FFFFFF"))
+	btn.add_theme_color_override("font_pressed_color", Color("#FFFFFF"))
+	btn.add_theme_color_override("font_disabled_color", Color("#64748B"))
+
+
+## 절제된 유틸리티·보조 고스트 버튼 (설정, 언어, 닫기 보조, 보류 등)
+static func apply_ghost_button_theme(btn: Button, _preset: Dictionary, dark_surface: bool = false) -> void:
+	btn.add_theme_font_override("font", create_korean_font(true))
+	var sb_n: StyleBoxFlat = StyleBoxFlat.new()
+	var sb_h: StyleBoxFlat = StyleBoxFlat.new()
+	var sb_p: StyleBoxFlat = StyleBoxFlat.new()
+	var sb_d: StyleBoxFlat = StyleBoxFlat.new()
+	for sb in [sb_n, sb_h, sb_p, sb_d]:
+		sb.set_corner_radius_all(4)
+		sb.set_border_width_all(1)
+		sb.content_margin_left = 7.0
+		sb.content_margin_right = 7.0
+		sb.content_margin_top = 3.0
+		sb.content_margin_bottom = 3.0
+
+	if dark_surface:
+		sb_n.bg_color = Color(1.0, 1.0, 1.0, 0.06)
+		sb_n.border_color = Color(1.0, 1.0, 1.0, 0.18)
+		sb_h.bg_color = Color(1.0, 1.0, 1.0, 0.14)
+		sb_h.border_color = Color("#38BDF8")
+		sb_p.bg_color = Color(1.0, 1.0, 1.0, 0.20)
+		sb_p.border_color = Color("#38BDF8")
+		sb_d.bg_color = Color(1.0, 1.0, 1.0, 0.03)
+		sb_d.border_color = Color(1.0, 1.0, 1.0, 0.08)
+	else:
+		sb_n.bg_color = Color("#F8FAFC")
+		sb_n.border_color = Color("#CBD5E1")
+		sb_h.bg_color = Color("#EFF6FF")
+		sb_h.border_color = Color("#38BDF8")
+		sb_p.bg_color = Color("#E0F2FE")
+		sb_p.border_color = Color("#0284C7")
+		sb_d.bg_color = Color("#F1F5F9")
+		sb_d.border_color = Color("#E2E8F0")
+
+	btn.add_theme_stylebox_override("normal", sb_n)
+	btn.add_theme_stylebox_override("hover", sb_h)
+	btn.add_theme_stylebox_override("pressed", sb_p)
+	btn.add_theme_stylebox_override("disabled", sb_d)
+	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	btn.add_theme_color_override("font_color", Color("#CBD5E1") if dark_surface else Color("#334155"))
+	btn.add_theme_color_override("font_hover_color", Color("#FFFFFF") if dark_surface else Color("#0369A1"))
+	btn.add_theme_color_override("font_pressed_color", Color("#FFFFFF") if dark_surface else Color("#0369A1"))
+	btn.add_theme_color_override("font_disabled_color", Color("#64748B") if dark_surface else Color("#94A3B8"))
+
+
+## 세그먼트 탭·토글 버튼 (남자부/여자부, 1x/2x/3x, 슬롯, 시장/리포트 탭 공용)
+static func apply_segment_button_theme(btn: Button, _preset: Dictionary, is_active: bool, accent_col: Color = Color("#2563EB"), dark_surface: bool = false) -> void:
+	btn.add_theme_font_override("font", create_korean_font(true))
+	var sb_n: StyleBoxFlat = StyleBoxFlat.new()
+	var sb_h: StyleBoxFlat = StyleBoxFlat.new()
+	var sb_p: StyleBoxFlat = StyleBoxFlat.new()
+	var sb_d: StyleBoxFlat = StyleBoxFlat.new()
+	for sb in [sb_n, sb_h, sb_p, sb_d]:
+		sb.set_corner_radius_all(4)
+		sb.set_border_width_all(1)
+		sb.content_margin_left = 7.0
+		sb.content_margin_right = 7.0
+		sb.content_margin_top = 3.0
+		sb.content_margin_bottom = 3.0
+
+	if is_active:
+		sb_n.bg_color = accent_col
+		sb_n.border_color = accent_col.darkened(0.15)
+		sb_n.border_width_bottom = 2
+		sb_h.bg_color = accent_col.lightened(0.08)
+		sb_h.border_color = accent_col
+		sb_h.border_width_bottom = 2
+		sb_p.bg_color = accent_col.darkened(0.10)
+		sb_p.border_color = accent_col.darkened(0.20)
+	elif dark_surface:
+		sb_n.bg_color = Color("#162338")
+		sb_n.border_color = Color("#2A3D5C")
+		sb_h.bg_color = Color("#213454")
+		sb_h.border_color = Color("#38BDF8")
+		sb_p.bg_color = Color("#121D30")
+		sb_p.border_color = Color("#38BDF8")
+	else:
+		sb_n.bg_color = Color("#F1F5F9")
+		sb_n.border_color = Color("#D8E2EE")
+		sb_h.bg_color = Color("#E0F2FE")
+		sb_h.border_color = Color("#7DD3FC")
+		sb_p.bg_color = Color("#BAE6FD")
+		sb_p.border_color = Color("#0284C7")
+
+	sb_d.bg_color = Color("#142034") if dark_surface else Color("#F1F5F9")
+	sb_d.border_color = Color("#22324D") if dark_surface else Color("#E2E8F0")
+
+	btn.add_theme_stylebox_override("normal", sb_n)
+	btn.add_theme_stylebox_override("hover", sb_h)
+	btn.add_theme_stylebox_override("pressed", sb_p)
+	btn.add_theme_stylebox_override("disabled", sb_d)
+	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	if is_active:
+		btn.add_theme_color_override("font_color", Color("#FFFFFF"))
+		btn.add_theme_color_override("font_hover_color", Color("#FFFFFF"))
+		btn.add_theme_color_override("font_pressed_color", Color("#FFFFFF"))
+	else:
+		btn.add_theme_color_override("font_color", Color("#CBD5E1") if dark_surface else Color("#475569"))
+		btn.add_theme_color_override("font_hover_color", Color("#FFFFFF") if dark_surface else Color("#0F172A"))
+		btn.add_theme_color_override("font_pressed_color", Color("#FFFFFF") if dark_surface else Color("#0F172A"))
+	btn.add_theme_color_override("font_disabled_color", Color("#64748B") if dark_surface else Color("#94A3B8"))
+
+
+## 라이브 매치 하단 전술 커맨드 바 버튼 (다크 슬레이트 덱 + 활성화 시 시안/코랄 시그널)
+static func apply_tactic_button_theme(btn: Button, _preset: Dictionary, is_highlighted: bool = false, accent_col: Color = Color("#0284C7")) -> void:
+	btn.add_theme_font_override("font", create_korean_font(true))
+	var sb_n: StyleBoxFlat = StyleBoxFlat.new()
+	var sb_h: StyleBoxFlat = StyleBoxFlat.new()
+	var sb_p: StyleBoxFlat = StyleBoxFlat.new()
+	var sb_d: StyleBoxFlat = StyleBoxFlat.new()
+	for sb in [sb_n, sb_h, sb_p, sb_d]:
+		sb.set_corner_radius_all(4)
+		sb.border_width_left = 1
+		sb.border_width_top = 1
+		sb.border_width_right = 1
+		sb.border_width_bottom = 2
+		sb.content_margin_left = 6.0
+		sb.content_margin_right = 6.0
+		sb.content_margin_top = 2.0
+		sb.content_margin_bottom = 3.0
+	sb_p.border_width_bottom = 1
+	sb_p.content_margin_top = 3.0
+	sb_p.content_margin_bottom = 2.0
+
+	if is_highlighted:
+		sb_n.bg_color = accent_col
+		sb_n.border_color = accent_col.lightened(0.32)
+		sb_h.bg_color = accent_col.lightened(0.08)
+		sb_h.border_color = Color("#FFFFFF")
+		sb_p.bg_color = accent_col.darkened(0.12)
+		sb_p.border_color = accent_col
+	else:
+		sb_n.bg_color = Color("#182740")
+		sb_n.border_color = Color("#31496E")
+		sb_h.bg_color = Color("#223759")
+		sb_h.border_color = Color("#38BDF8")
+		sb_p.bg_color = Color("#111D30")
+		sb_p.border_color = Color("#38BDF8")
+
+	sb_d.bg_color = Color("#111A2B")
+	sb_d.border_color = Color("#1E2C44")
+	sb_d.border_width_bottom = 1
+
+	btn.add_theme_stylebox_override("normal", sb_n)
+	btn.add_theme_stylebox_override("hover", sb_h)
+	btn.add_theme_stylebox_override("pressed", sb_p)
+	btn.add_theme_stylebox_override("disabled", sb_d)
+	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	btn.add_theme_color_override("font_color", Color("#FFFFFF") if is_highlighted else Color("#E2E8F0"))
+	btn.add_theme_color_override("font_hover_color", Color("#FFFFFF"))
+	btn.add_theme_color_override("font_pressed_color", Color("#FFFFFF"))
+	btn.add_theme_color_override("font_disabled_color", Color("#475569"))
+
+
+## 세련된 텍스트 입력창(LineEdit) 스타일
+static func apply_input_theme(le: LineEdit) -> void:
+	if le == null:
+		return
+	le.add_theme_font_override("font", create_korean_font(true))
+	var sb_n: StyleBoxFlat = StyleBoxFlat.new()
+	sb_n.bg_color = Color("#FFFFFF")
+	sb_n.border_color = Color("#CBD5E1")
+	sb_n.set_border_width_all(1)
+	sb_n.set_corner_radius_all(4)
+	sb_n.content_margin_left = 8.0
+	sb_n.content_margin_right = 8.0
+	sb_n.content_margin_top = 3.0
+	sb_n.content_margin_bottom = 3.0
+	var sb_f: StyleBoxFlat = sb_n.duplicate() as StyleBoxFlat
+	sb_f.border_color = Color("#0284C7")
+	sb_f.set_border_width_all(2)
+	le.add_theme_stylebox_override("normal", sb_n)
+	le.add_theme_stylebox_override("focus", sb_f)
+	le.add_theme_color_override("font_color", Color("#0F172A"))
+	le.add_theme_color_override("font_placeholder_color", Color("#94A3B8"))
+	le.add_theme_color_override("caret_color", Color("#0284C7"))
 
 
 static func apply_danger_button_theme(btn: Button, preset: Dictionary) -> void:
 	btn.add_theme_font_override("font", create_korean_font(true))
 	var sb_n: StyleBoxFlat = make_button_style(preset, false, false, false)
 	sb_n.bg_color = Color("#FEF2F2")
-	sb_n.border_color = Color("#DC2626")
+	sb_n.border_color = Color("#FCA5A5")
+	sb_n.border_width_bottom = 2
 	var sb_h: StyleBoxFlat = make_button_style(preset, false, true, false)
 	sb_h.bg_color = Color("#FEE2E2")
-	sb_h.border_color = Color("#B91C1C")
+	sb_h.border_color = Color("#DC2626")
+	sb_h.border_width_bottom = 2
 	var sb_p: StyleBoxFlat = make_button_style(preset, false, false, true)
 	sb_p.bg_color = Color("#DC2626")
 	sb_p.border_color = Color("#991B1B")
@@ -692,10 +1059,11 @@ static func apply_danger_button_theme(btn: Button, preset: Dictionary) -> void:
 	btn.add_theme_stylebox_override("hover", sb_h)
 	btn.add_theme_stylebox_override("pressed", sb_p)
 	btn.add_theme_stylebox_override("disabled", make_disabled_button_style(preset))
+	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	btn.add_theme_color_override("font_color", Color("#B91C1C"))
 	btn.add_theme_color_override("font_hover_color", Color("#991B1B"))
 	btn.add_theme_color_override("font_pressed_color", Color("#FFFFFF"))
-	btn.add_theme_color_override("font_disabled_color", preset["hud_text_muted"] as Color)
+	btn.add_theme_color_override("font_disabled_color", Color("#94A3B8"))
 
 
 static func draw_club_emblem(canvas: CanvasItem, center: Vector2, radius: float, primary: Color, secondary: Color, letter: String, font: Font, motif_idx: int = -1) -> void:
@@ -788,11 +1156,9 @@ static func draw_club_emblem(canvas: CanvasItem, center: Vector2, radius: float,
 
 	# 문양 디테일
 	if m == 0:
-		# 대각 번개 사선 + 골드 크라운 포인트
 		canvas.draw_line(center + Vector2(-ri * 0.85, ri * 0.15), center + Vector2(ri * 0.85, -ri * 0.52), secondary, 2.2)
 		canvas.draw_rect(Rect2(center.x - 2.0, center.y - ri * 0.86, 4.0, 2.0), Color("#FACC15"))
 	elif m == 1:
-		# 좌우 반분할 + V 셰브론
 		canvas.draw_colored_polygon(PackedVector2Array([
 			center + Vector2(0.0, -ri * 1.0),
 			center + Vector2(ri, -ri * 0.86),
@@ -802,11 +1168,9 @@ static func draw_club_emblem(canvas: CanvasItem, center: Vector2, radius: float,
 		canvas.draw_line(center + Vector2(-ri * 0.65, -ri * 0.1), center + Vector2(0.0, ri * 0.48), secondary, 2.0)
 		canvas.draw_line(center + Vector2(ri * 0.65, -ri * 0.1), center + Vector2(0.0, ri * 0.48), secondary, 2.0)
 	elif m == 2:
-		# 왕관 밴드 + 중앙 수평 바
 		canvas.draw_rect(Rect2(center.x - ri * 0.72, center.y - ri * 0.82, ri * 1.44, 2.5), secondary)
 		canvas.draw_line(center + Vector2(-ri * 0.82, ri * 0.32), center + Vector2(ri * 0.82, ri * 0.32), Color("#FFFFFFCC"), 1.5)
 	elif m == 3:
-		# 다이아몬드 프레임
 		canvas.draw_polyline(PackedVector2Array([
 			center + Vector2(0.0, -ri * 0.76),
 			center + Vector2(ri * 0.68, 0.0),
@@ -815,25 +1179,20 @@ static func draw_club_emblem(canvas: CanvasItem, center: Vector2, radius: float,
 			center + Vector2(0.0, -ri * 0.76)
 		]), secondary, 1.5)
 	elif m == 4:
-		# 더블 하단 플레임 스트라이프
 		canvas.draw_line(center + Vector2(-ri * 0.78, ri * 0.06), center + Vector2(0.0, ri * 0.68), secondary, 2.0)
 		canvas.draw_line(center + Vector2(ri * 0.78, ri * 0.06), center + Vector2(0.0, ri * 0.68), secondary, 2.0)
 		canvas.draw_line(center + Vector2(-ri * 0.56, ri * 0.36), center + Vector2(0.0, ri * 0.84), Color("#FFFFFFAA"), 1.5)
 		canvas.draw_line(center + Vector2(ri * 0.56, ri * 0.36), center + Vector2(0.0, ri * 0.84), Color("#FFFFFFAA"), 1.5)
 	elif m == 5:
-		# 하단 웨이브 2단 스트라이프
 		canvas.draw_line(center + Vector2(-ri * 0.86, ri * 0.18), center + Vector2(ri * 0.86, ri * 0.18), secondary, 2.2)
 		canvas.draw_line(center + Vector2(-ri * 0.72, ri * 0.52), center + Vector2(ri * 0.72, ri * 0.52), Color("#FFFFFFCC"), 1.5)
 	elif m == 6:
-		# 스피드 대각 2선
 		canvas.draw_line(center + Vector2(-ri * 0.76, ri * 0.42), center + Vector2(ri * 0.76, -ri * 0.56), secondary, 2.0)
 		canvas.draw_line(center + Vector2(-ri * 0.56, ri * 0.68), center + Vector2(ri * 0.82, -ri * 0.24), Color("#FFFFFFBB"), 1.4)
 	else:
-		# 4각 스타 악센트
 		canvas.draw_line(center + Vector2(0.0, -ri * 0.78), center + Vector2(0.0, ri * 0.78), secondary, 1.8)
 		canvas.draw_line(center + Vector2(-ri * 0.68, 0.0), center + Vector2(ri * 0.68, 0.0), secondary, 1.8)
 
-	# 가느다란 흰색 내곽 하이라이트 림
 	canvas.draw_polyline(shield_in, Color(1.0, 1.0, 1.0, 0.28), 1.0)
 
 	var fsize: int = maxi(8, roundi(r * 0.96))
@@ -882,7 +1241,7 @@ static func resolve_club_visual(state: Dictionary, club_id: String, fallback_nam
 	var city_codes: Dictionary = {
 		"서울": "S", "수원": "W", "인천": "I", "대전": "D",
 		"화성": "H", "김천": "G", "광주": "K", "천안": "C",
-		"평택": "P", "부산": "M", "블루": "B", "프레스": "P"
+		"평택": "P", "부산": "M", "와일드": "W", "블루": "B", "프레스": "P"
 	}
 	var letter: String = "V"
 	for prefix in city_codes.keys():
@@ -894,7 +1253,7 @@ static func resolve_club_visual(state: Dictionary, club_id: String, fallback_nam
 		if ch.unicode_at(0) >= 65 and ch.unicode_at(0) <= 90:
 			letter = ch
 		elif club_id == "home":
-			letter = "B"
+			letter = "W"
 		else:
 			var letters: Array[String] = ["S", "W", "I", "D", "H", "G", "K", "C"]
 			letter = letters[posmod(motif, letters.size())]
@@ -935,10 +1294,18 @@ class _BroadcastStageBg extends Control:
 	var base_color: Color = Color("#E6EEF8")
 
 	func _draw() -> void:
-		draw_rect(Rect2(0, 0, size.x, size.y), base_color)
-		# 프로 중계 스튜디오 미세 픽셀 그리드
+		# 프로 스튜디오 미세 톤 단계 배경 + 은은한 스튜디오 그리드
+		var top_col: Color = Color("#EDF3FB")
+		var mid_col: Color = base_color
+		var bot_col: Color = Color("#DCE6F4")
+		var bands: int = 8
+		var bh: float = size.y / float(bands)
+		for i in range(bands):
+			var t: float = float(i) / float(bands - 1)
+			var c: Color = top_col.lerp(mid_col, t * 2.0) if t < 0.5 else mid_col.lerp(bot_col, (t - 0.5) * 2.0)
+			draw_rect(Rect2(0.0, float(i) * bh, size.x, bh + 1.0), c)
 		var step: int = 24
-		var grid_col: Color = Color("#CBD5E144")
+		var grid_col: Color = Color("#94A3B81A")
 		for x in range(0, int(size.x) + step, step):
 			draw_line(Vector2(x, 0), Vector2(x, size.y), grid_col, 1.0)
 		for y in range(0, int(size.y) + step, step):

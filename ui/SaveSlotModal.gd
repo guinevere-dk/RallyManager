@@ -18,23 +18,23 @@ var _close_btn: Button = Button.new()
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_CENTER)
-	offset_left = -218.0
-	offset_right = 218.0
-	offset_top = -136.0
-	offset_bottom = 136.0
+	offset_left = -224.0
+	offset_right = 224.0
+	offset_top = -140.0
+	offset_bottom = 140.0
 	visible = false
 	z_index = 68
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#132038")))
+	add_theme_stylebox_override("panel", ThemePreset.make_flush_modal_style(Color("#F8FAFC"), Color("#1E3A5F")))
 	ThemePreset.attach_modal_dimmer(self, 0.76)
 
-	var root_v: VBoxContainer = VBoxContainer.new()
-	root_v.add_theme_constant_override("separation", 6)
-	add_child(root_v)
+	var outer_v: VBoxContainer = VBoxContainer.new()
+	outer_v.add_theme_constant_override("separation", 0)
+	add_child(outer_v)
 
 	var hdr: PanelContainer = PanelContainer.new()
-	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#06B6D4")))
-	root_v.add_child(hdr)
+	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#06B6D4"), true))
+	outer_v.add_child(hdr)
 
 	var hdr_r: HBoxContainer = HBoxContainer.new()
 	hdr_r.add_theme_constant_override("separation", 6)
@@ -47,11 +47,23 @@ func _init() -> void:
 	hdr_r.add_child(_title_lbl)
 
 	_close_btn.text = "닫기 [X]"
-	InputHandler.ensure_touch_target(_close_btn, 62.0, 22.0)
+	InputHandler.ensure_touch_target(_close_btn, 60.0, 22.0)
 	_close_btn.add_theme_font_size_override("font_size", 8)
-	ThemePreset.apply_button_theme(_close_btn, preset, false)
+	ThemePreset.apply_header_button_theme(_close_btn, preset, false)
 	_close_btn.pressed.connect(close)
 	hdr_r.add_child(_close_btn)
+
+	var body_pad: MarginContainer = MarginContainer.new()
+	body_pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_pad.add_theme_constant_override("margin_left", 12)
+	body_pad.add_theme_constant_override("margin_right", 12)
+	body_pad.add_theme_constant_override("margin_top", 8)
+	body_pad.add_theme_constant_override("margin_bottom", 10)
+	outer_v.add_child(body_pad)
+
+	var root_v: VBoxContainer = VBoxContainer.new()
+	root_v.add_theme_constant_override("separation", 6)
+	body_pad.add_child(root_v)
 
 	_sub_lbl.text = "불러오거나 관리할 커리어 슬롯을 선택하세요."
 	ThemePreset.apply_font_token(_sub_lbl, "body", 8)
@@ -105,7 +117,11 @@ func _render_slots() -> void:
 		var card: PanelContainer = PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(exists, Color("#0284C7") if exists else Color("#CBD5E1")))
+		card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(
+			exists,
+			Color("#FFFFFF") if exists else Color("#F1F5F9"),
+			Color("#38BDF8") if exists else Color("#CBD5E1")
+		))
 		_slots_vbox.add_child(card)
 
 		var row: HBoxContainer = HBoxContainer.new()
@@ -113,14 +129,12 @@ func _render_slots() -> void:
 		card.add_child(row)
 
 		var badge: PanelContainer = PanelContainer.new()
-		badge.custom_minimum_size = Vector2(44.0, 42.0)
+		badge.custom_minimum_size = Vector2(46.0, 42.0)
 		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var slot_tint: Color = Color("#2563EB") if sid == 1 else (Color("#0EA5E9") if sid == 2 else Color("#F97316"))
-		badge.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(
-			preset,
-			Color("#132038") if exists else Color("#E2E8F0"),
-			slot_tint if exists else Color("#CBD5E1")
-		))
+		badge.add_theme_stylebox_override("panel",
+			ThemePreset.make_dark_hud_style(Color("#0F1D33"), slot_tint, 4) if exists else ThemePreset.make_tag_style(Color("#E2E8F0"), Color("#CBD5E1"), 4)
+		)
 		row.add_child(badge)
 
 		var b_box: VBoxContainer = VBoxContainer.new()
@@ -208,7 +222,10 @@ func _render_slots() -> void:
 			InputHandler.ensure_touch_target(del_btn, 56.0, 28.0)
 			del_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			del_btn.add_theme_font_size_override("font_size", 8)
-			ThemePreset.apply_danger_button_theme(del_btn, preset)
+			if is_confirm:
+				ThemePreset.apply_danger_button_theme(del_btn, preset)
+			else:
+				ThemePreset.apply_ghost_button_theme(del_btn, preset, false)
 			del_btn.pressed.connect(func() -> void:
 				var snd: Object = get_node_or_null("/root/SoundManager")
 				if snd != null:

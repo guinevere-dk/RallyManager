@@ -39,6 +39,8 @@ var _lead_body_lbl: Label = Label.new()
 var _articles_vbox: VBoxContainer = VBoxContainer.new()
 var _right_col_vbox: VBoxContainer = VBoxContainer.new()
 var _issue_decision_dock: PanelContainer = PanelContainer.new()
+var _issue_decision_badge: Label = Label.new()
+var _issue_decision_badge_box: PanelContainer = PanelContainer.new()
 var _issue_decision_title: Label = Label.new()
 var _issue_decision_box: HBoxContainer = HBoxContainer.new()
 
@@ -383,19 +385,19 @@ func _make_double_ink_rule() -> VBoxContainer:
 	return box
 
 
-func _make_decision_dock_style(accent: Color = Color("#06B6D4")) -> StyleBoxFlat:
+func _make_decision_dock_style(accent: Color = Color("#F59E0B"), bg: Color = Color("#132038")) -> StyleBoxFlat:
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = DOCK_NAVY
+	sb.bg_color = bg
 	sb.border_color = accent
 	sb.border_width_top = 2
 	sb.border_width_left = 1
 	sb.border_width_right = 1
 	sb.border_width_bottom = 1
-	sb.set_corner_radius_all(3)
-	sb.content_margin_left = 8.0
-	sb.content_margin_right = 8.0
-	sb.content_margin_top = 4.0
-	sb.content_margin_bottom = 5.0
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 10.0
+	sb.content_margin_right = 10.0
+	sb.content_margin_top = 6.0
+	sb.content_margin_bottom = 7.0
 	return sb
 
 
@@ -408,8 +410,13 @@ func _init() -> void:
 	visible = false
 	z_index = 65
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, DOCK_NAVY, Color("#06B6D4")))
-	ThemePreset.attach_modal_dimmer(self, 0.70)
+	var frame_sb: StyleBoxFlat = ThemePreset.make_dark_hud_style(DOCK_NAVY, Color("#2D466E"), 6)
+	frame_sb.content_margin_left = 8.0
+	frame_sb.content_margin_right = 8.0
+	frame_sb.content_margin_top = 7.0
+	frame_sb.content_margin_bottom = 8.0
+	add_theme_stylebox_override("panel", frame_sb)
+	ThemePreset.attach_modal_dimmer(self, 0.72)
 
 	var root_v: VBoxContainer = VBoxContainer.new()
 	root_v.add_theme_constant_override("separation", 4)
@@ -437,9 +444,9 @@ func _init() -> void:
 	nav_bar.add_child(_date_lbl)
 
 	_close_btn.text = "닫기 [X]"
-	InputHandler.ensure_touch_target(_close_btn, 62.0, 22.0)
+	InputHandler.ensure_touch_target(_close_btn, 60.0, 22.0)
 	_close_btn.add_theme_font_size_override("font_size", 8)
-	ThemePreset.apply_button_theme(_close_btn, preset, false)
+	ThemePreset.apply_header_button_theme(_close_btn, preset, false)
 	_close_btn.pressed.connect(close)
 	nav_bar.add_child(_close_btn)
 
@@ -557,21 +564,34 @@ func _init() -> void:
 	_right_col_vbox.add_theme_constant_override("separation", 3)
 	r_panel.add_child(_right_col_vbox)
 
-	# 게임 선택지 영역 (신문 지면과 분리된 하단 다크 네이비 컨트롤 도크)
+	# 게임 선택지 영역 (눈에 확 띄는 하단 기자회견 대응 도크)
 	_issue_decision_dock.visible = false
-	_issue_decision_dock.add_theme_stylebox_override("panel", _make_decision_dock_style(Color("#06B6D4")))
+	_issue_decision_dock.add_theme_stylebox_override("panel", _make_decision_dock_style(Color("#F59E0B"), Color("#1B2845")))
 	_issue_wrap.add_child(_issue_decision_dock)
 
 	var id_v: VBoxContainer = VBoxContainer.new()
-	id_v.add_theme_constant_override("separation", 3)
+	id_v.add_theme_constant_override("separation", 5)
 	_issue_decision_dock.add_child(id_v)
 
-	_issue_decision_title.text = "[감독 인터뷰 대응 선택]"
-	ThemePreset.apply_font_token(_issue_decision_title, "section", 8)
-	_issue_decision_title.add_theme_color_override("font_color", Color("#38BDF8"))
-	id_v.add_child(_issue_decision_title)
+	var id_hdr: HBoxContainer = HBoxContainer.new()
+	id_hdr.add_theme_constant_override("separation", 6)
+	id_v.add_child(id_hdr)
 
-	_issue_decision_box.add_theme_constant_override("separation", 6)
+	_issue_decision_badge_box.add_theme_stylebox_override("panel", _make_newsprint_box(Color("#EA580C"), Color("#FDBA74"), 1, 6, 1))
+	id_hdr.add_child(_issue_decision_badge_box)
+
+	_issue_decision_badge.text = "● 기자회견 대응 필요"
+	ThemePreset.apply_font_token(_issue_decision_badge, "section", 8)
+	_issue_decision_badge.add_theme_color_override("font_color", Color("#FFFFFF"))
+	_issue_decision_badge_box.add_child(_issue_decision_badge)
+
+	_issue_decision_title.text = "감독 인터뷰 답변을 선택하세요"
+	_issue_decision_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ThemePreset.apply_font_token(_issue_decision_title, "heading", 9)
+	_issue_decision_title.add_theme_color_override("font_color", Color("#FDE047"))
+	id_hdr.add_child(_issue_decision_title)
+
+	_issue_decision_box.add_theme_constant_override("separation", 8)
 	id_v.add_child(_issue_decision_box)
 
 	# 2-B. 애니메이션 기자회견 + 속보 지면 (장면 3)
@@ -771,8 +791,8 @@ func _switch_tab(tab_key: String) -> void:
 	_issue_wrap.visible = (resolved_key == "issue")
 	_breaking_wrap.visible = (resolved_key == "breaking")
 	_archive_wrap.visible = (resolved_key == "archive")
-	ThemePreset.apply_button_theme(_tab_issue_btn, preset, resolved_key == "issue" or resolved_key == "breaking")
-	ThemePreset.apply_button_theme(_tab_arch_btn, preset, resolved_key == "archive")
+	ThemePreset.apply_segment_button_theme(_tab_issue_btn, preset, resolved_key == "issue" or resolved_key == "breaking", Color("#06B6D4"), true)
+	ThemePreset.apply_segment_button_theme(_tab_arch_btn, preset, resolved_key == "archive", Color("#06B6D4"), true)
 	if resolved_key == "archive":
 		_render_archive()
 
@@ -810,12 +830,13 @@ func _render_articles_and_decision(issue: Dictionary) -> void:
 		if art.has("interview") and interview_container.is_empty():
 			interview_container = art.get("interview", {}) as Dictionary
 
-	if interview_container.is_empty():
+	var is_weekly_editorial: bool = (str(issue.get("kind", "weekly")) == "weekly")
+	if is_weekly_editorial or interview_container.is_empty():
 		_issue_decision_dock.visible = false
 	else:
 		_issue_decision_dock.visible = true
 		var p_name: String = str(interview_container.get("player_name", "선수"))
-		_issue_decision_title.text = "[감독 인터뷰 대응 선택] %s 선수 인터뷰 답변:" % p_name
+		_issue_decision_title.text = "%s 선수 인터뷰에 대한 감독 공식 답변 선택" % p_name
 		_populate_issue_choice_buttons(_issue_decision_box, interview_container)
 
 
@@ -823,22 +844,33 @@ func _populate_issue_choice_buttons(box: HBoxContainer, container: Dictionary) -
 	for c in box.get_children():
 		c.queue_free()
 	if bool(container.get("answered", false)):
+		_issue_decision_dock.add_theme_stylebox_override("panel", _make_decision_dock_style(Color("#22C55E"), Color("#132620")))
+		_issue_decision_badge_box.add_theme_stylebox_override("panel", _make_newsprint_box(Color("#16A34A"), Color("#86EFAC"), 1, 6, 1))
+		_issue_decision_badge.text = "✓ 기자회견 완료"
+		_issue_decision_title.add_theme_color_override("font_color", Color("#86EFAC"))
 		var fb: Label = Label.new()
 		fb.text = "✓ %s" % str(container.get("answer_feedback", "반영 완료"))
-		ThemePreset.apply_font_token(fb, "section", 8)
+		ThemePreset.apply_font_token(fb, "section", 9)
 		fb.add_theme_color_override("font_color", Color("#4ADE80"))
 		box.add_child(fb)
 		return
+	_issue_decision_dock.add_theme_stylebox_override("panel", _make_decision_dock_style(Color("#F59E0B"), Color("#1B2845")))
+	_issue_decision_badge_box.add_theme_stylebox_override("panel", _make_newsprint_box(Color("#EA580C"), Color("#FDBA74"), 1, 6, 1))
+	_issue_decision_badge.text = "● 기자회견 대응 필요"
+	_issue_decision_title.add_theme_color_override("font_color", Color("#FDE047"))
 	var choices: Array = container.get("choices", []) as Array
 	for idx in range(choices.size()):
 		var ch: Dictionary = choices[idx] as Dictionary
 		var btn: Button = Button.new()
-		btn.text = str(ch.get("label", "선택"))
+		btn.text = "▶ " + str(ch.get("label", "선택"))
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		InputHandler.ensure_touch_target(btn, 220.0, 22.0)
+		InputHandler.ensure_touch_target(btn, 224.0, 26.0)
 		btn.add_theme_font_size_override("font_size", 8)
-		ThemePreset.apply_button_theme(btn, preset, false)
+		if idx == 0:
+			ThemePreset.apply_button_theme(btn, preset, true, true, false)
+		else:
+			ThemePreset.apply_tactic_button_theme(btn, preset, false, Color("#38BDF8"))
 		var c_idx: int = idx
 		btn.pressed.connect(func() -> void:
 			var msg: String = NewsService.apply_news_choice(_state_ref, container, c_idx)
@@ -866,7 +898,7 @@ func _render_breaking_choices(breaking: Dictionary) -> void:
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		InputHandler.ensure_touch_target(btn, 360.0, 23.0)
 		btn.add_theme_font_size_override("font_size", 8)
-		ThemePreset.apply_button_theme(btn, preset, false)
+		ThemePreset.apply_tactic_button_theme(btn, preset, idx == 0, Color("#F59E0B"))
 		var c_idx: int = idx
 		btn.pressed.connect(func() -> void:
 			var msg: String = NewsService.apply_news_choice(_state_ref, breaking, c_idx)
@@ -1059,6 +1091,18 @@ func _render_archive_broadsheet(entry: Dictionary) -> void:
 			ThemePreset.apply_font_token(al, "body", 8)
 			al.add_theme_color_override("font_color", INK_MID)
 			_archive_reader_vbox.add_child(al)
+
+	var dq: String = str(entry.get("director_quote", ""))
+	if dq != "":
+		var q_box: PanelContainer = PanelContainer.new()
+		q_box.add_theme_stylebox_override("panel", _make_newsprint_box(Color("#EFE6D0"), Color("#B45309"), 1, 6, 3))
+		_archive_reader_vbox.add_child(q_box)
+		var q_l: Label = Label.new()
+		q_l.text = "■ 감독 기자회견 발언: \"%s\"" % dq
+		q_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ThemePreset.apply_font_token(q_l, "body", 8)
+		q_l.add_theme_color_override("font_color", Color("#78350F"))
+		q_box.add_child(q_l)
 
 	if bool(entry.get("answered", false)):
 		var fb_box: PanelContainer = PanelContainer.new()

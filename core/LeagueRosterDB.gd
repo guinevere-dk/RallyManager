@@ -20,7 +20,11 @@ const HOME_WOMEN_EXTRA: Array[Dictionary] = [
 	{"name": "유아라", "nickname": "이동속공", "pos": "MB", "age": 22, "appearance": {"skin": 1, "hair": 3, "hair_color": 2, "accessory": 0}, "stat_offsets": {"spd": 3, "jmp": 3, "blk": 2, "pwr": 2}, "traits": [], "display_traits": ["이동공격"], "bio": "기동력 있는 외발 이동공격이 강점인 젊은 미들"},
 	{"name": "한지효", "nickname": "서브스페셜", "pos": "OP", "age": 21, "appearance": {"skin": 1, "hair": 1, "hair_color": 3, "accessory": 0}, "stat_offsets": {"srv": 4, "pwr": 2, "foc": 2}, "traits": ["onepoint_server"], "display_traits": ["원포인트서버"], "bio": "교체 투입 시 강한 플로터·스파이크 서브로 흐름을 흔드는 조커"},
 	{"name": "강보민", "nickname": "백업야전", "pos": "S", "age": 20, "appearance": {"skin": 0, "hair": 3, "hair_color": 0, "accessory": 2}, "stat_offsets": {"set": 2, "vis": 2, "spd": 2}, "traits": [], "display_traits": ["더블스위치"], "bio": "더블 스위치와 경기 막판 템포 변화를 책임지는 백업 세터"},
-	{"name": "신혜주", "nickname": "유망날개", "pos": "OH", "age": 19, "appearance": {"skin": 1, "hair": 2, "hair_color": 1, "accessory": 0}, "stat_offsets": {"pwr": 2, "jmp": 3, "srv": 1}, "traits": ["glass_mental"], "display_traits": ["타점잠재력"], "bio": "탄력과 파워를 겸비했으나 큰 경기 경험 축적이 필요한 신예"}
+	{"name": "신혜주", "nickname": "유망날개", "pos": "OH", "age": 19, "appearance": {"skin": 1, "hair": 2, "hair_color": 1, "accessory": 0}, "stat_offsets": {"pwr": 2, "jmp": 3, "srv": 1}, "traits": ["glass_mental"], "display_traits": ["타점잠재력"], "bio": "탄력과 파워를 겸비했으나 큰 경기 경험 축적이 필요한 신예"},
+	{"name": "오서현", "nickname": "수비조커", "pos": "OH", "age": 23, "appearance": {"skin": 0, "hair": 1, "hair_color": 0, "accessory": 1}, "stat_offsets": {"rcv": 3, "dig": 3, "spd": 2}, "traits": [], "display_traits": ["원포인트수비"], "bio": "후위 리시브 안정화가 필요할 때 투입되는 수비 특화 윙"},
+	{"name": "윤다슬", "nickname": "높이벽", "pos": "MB", "age": 24, "appearance": {"skin": 1, "hair": 3, "hair_color": 2, "accessory": 0}, "stat_offsets": {"blk": 3, "jmp": 3, "pwr": 1}, "traits": ["block_killer"], "display_traits": ["원포인트블록"], "bio": "상대 주포를 묶기 위해 전위 투입되는 장신 백업 미들"},
+	{"name": "조하린", "nickname": "속공조커", "pos": "MB", "age": 20, "appearance": {"skin": 0, "hair": 2, "hair_color": 0, "accessory": 0}, "stat_offsets": {"spd": 3, "blk": 2, "sta": 3}, "traits": [], "display_traits": ["이동속공"], "bio": "빠른 스텝으로 이동공격과 추격 블로킹을 소화하는 미들"},
+	{"name": "배소영", "nickname": "세컨드리베로", "pos": "L", "age": 22, "appearance": {"skin": 1, "hair": 1, "hair_color": 1, "accessory": 0}, "stat_offsets": {"dig": 4, "rcv": 2, "spd": 3, "srv": -5, "pwr": -3, "blk": -5}, "traits": ["mood_maker"], "display_traits": ["디그스페셜"], "bio": "디그 상황에서 뛰어난 반사신경을 보여주는 백업 리베로"}
 ]
 
 const HOME_MEN_EXTRA: Array[Dictionary] = [
@@ -33,7 +37,11 @@ const HOME_MEN_EXTRA: Array[Dictionary] = [
 	{"name": "유승현", "nickname": "빠른속공", "pos": "MB", "age": 22, "appearance": {"skin": 0, "hair": 0, "hair_color": 1, "accessory": 0}, "stat_offsets": {"spd": 3, "jmp": 3, "blk": 2, "pwr": 2}, "traits": [], "display_traits": ["A속공"], "bio": "세터와의 빠른 호흡으로 중앙 A속공을 끊어 치는 미들"},
 	{"name": "한재혁", "nickname": "강서버", "pos": "OP", "age": 21, "appearance": {"skin": 1, "hair": 0, "hair_color": 4, "accessory": 0}, "stat_offsets": {"srv": 4, "pwr": 3, "foc": 2}, "traits": ["onepoint_server"], "display_traits": ["원포인트서버"], "bio": "노란 탈색 머리와 묵직한 강서브로 승부처에 나서는 조커"},
 	{"name": "강시우", "nickname": "장신세터", "pos": "S", "age": 20, "appearance": {"skin": 1, "hair": 2, "hair_color": 2, "accessory": 2}, "stat_offsets": {"set": 2, "blk": 3, "vis": 2}, "traits": [], "display_traits": ["장신세터"], "bio": "블로킹 높이를 갖춘 장신 백업 세터"},
-	{"name": "신재민", "nickname": "차세대포", "pos": "OH", "age": 19, "appearance": {"skin": 1, "hair": 0, "hair_color": 0, "accessory": 0}, "stat_offsets": {"pwr": 3, "jmp": 3, "srv": 2}, "traits": ["glass_mental"], "display_traits": ["고공점프"], "bio": "폭발적인 점프력을 지녔지만 기복 극복이 과제인 영건"}
+	{"name": "신재민", "nickname": "차세대포", "pos": "OH", "age": 19, "appearance": {"skin": 1, "hair": 0, "hair_color": 0, "accessory": 0}, "stat_offsets": {"pwr": 3, "jmp": 3, "srv": 2}, "traits": ["glass_mental"], "display_traits": ["고공점프"], "bio": "폭발적인 점프력을 지녔지만 기복 극복이 과제인 영건"},
+	{"name": "오준영", "nickname": "리시브조커", "pos": "OH", "age": 24, "appearance": {"skin": 0, "hair": 2, "hair_color": 0, "accessory": 1}, "stat_offsets": {"rcv": 3, "dig": 3, "cmp": 2}, "traits": [], "display_traits": ["후위안정"], "bio": "후위 수비 라인이 흔들릴 때 투입되는 안정형 아웃사이드"},
+	{"name": "윤도현", "nickname": "장신블로커", "pos": "MB", "age": 25, "appearance": {"skin": 1, "hair": 0, "hair_color": 2, "accessory": 0}, "stat_offsets": {"blk": 3, "jmp": 3, "pwr": 2}, "traits": ["block_killer"], "display_traits": ["원포인트블록"], "bio": "높은 블로킹 타점으로 상대 날개를 압박하는 백업 미들"},
+	{"name": "조민석", "nickname": "기동미들", "pos": "MB", "age": 21, "appearance": {"skin": 1, "hair": 1, "hair_color": 0, "accessory": 0}, "stat_offsets": {"spd": 3, "blk": 2, "sta": 3}, "traits": [], "display_traits": ["속공백업"], "bio": "체력과 기동력이 뛰어난 로테이션 미들블로커"},
+	{"name": "배지성", "nickname": "디그스페셜", "pos": "L", "age": 23, "appearance": {"skin": 0, "hair": 1, "hair_color": 1, "accessory": 0}, "stat_offsets": {"dig": 4, "rcv": 3, "spd": 3, "srv": -5, "pwr": -3, "blk": -5}, "traits": ["mood_maker"], "display_traits": ["세컨드리베로"], "bio": "강타 수비 전환에 능한 투지 넘치는 백업 리베로"}
 ]
 
 

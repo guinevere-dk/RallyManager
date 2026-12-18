@@ -354,17 +354,19 @@ func simulate_single_rally() -> Dictionary:
 		return _finish_rally(atk_team, "%s 서브 에이스!!" % str(server.get("name", server_id)), action_counts, shaken_this_rally)
 
 	var pass_grade: String = "A"
-	var rcv_txt: String = "완벽 A패스!"
+	var rcv_is_emergency: bool = (receiver_id == def_setter_id)
+	var next_setter_id: String = _pick_emergency_setter(def_court, receiver_id) if rcv_is_emergency else def_setter_id
+	var rcv_txt: String = "세터 1구 리시브!" if rcv_is_emergency else "완벽 A패스!"
 	var rcv_sty: String = "good"
 	if r_val <= 2.0 or randf() < 0.14:
 		pass_grade = "C"
-		rcv_txt = "리시브 흔들림!"
+		rcv_txt = "세터 리시브 흔들림!" if rcv_is_emergency else "리시브 흔들림!"
 		rcv_sty = "warn"
 		_emit_callout(def_team, "defense", receiver_id, rcv_txt, rcv_sty)
 		_add_shake(def_team, receiver_id, 14, shaken_this_rally)
 	elif r_val <= 15.0:
 		pass_grade = "B"
-		rcv_txt = "리시브 연결"
+		rcv_txt = "세터 1구 연결!" if rcv_is_emergency else "리시브 연결"
 		rcv_sty = "routine"
 		_stat_inc(receiver_id, "rcv_good")
 		_emit_callout(def_team, "defense", receiver_id, rcv_txt, rcv_sty)
@@ -378,7 +380,8 @@ func simulate_single_rally() -> Dictionary:
 		"channel": "defense",
 		"actor": receiver_id,
 		"target_team": def_team,
-		"target_actor": def_setter_id,
+		"target_actor": next_setter_id,
+		"is_emergency_set": rcv_is_emergency,
 		"grade": pass_grade,
 		"callout_text": rcv_txt,
 		"callout_style": rcv_sty
@@ -388,6 +391,8 @@ func simulate_single_rally() -> Dictionary:
 	var cur_off_team: String = def_team
 	var cur_def_team: String = atk_team
 	var loop_count: int = 0
+	var pending_setter_id: String = next_setter_id
+	var pending_is_emergency_set: bool = rcv_is_emergency
 
 	while loop_count < 6:
 		loop_count += 1
@@ -395,7 +400,10 @@ func simulate_single_rally() -> Dictionary:
 		var def_court_now: Array[String] = _get_court(cur_def_team)
 
 		# --- [3단계: 토스 및 작전 이행 (Set)] ---
-		var setter_id: String = _find_setter_on_court(off_court)
+		var is_oos_set: bool = pending_is_emergency_set
+		var setter_id: String = pending_setter_id if (pending_setter_id != "" and off_court.has(pending_setter_id)) else _find_setter_on_court(off_court)
+		pending_setter_id = ""
+		pending_is_emergency_set = false
 		_record_action(action_counts, setter_id)
 
 		var front_attackers: Array[String] = []
@@ -405,28 +413,39 @@ func simulate_single_rally() -> Dictionary:
 			if f_pid != setter_id and f_pos != "L":
 				front_attackers.append(f_pid)
 		if front_attackers.is_empty():
-			front_attackers.append(off_court[1])
+			for cand_pid in off_court:
+				var cand_pos: String = str((players_db.get(cand_pid, {}) as Dictionary).get("pos", "OH"))
+				if cand_pid != setter_id and cand_pos != "L":
+					front_attackers.append(cand_pid)
+					break
+		if front_attackers.is_empty():
+			front_attackers.append(off_court[1] if off_court[1] != setter_id else off_court[2])
 
 		var spiker_id: String = front_attackers[randi() % front_attackers.size()]
 		var spiker: Dictionary = players_db[spiker_id] as Dictionary
 		var spiker_pos: String = str(spiker.get("pos", "OH"))
 
-		var pb_id: String = "pb_quick_a" if spiker_pos == "MB" else "pb_open_basic"
+		var pb_id: String = "pb_open_basic" if (is_oos_set or spiker_pos != "MB") else "pb_quick_a"
 		var pb: Dictionary = _get_playbook_data(pb_id)
-		var default_diff: float = 26.0 if spiker_pos == "MB" else 16.0
+		var default_diff: float = 26.0 if (not is_oos_set and spiker_pos == "MB") else 16.0
 		var d_play: float = float(pb.get("difficulty", default_diff))
-		var pb_atk_bonus: float = float(pb.get("attack_bonus", 10.0 if spiker_pos == "MB" else 0.0))
-		var pb_blk_factor: float = float(pb.get("block_split_factor", 0.95 if spiker_pos == "MB" else 1.12))
+		var pb_atk_bonus: float = float(pb.get("attack_bonus", 10.0 if (not is_oos_set and spiker_pos == "MB") else 0.0))
+		var pb_blk_factor: float = float(pb.get("block_split_factor", 0.95 if (not is_oos_set and spiker_pos == "MB") else 1.12))
 
 		var pass_pen: float = 0.0 if pass_grade == "A" else (-12.0 if pass_grade == "B" else -32.0)
+		var oos_pen: float = -10.0 if is_oos_set else 0.0
 		var x_set: float = (
 			get_effective_stat(setter_id, "set") * 0.60
 			+ get_effective_stat(setter_id, "vis") * 0.40
-		) + pass_pen - d_play + _rand_norm(8.5)
+		) + pass_pen + oos_pen - d_play + _rand_norm(8.5)
 
 		var tactic_ok: bool = x_set >= 0.0
-		var set_txt: String = "작전 불발 → 2단 연결!" if not tactic_ok else ("A속공 토스!" if spiker_pos == "MB" else "오픈 토스!")
-		var set_sty: String = "warn" if not tactic_ok else "good"
+		var set_txt: String = ""
+		if is_oos_set:
+			set_txt = "이단 연결 토스!" if tactic_ok else "긴급 이단 연결!"
+		else:
+			set_txt = "작전 불발 → 2단 연결!" if not tactic_ok else ("A속공 토스!" if spiker_pos == "MB" else "오픈 토스!")
+		var set_sty: String = "warn" if not tactic_ok else ("routine" if is_oos_set else "good")
 		_emit_callout(cur_off_team, "offense", setter_id, set_txt, set_sty)
 		_pending_choreography.append({
 			"type": "set",
@@ -435,6 +454,7 @@ func simulate_single_rally() -> Dictionary:
 			"actor": setter_id,
 			"target_team": cur_off_team,
 			"target_actor": spiker_id,
+			"is_emergency_set": is_oos_set,
 			"tactic_ok": tactic_ok,
 			"callout_text": set_txt,
 			"callout_style": set_sty
@@ -543,7 +563,9 @@ func simulate_single_rally() -> Dictionary:
 			_stat_inc(digger_id, "dig_ok")
 			var dig_txt: String = "발 디그!! 슈퍼 세이브!" if d_val <= 3.5 else "디그 성공! 반격!"
 			var dig_sty: String = "super" if d_val <= 3.5 else "good"
-			var next_setter: String = _find_setter_on_court(def_court_now)
+			var dig_setter_id: String = _find_setter_on_court(def_court_now)
+			var dig_is_emergency: bool = (digger_id == dig_setter_id)
+			var next_setter: String = _pick_emergency_setter(def_court_now, digger_id) if dig_is_emergency else dig_setter_id
 			_pending_choreography.append({
 				"type": "spike",
 				"team": cur_off_team,
@@ -563,11 +585,14 @@ func simulate_single_rally() -> Dictionary:
 				"actor": digger_id,
 				"target_team": cur_def_team,
 				"target_actor": next_setter,
+				"is_emergency_set": dig_is_emergency,
 				"callout_text": dig_txt,
 				"callout_style": dig_sty
 			})
 			_emit_callout(cur_def_team, "defense", digger_id, dig_txt, dig_sty)
 			pass_grade = "A" if d_val > 14.0 else "B"
+			pending_setter_id = next_setter
+			pending_is_emergency_set = dig_is_emergency
 			var tmp: String = cur_off_team
 			cur_off_team = cur_def_team
 			cur_def_team = tmp
@@ -718,6 +743,43 @@ func _find_setter_on_court(court_ids: Array[String]) -> String:
 		if str(p.get("pos", "")) == "S":
 			return pid
 	return court_ids[0]
+
+
+func _pick_emergency_setter(court_ids: Array[String], first_touch_pid: String) -> String:
+	# 세터가 1구(리시브/디그)를 처리했을 때 가장 인접한 아군 2~3명 중 랜덤으로 이단 연결 담당자 선택
+	var adjacency: Dictionary = {
+		0: [5, 1, 2, 4, 3],
+		1: [2, 0, 5, 3, 4],
+		2: [1, 3, 5, 0, 4],
+		3: [2, 4, 5, 1, 0],
+		4: [5, 3, 2, 0, 1],
+		5: [0, 4, 2, 1, 3]
+	}
+	var idx: int = court_ids.find(first_touch_pid)
+	var order: Array = adjacency.get(idx, [5, 0, 4, 1, 2, 3]) as Array
+	var nearest: Array[String] = []
+	for slot_var in order:
+		var s_idx: int = int(slot_var)
+		if s_idx >= 0 and s_idx < court_ids.size():
+			var cand_pid: String = court_ids[s_idx]
+			if cand_pid != "" and cand_pid != first_touch_pid and not nearest.has(cand_pid):
+				nearest.append(cand_pid)
+				if nearest.size() >= 2:
+					break
+	# 가장 가까운 3번째 슬롯에 리베로가 있으면 자연스럽게 후보군에 포함
+	if order.size() >= 3:
+		var third_idx: int = int(order[2])
+		if third_idx >= 0 and third_idx < court_ids.size():
+			var third_pid: String = court_ids[third_idx]
+			var third_pos: String = str((players_db.get(third_pid, {}) as Dictionary).get("pos", ""))
+			if third_pid != "" and third_pid != first_touch_pid and third_pos == "L" and not nearest.has(third_pid):
+				nearest.append(third_pid)
+	if not nearest.is_empty():
+		return nearest[randi() % nearest.size()]
+	for pid in court_ids:
+		if pid != first_touch_pid:
+			return pid
+	return court_ids[0] if not court_ids.is_empty() else first_touch_pid
 
 
 func _record_action(counts: Dictionary, pid: String) -> void:

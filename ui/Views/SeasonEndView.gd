@@ -44,7 +44,7 @@ func _ensure_active_career() -> void:
 		return
 	var st: Dictionary = gs.get("current_state") as Dictionary
 	if st.is_empty():
-		st = gs.call("new_career", "rebuild_dynasty", 1, "블루 스톰 VC") as Dictionary
+		st = gs.call("new_career", "rebuild_dynasty", 1, "와일드카드 VC") as Dictionary
 	var sim: SeasonSimulator = gs.get("simulator") as SeasonSimulator
 	var league: Dictionary = st.get("league_state", {}) as Dictionary
 	if (league.get("playoffs", {}) as Dictionary).is_empty() and (league.get("season_awards", {}) as Dictionary).is_empty():
@@ -54,14 +54,15 @@ func _ensure_active_career() -> void:
 func _build_ui() -> void:
 	var stage: Control = ThemePreset.attach_responsive_stage(self, Color("#EAF4FF"))
 
-	# 상단 브로드캐스트 배너 (y: 8..60)
+	# 상단 브로드캐스트 배너 (y: 0..56, 풀 와이드)
 	var top_panel: PanelContainer = PanelContainer.new()
-	top_panel.position = Vector2(8, 8)
-	top_panel.size = Vector2(624, 54)
+	top_panel.position = Vector2(0, 0)
+	top_panel.size = Vector2(640, 56)
 	top_panel.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#FACC15")))
 	stage.add_child(top_panel)
 
 	var tv: VBoxContainer = VBoxContainer.new()
+	tv.alignment = BoxContainer.ALIGNMENT_CENTER
 	tv.add_theme_constant_override("separation", 2)
 	top_panel.add_child(tv)
 
@@ -77,9 +78,9 @@ func _build_ui() -> void:
 	_sub_banner_lbl.add_theme_color_override("font_color", Color("#E0F2FE"))
 	tv.add_child(_sub_banner_lbl)
 
-	# 1) 포스트시즌 브래킷 패널 (y: 68..308)
-	_playoff_panel.position = Vector2(8, 68)
-	_playoff_panel.size = Vector2(624, 240)
+	# 1) 포스트시즌 브래킷 패널 (y: 64..308)
+	_playoff_panel.position = Vector2(8, 64)
+	_playoff_panel.size = Vector2(624, 244)
 	_playoff_panel.add_theme_constant_override("separation", 8)
 	stage.add_child(_playoff_panel)
 
@@ -124,9 +125,9 @@ func _build_ui() -> void:
 	_po_standings_vbox.add_theme_constant_override("separation", 3)
 	prv.add_child(_po_standings_vbox)
 
-	# 2) 시즌 결산 & 베스트7 패널 (y: 68..308)
-	_awards_panel.position = Vector2(8, 68)
-	_awards_panel.size = Vector2(624, 240)
+	# 2) 시즌 결산 & 베스트7 패널 (y: 64..308)
+	_awards_panel.position = Vector2(8, 64)
+	_awards_panel.size = Vector2(624, 244)
 	_awards_panel.add_theme_constant_override("separation", 8)
 	stage.add_child(_awards_panel)
 
@@ -157,7 +158,7 @@ func _build_ui() -> void:
 	arv.add_child(mvp_head)
 
 	var mvp_card: PanelContainer = PanelContainer.new()
-	mvp_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(true, Color("#F59E0B")))
+	mvp_card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(true, Color("#FFFBEB"), Color("#F59E0B")))
 	arv.add_child(mvp_card)
 
 	var mvp_hbox: HBoxContainer = HBoxContainer.new()
@@ -195,13 +196,15 @@ func _build_ui() -> void:
 
 	_btn_play_po.text = "플레이오프 경기 직접 출전 ▶"
 	InputHandler.ensure_touch_target(_btn_play_po, 210.0, 34.0)
+	_btn_play_po.add_theme_font_override("font", _font_bold)
 	_btn_play_po.add_theme_font_size_override("font_size", 10)
-	ThemePreset.apply_button_theme(_btn_play_po, preset, true, true, true)
+	ThemePreset.apply_button_theme(_btn_play_po, preset, true, true, false)
 	_btn_play_po.pressed.connect(_on_play_playoff_match)
 	bot_row.add_child(_btn_play_po)
 
 	_btn_sim_po.text = "빠른 포스트시즌 결과"
 	InputHandler.ensure_touch_target(_btn_sim_po, 180.0, 34.0)
+	_btn_sim_po.add_theme_font_override("font", _font_bold)
 	_btn_sim_po.add_theme_font_size_override("font_size", 10)
 	ThemePreset.apply_button_theme(_btn_sim_po, preset, false)
 	_btn_sim_po.pressed.connect(_on_sim_remaining_playoffs)
@@ -209,8 +212,9 @@ func _build_ui() -> void:
 
 	_btn_offseason.text = "비시즌 드래프트 & 이적시장 진입 ▶"
 	InputHandler.ensure_touch_target(_btn_offseason, 300.0, 34.0)
+	_btn_offseason.add_theme_font_override("font", _font_bold)
 	_btn_offseason.add_theme_font_size_override("font_size", 11)
-	ThemePreset.apply_button_theme(_btn_offseason, preset, true, true, true)
+	ThemePreset.apply_button_theme(_btn_offseason, preset, true, true, false)
 	_btn_offseason.pressed.connect(_on_enter_offseason)
 	bot_row.add_child(_btn_offseason)
 
@@ -272,7 +276,7 @@ func _render_playoff_mode(state: Dictionary, sim: SeasonSimulator, season_num: i
 		var done: bool = bool(r.get("done", false))
 		var is_active_player: bool = (not done) and (hid == "home" or aid == "home") and aid != ""
 		var card: PanelContainer = PanelContainer.new()
-		card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(is_active_player, Color("#0284C7") if is_active_player else Color(0, 0, 0, 0)))
+		card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(is_active_player, Color("#EFF6FF") if is_active_player else Color("#F8FAFC"), Color("#0284C7") if is_active_player else Color("#E2E8F0")))
 		_po_cards_vbox.add_child(card)
 
 		var cv: VBoxContainer = VBoxContainer.new()
@@ -339,7 +343,7 @@ func _render_season_end_mode(state: Dictionary, _sim: SeasonSimulator, season_nu
 	var goal: Dictionary = aw.get("goal", {}) as Dictionary
 	var goal_ok: bool = bool(aw.get("goal_achieved", false))
 	var g_card: PanelContainer = PanelContainer.new()
-	g_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(goal_ok, Color("#16A34A") if goal_ok else Color("#DC2626")))
+	g_card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(false, Color("#F0FDF4") if goal_ok else Color("#FEF2F2"), Color("#16A34A") if goal_ok else Color("#DC2626")))
 	_aw_left_vbox.add_child(g_card)
 
 	var g_lbl: Label = Label.new()
@@ -379,7 +383,8 @@ func _render_season_end_mode(state: Dictionary, _sim: SeasonSimulator, season_nu
 		var b: Dictionary = b_var as Dictionary
 		var bc: PanelContainer = PanelContainer.new()
 		bc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var b_sb: StyleBoxFlat = ThemePreset.make_card_style(str(b.get("club_id", "")) == "home")
+		var is_mine: bool = (str(b.get("club_id", "")) == "home")
+		var b_sb: StyleBoxFlat = ThemePreset.make_subcard_style(is_mine, Color("#EFF6FF") if is_mine else Color("#F8FAFC"), Color("#38BDF8") if is_mine else Color("#E2E8F0"))
 		b_sb.content_margin_left = 4.0
 		b_sb.content_margin_right = 4.0
 		b_sb.content_margin_top = 2.0

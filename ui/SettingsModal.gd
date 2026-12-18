@@ -22,28 +22,30 @@ var _bgm_vol_lbl: Label = Label.new()
 var _speed_btns: Dictionary = {}
 var _lang_ko_btn: Button = Button.new()
 var _lang_en_btn: Button = Button.new()
+var _intro_lbl: Label = Label.new()
+var _intro_skip_btn: Button = Button.new()
 var _title_return_btn: Button = Button.new()
 
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_CENTER)
-	offset_left = -174.0
-	offset_right = 174.0
-	offset_top = -129.0
-	offset_bottom = 129.0
+	offset_left = -182.0
+	offset_right = 182.0
+	offset_top = -148.0
+	offset_bottom = 148.0
 	visible = false
 	z_index = 69
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#132038")))
+	add_theme_stylebox_override("panel", ThemePreset.make_flush_modal_style(Color("#F8FAFC"), Color("#1E3A5F")))
 	ThemePreset.attach_modal_dimmer(self, 0.76)
 
-	var root_v: VBoxContainer = VBoxContainer.new()
-	root_v.add_theme_constant_override("separation", 6)
-	add_child(root_v)
+	var outer_v: VBoxContainer = VBoxContainer.new()
+	outer_v.add_theme_constant_override("separation", 0)
+	add_child(outer_v)
 
 	var hdr: PanelContainer = PanelContainer.new()
-	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#06B6D4")))
-	root_v.add_child(hdr)
+	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#06B6D4"), true))
+	outer_v.add_child(hdr)
 
 	var hdr_r: HBoxContainer = HBoxContainer.new()
 	hdr_r.add_theme_constant_override("separation", 6)
@@ -56,11 +58,23 @@ func _init() -> void:
 	hdr_r.add_child(_title_lbl)
 
 	_close_btn.text = "닫기 [X]"
-	InputHandler.ensure_touch_target(_close_btn, 62.0, 22.0)
+	InputHandler.ensure_touch_target(_close_btn, 60.0, 22.0)
 	_close_btn.add_theme_font_size_override("font_size", 8)
-	ThemePreset.apply_button_theme(_close_btn, preset, false)
+	ThemePreset.apply_header_button_theme(_close_btn, preset, false)
 	_close_btn.pressed.connect(close)
 	hdr_r.add_child(_close_btn)
+
+	var body_pad: MarginContainer = MarginContainer.new()
+	body_pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_pad.add_theme_constant_override("margin_left", 12)
+	body_pad.add_theme_constant_override("margin_right", 12)
+	body_pad.add_theme_constant_override("margin_top", 8)
+	body_pad.add_theme_constant_override("margin_bottom", 10)
+	outer_v.add_child(body_pad)
+
+	var root_v: VBoxContainer = VBoxContainer.new()
+	root_v.add_theme_constant_override("separation", 5)
+	body_pad.add_child(root_v)
 
 	# 1. 효과음(SFX)
 	var sfx_card: PanelContainer = _make_row_card(root_v)
@@ -157,12 +171,32 @@ func _init() -> void:
 	_lang_ko_btn.pressed.connect(func() -> void: _apply_patch({"locale": "ko"}))
 	_lang_en_btn.pressed.connect(func() -> void: _apply_patch({"locale": "en"}))
 
+	# 4-B. 경기 시작 선수 입장 연출 스킵 설정
+	var intro_card: PanelContainer = _make_row_card(root_v)
+	var intro_r: HBoxContainer = HBoxContainer.new()
+	intro_r.add_theme_constant_override("separation", 6)
+	intro_card.add_child(intro_r)
+
+	_intro_lbl.text = "경기 선수 입장 연출"
+	_intro_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ThemePreset.apply_font_token(_intro_lbl, "section", 9)
+	_intro_lbl.add_theme_color_override("font_color", Color("#0F172A"))
+	intro_r.add_child(_intro_lbl)
+
+	InputHandler.ensure_touch_target(_intro_skip_btn, 108.0, 24.0)
+	_intro_skip_btn.add_theme_font_size_override("font_size", 8)
+	_intro_skip_btn.pressed.connect(func() -> void:
+		var cur_sk: bool = bool(_get_settings().get("skip_match_intro", false))
+		_apply_patch({"skip_match_intro": not cur_sk})
+	)
+	intro_r.add_child(_intro_skip_btn)
+
 	# 5. 하단 타이틀 복귀 버튼 (HubView 진입 시 노출)
 	_title_return_btn.text = "저장 후 타이틀 화면으로 돌아가기"
-	InputHandler.ensure_touch_target(_title_return_btn, 208.0, 28.0)
+	InputHandler.ensure_touch_target(_title_return_btn, 212.0, 26.0)
 	_title_return_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_title_return_btn.add_theme_font_size_override("font_size", 9)
-	ThemePreset.apply_button_theme(_title_return_btn, preset, false, true)
+	ThemePreset.apply_ghost_button_theme(_title_return_btn, preset, false)
 	_title_return_btn.pressed.connect(func() -> void:
 		var gs: Object = get_node_or_null("/root/GameState")
 		if gs != null:
@@ -178,7 +212,7 @@ func _init() -> void:
 
 func _make_row_card(parent_v: VBoxContainer) -> PanelContainer:
 	var p: PanelContainer = PanelContainer.new()
-	p.add_theme_stylebox_override("panel", ThemePreset.make_card_style(false, Color("#CBD5E1")))
+	p.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(false, Color("#FFFFFF"), Color("#E2E8F0")))
 	parent_v.add_child(p)
 	return p
 
@@ -186,12 +220,12 @@ func _make_row_card(parent_v: VBoxContainer) -> PanelContainer:
 func _add_vol_stepper(row: HBoxContainer, lbl: Label, on_step: Callable) -> void:
 	var minus_b: Button = Button.new()
 	minus_b.text = "-"
-	InputHandler.ensure_touch_target(minus_b, 28.0, 24.0)
-	ThemePreset.apply_button_theme(minus_b, preset, false)
+	InputHandler.ensure_touch_target(minus_b, 26.0, 24.0)
+	ThemePreset.apply_ghost_button_theme(minus_b, preset, false)
 	minus_b.pressed.connect(func() -> void: on_step.call(-0.15))
 	row.add_child(minus_b)
 
-	lbl.custom_minimum_size = Vector2(40.0, 0.0)
+	lbl.custom_minimum_size = Vector2(38.0, 0.0)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.add_theme_font_override("font", ThemePreset.create_stat_font(true))
 	lbl.add_theme_font_size_override("font_size", 8)
@@ -200,8 +234,8 @@ func _add_vol_stepper(row: HBoxContainer, lbl: Label, on_step: Callable) -> void
 
 	var plus_b: Button = Button.new()
 	plus_b.text = "+"
-	InputHandler.ensure_touch_target(plus_b, 28.0, 24.0)
-	ThemePreset.apply_button_theme(plus_b, preset, false)
+	InputHandler.ensure_touch_target(plus_b, 26.0, 24.0)
+	ThemePreset.apply_ghost_button_theme(plus_b, preset, false)
 	plus_b.pressed.connect(func() -> void: on_step.call(0.15))
 	row.add_child(plus_b)
 
@@ -259,20 +293,26 @@ func _refresh_ui() -> void:
 	_title_return_btn.text = _tr("back_to_title", "저장 후 타이틀 화면으로 돌아가기")
 
 	_sfx_mute_btn.text = _tr("muted_label", "음소거") if sfx_m else _tr("on_label", "켜짐")
-	ThemePreset.apply_button_theme(_sfx_mute_btn, preset, not sfx_m, sfx_m)
+	ThemePreset.apply_segment_button_theme(_sfx_mute_btn, preset, not sfx_m, Color("#0284C7"), false)
 	_sfx_vol_lbl.text = "%d%%" % roundi(float(st.get("sfx_volume", 0.65)) * 100.0)
 
 	_bgm_mute_btn.text = _tr("muted_label", "음소거") if bgm_m else _tr("on_label", "켜짐")
-	ThemePreset.apply_button_theme(_bgm_mute_btn, preset, not bgm_m, bgm_m)
+	ThemePreset.apply_segment_button_theme(_bgm_mute_btn, preset, not bgm_m, Color("#0284C7"), false)
 	_bgm_vol_lbl.text = "%d%%" % roundi(float(st.get("bgm_volume", 0.45)) * 100.0)
 
 	var cur_spd: float = float(st.get("match_speed", 1.0))
 	for sp_var in _speed_btns.keys():
 		var sp_f: float = float(sp_var)
 		var btn: Button = _speed_btns[sp_var] as Button
-		ThemePreset.apply_button_theme(btn, preset, is_equal_approx(sp_f, cur_spd))
+		ThemePreset.apply_segment_button_theme(btn, preset, is_equal_approx(sp_f, cur_spd), Color("#2563EB"), false)
 
 	var cur_loc: String = str(st.get("locale", "ko"))
-	ThemePreset.apply_button_theme(_lang_ko_btn, preset, cur_loc == "ko")
-	ThemePreset.apply_button_theme(_lang_en_btn, preset, cur_loc == "en")
+	ThemePreset.apply_segment_button_theme(_lang_ko_btn, preset, cur_loc == "ko", Color("#2563EB"), false)
+	ThemePreset.apply_segment_button_theme(_lang_en_btn, preset, cur_loc == "en", Color("#2563EB"), false)
+
+	var skip_intro: bool = bool(st.get("skip_match_intro", false))
+	_intro_lbl.text = "MATCH ENTRANCE" if cur_loc == "en" else "경기 선수 입장 연출"
+	_intro_skip_btn.text = ("AUTO SKIP" if cur_loc == "en" else "자동 스킵 ON") if skip_intro else ("PLAY (4s)" if cur_loc == "en" else "연출 재생 (4초)")
+	ThemePreset.apply_segment_button_theme(_intro_skip_btn, preset, true, Color("#EA580C") if skip_intro else Color("#0284C7"), false)
+
 	_title_return_btn.visible = _show_title_btn

@@ -78,7 +78,12 @@ func _init() -> void:
 	_card.offset_top = -108.0
 	_card.offset_bottom = 108.0
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset, Color("#132038"), Color("#FACC15")))
+	var reveal_sb: StyleBoxFlat = ThemePreset.make_dark_hud_style(Color("#0F1D33"), Color("#FACC15"), 6)
+	reveal_sb.content_margin_left = 14.0
+	reveal_sb.content_margin_right = 14.0
+	reveal_sb.content_margin_top = 10.0
+	reveal_sb.content_margin_bottom = 10.0
+	_card.add_theme_stylebox_override("panel", reveal_sb)
 	add_child(_card)
 
 	var vbox: VBoxContainer = VBoxContainer.new()

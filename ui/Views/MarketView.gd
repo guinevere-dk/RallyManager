@@ -54,7 +54,7 @@ func _ready() -> void:
 func _ensure_active_career() -> void:
 	var gs: Object = get_node_or_null("/root/GameState")
 	if gs != null and (gs.get("current_state") as Dictionary).is_empty():
-		gs.call("new_career", "rebuild_dynasty", 1, "블루 스톰 VC")
+		gs.call("new_career", "rebuild_dynasty", 1, "와일드카드 VC")
 
 
 func _build_ui() -> void:
@@ -112,7 +112,7 @@ func _build_ui() -> void:
 	InputHandler.ensure_touch_target(back_btn, 48.0, 24.0)
 	back_btn.add_theme_font_override("font", _font_bold)
 	back_btn.add_theme_font_size_override("font_size", 8)
-	_style_button(back_btn, false)
+	ThemePreset.apply_header_button_theme(back_btn, preset, false)
 	back_btn.pressed.connect(func() -> void:
 		_play_click()
 		var gs_b: Object = get_node_or_null("/root/GameState")
@@ -124,17 +124,28 @@ func _build_ui() -> void:
 	top_hbox.add_child(back_btn)
 
 	# 2. 상단 안내/경고 배너 (y: 44..62)
-	_ban_banner_lbl.position = Vector2(8, 44)
-	_ban_banner_lbl.size = Vector2(624, 16)
+	var ban_bar: PanelContainer = PanelContainer.new()
+	ban_bar.position = Vector2(8, 44)
+	ban_bar.size = Vector2(624, 19)
+	var ban_sb: StyleBoxFlat = ThemePreset.make_subcard_style(false, Color("#F8FAFC"), Color("#E2E8F0"))
+	ban_sb.content_margin_left = 8.0
+	ban_sb.content_margin_right = 8.0
+	ban_sb.content_margin_top = 1.0
+	ban_sb.content_margin_bottom = 1.0
+	ban_bar.add_theme_stylebox_override("panel", ban_sb)
+	stage.add_child(ban_bar)
+
+	_ban_banner_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ban_banner_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_ban_banner_lbl.add_theme_font_override("font", _font_bold)
 	_ban_banner_lbl.add_theme_font_size_override("font_size", 8)
 	_ban_banner_lbl.add_theme_color_override("font_color", Color("#64748B"))
-	stage.add_child(_ban_banner_lbl)
+	ban_bar.add_child(_ban_banner_lbl)
 
-	# 3. 좌측 시장·드래프트·2군 패널 (x: 8..374, y: 64..332)
+	# 3. 좌측 시장·드래프트·2군 패널 (x: 8..374, y: 66..332)
 	var left_panel: PanelContainer = PanelContainer.new()
-	left_panel.position = Vector2(8, 64)
-	left_panel.size = Vector2(366, 268)
+	left_panel.position = Vector2(8, 66)
+	left_panel.size = Vector2(366, 266)
 	left_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset))
 	stage.add_child(left_panel)
 
@@ -178,10 +189,10 @@ func _build_ui() -> void:
 	_draft_next_btn.pressed.connect(_on_start_next_season_pressed)
 	_draft_footer.add_child(_draft_next_btn)
 
-	# 4. 우측 내 1군 선수단 상시 비교 패널 (x: 380..632, y: 64..332)
+	# 4. 우측 내 1군 선수단 상시 비교 패널 (x: 380..632, y: 66..332)
 	var right_panel: PanelContainer = PanelContainer.new()
-	right_panel.position = Vector2(380, 64)
-	right_panel.size = Vector2(252, 268)
+	right_panel.position = Vector2(380, 66)
+	right_panel.size = Vector2(252, 266)
 	right_panel.add_theme_stylebox_override("panel", ThemePreset.make_panel_style(preset))
 	stage.add_child(right_panel)
 
@@ -266,7 +277,7 @@ func _refresh_market() -> void:
 		var k: String = str(k_var)
 		var is_act: bool = (k == _active_tab)
 		var tbtn: Button = _tab_buttons[k] as Button
-		_style_button(tbtn, is_act)
+		ThemePreset.apply_header_button_theme(tbtn, preset, is_act, Color("#0284C7"))
 		var ul_node: Node = tbtn.get_node_or_null("Underline")
 		if ul_node is Control:
 			(ul_node as Control).visible = is_act
@@ -296,7 +307,7 @@ func _build_fa_tab(gs: Object, state: Dictionary, ai: AiDirector, funds: int, ba
 		var card: PanelContainer = PanelContainer.new()
 		var pot: String = str(fa.get("potential", "B"))
 		var req_trust: int = int(fa.get("req_owner_trust", 0))
-		card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(pot == "S"))
+		card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(pot == "S", Color("#FFF7ED") if pot == "S" else Color("#F8FAFC"), Color("#FB923C") if pot == "S" else Color("#E2E8F0")))
 		_list_vbox.add_child(card)
 
 		var row: HBoxContainer = HBoxContainer.new()
@@ -390,7 +401,7 @@ func _build_coach_tab(club: Dictionary, funds: int) -> void:
 		var is_sel: bool = (not already_hired and sel_key != "" and sel_key == c_key)
 
 		var card2: PanelContainer = PanelContainer.new()
-		card2.add_theme_stylebox_override("panel", ThemePreset.make_card_style(is_sel))
+		card2.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(is_sel))
 		_list_vbox.add_child(card2)
 
 		var row2: HBoxContainer = HBoxContainer.new()
@@ -425,9 +436,10 @@ func _build_coach_tab(club: Dictionary, funds: int) -> void:
 			_style_button(pick_btn, false)
 		else:
 			pick_btn.text = "✓ 비교중" if is_sel else ("비교" if funds >= fee_v else "자금부족")
-			ThemePreset.apply_button_theme(pick_btn, preset, is_sel, true)
+			ThemePreset.apply_segment_button_theme(pick_btn, preset, is_sel, Color("#0284C7"), false)
 		InputHandler.ensure_touch_target(pick_btn, 52.0, 22.0)
 		pick_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pick_btn.add_theme_font_override("font", _font_bold)
 		pick_btn.add_theme_font_size_override("font_size", 8)
 		var cd_copy: Dictionary = cd.duplicate(true)
 		pick_btn.pressed.connect(func() -> void:
@@ -455,7 +467,7 @@ func _refresh_coach_roster_panel(gs: Object, state: Dictionary, club: Dictionary
 		var matches_cand: bool = (not _selected_coach_candidate.is_empty() and cand_role == role_key)
 
 		var slot_card: PanelContainer = PanelContainer.new()
-		slot_card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(matches_cand, Color("#0284C7") if (is_hired and not matches_cand) else Color(0, 0, 0, 0)))
+		slot_card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(matches_cand, Color("#EFF6FF") if matches_cand else Color("#F8FAFC"), Color("#0284C7") if (is_hired or matches_cand) else Color("#E2E8F0")))
 		_my_roster_vbox.add_child(slot_card)
 
 		var slot_v: VBoxContainer = VBoxContainer.new()
@@ -613,7 +625,7 @@ func _build_draft_tab(gs: Object, state: Dictionary, ai: AiDirector) -> void:
 
 		var is_sel: bool = (_selected_prospect_id == pid)
 		var card: PanelContainer = PanelContainer.new()
-		card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(is_sel))
+		card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(is_sel))
 		_list_vbox.add_child(card)
 
 		var row: HBoxContainer = HBoxContainer.new()
@@ -664,7 +676,7 @@ func _build_draft_tab(gs: Object, state: Dictionary, ai: AiDirector) -> void:
 		pick_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		pick_btn.add_theme_font_override("font", _font_bold)
 		pick_btn.add_theme_font_size_override("font_size", 8)
-		ThemePreset.apply_button_theme(pick_btn, preset, is_sel, true)
+		ThemePreset.apply_segment_button_theme(pick_btn, preset, is_sel, Color("#0284C7"), false)
 		pick_btn.pressed.connect(func() -> void:
 			_play_click()
 			_selected_prospect_id = pid
@@ -680,7 +692,7 @@ func _build_draft_tab(gs: Object, state: Dictionary, ai: AiDirector) -> void:
 		var has_pick: bool = (_selected_prospect_id != "")
 		_draft_action_btn.disabled = not has_pick
 		_draft_action_btn.text = "선택 완료 / 역순 드래프트 실행" if has_pick else "지명할 유망주를 먼저 선택하세요"
-		ThemePreset.apply_button_theme(_draft_action_btn, preset, has_pick, true, true)
+		ThemePreset.apply_button_theme(_draft_action_btn, preset, has_pick, true, false)
 
 
 func _build_reserve_tab(gs: Object, state: Dictionary, ai: AiDirector) -> void:
@@ -709,7 +721,7 @@ func _build_reserve_tab(gs: Object, state: Dictionary, ai: AiDirector) -> void:
 		var rp: Dictionary = reserves[rid] as Dictionary
 		var pot: String = str(rp.get("potential", "B"))
 		var card: PanelContainer = PanelContainer.new()
-		card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(pot == "S"))
+		card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(pot == "S", Color("#FFF7ED") if pot == "S" else Color("#F8FAFC"), Color("#FB923C") if pot == "S" else Color("#E2E8F0")))
 		_list_vbox.add_child(card)
 
 		var row: HBoxContainer = HBoxContainer.new()
@@ -743,7 +755,7 @@ func _build_reserve_tab(gs: Object, state: Dictionary, ai: AiDirector) -> void:
 		call_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		call_btn.add_theme_font_override("font", _font_bold)
 		call_btn.add_theme_font_size_override("font_size", 8)
-		_style_button(call_btn, true)
+		ThemePreset.apply_segment_button_theme(call_btn, preset, true, Color("#059669"), false)
 		call_btn.pressed.connect(func() -> void:
 			_play_click()
 			var res: Dictionary = ai.promote_from_reserve(state, rid)
@@ -813,7 +825,7 @@ func _refresh_my_roster_panel(gs: Object, state: Dictionary, ai: AiDirector) -> 
 		var pid: String = str(pid_var)
 		var p: Dictionary = players[pid] as Dictionary
 		var card: PanelContainer = PanelContainer.new()
-		card.add_theme_stylebox_override("panel", ThemePreset.make_card_style(false))
+		card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(false, Color("#F8FAFC"), Color("#E2E8F0")))
 		_my_roster_vbox.add_child(card)
 
 		var row: HBoxContainer = HBoxContainer.new()
@@ -902,24 +914,40 @@ func _refresh_my_roster_panel(gs: Object, state: Dictionary, ai: AiDirector) -> 
 
 func _build_confirm_modal(stage: Control) -> void:
 	_confirm_modal.set_anchors_preset(Control.PRESET_CENTER)
-	_confirm_modal.offset_left = -142.0
-	_confirm_modal.offset_right = 142.0
-	_confirm_modal.offset_top = -84.0
-	_confirm_modal.offset_bottom = 84.0
+	_confirm_modal.offset_left = -152.0
+	_confirm_modal.offset_right = 152.0
+	_confirm_modal.offset_top = -88.0
+	_confirm_modal.offset_bottom = 88.0
 	_confirm_modal.visible = false
 	_confirm_modal.z_index = 68
-	_confirm_modal.add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#DC2626")))
+	_confirm_modal.add_theme_stylebox_override("panel", ThemePreset.make_flush_modal_style(Color("#F8FAFC"), Color("#DC2626")))
 	ThemePreset.attach_modal_dimmer(_confirm_modal, 0.76)
 
-	var cv: VBoxContainer = VBoxContainer.new()
-	cv.add_theme_constant_override("separation", 8)
-	_confirm_modal.add_child(cv)
+	var c_root: VBoxContainer = VBoxContainer.new()
+	c_root.add_theme_constant_override("separation", 0)
+	_confirm_modal.add_child(c_root)
+
+	var c_hdr: PanelContainer = PanelContainer.new()
+	c_hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#EF4444"), true))
+	c_root.add_child(c_hdr)
 
 	_confirm_title_lbl.text = "조치 확인"
 	_confirm_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ThemePreset.apply_font_token(_confirm_title_lbl, "heading", 11)
-	_confirm_title_lbl.add_theme_color_override("font_color", Color("#B91C1C"))
-	cv.add_child(_confirm_title_lbl)
+	ThemePreset.apply_font_token(_confirm_title_lbl, "heading", 10)
+	_confirm_title_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+	c_hdr.add_child(_confirm_title_lbl)
+
+	var c_m: MarginContainer = MarginContainer.new()
+	c_m.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	c_m.add_theme_constant_override("margin_left", 14)
+	c_m.add_theme_constant_override("margin_right", 14)
+	c_m.add_theme_constant_override("margin_top", 10)
+	c_m.add_theme_constant_override("margin_bottom", 10)
+	c_root.add_child(c_m)
+
+	var cv: VBoxContainer = VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 10)
+	c_m.add_child(cv)
 
 	_confirm_body_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_confirm_body_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -937,8 +965,9 @@ func _build_confirm_modal(stage: Control) -> void:
 	var cancel_b: Button = Button.new()
 	cancel_b.text = "취소"
 	InputHandler.ensure_touch_target(cancel_b, 108.0, 28.0)
+	cancel_b.add_theme_font_override("font", _font_bold)
 	cancel_b.add_theme_font_size_override("font_size", 9)
-	ThemePreset.apply_button_theme(cancel_b, preset, false)
+	ThemePreset.apply_ghost_button_theme(cancel_b, preset, false)
 	cancel_b.pressed.connect(func() -> void:
 		_play_click()
 		_confirm_modal.visible = false
@@ -948,6 +977,7 @@ func _build_confirm_modal(stage: Control) -> void:
 
 	_confirm_ok_btn.text = "확정"
 	InputHandler.ensure_touch_target(_confirm_ok_btn, 112.0, 28.0)
+	_confirm_ok_btn.add_theme_font_override("font", _font_bold)
 	_confirm_ok_btn.add_theme_font_size_override("font_size", 9)
 	ThemePreset.apply_danger_button_theme(_confirm_ok_btn, preset)
 	_confirm_ok_btn.pressed.connect(func() -> void:

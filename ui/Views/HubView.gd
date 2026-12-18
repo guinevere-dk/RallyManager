@@ -15,8 +15,8 @@ var _btn_locker: Button = Button.new()
 var _btn_market: Button = Button.new()
 var _btn_guide: Button = Button.new()
 var _btn_settings: Button = Button.new()
-var _dot_market: ColorRect = ColorRect.new()
-var _dot_cta: ColorRect = ColorRect.new()
+var _dot_market: Panel = Panel.new()
+var _dot_cta: Panel = Panel.new()
 var _squad_row: HBoxContainer = HBoxContainer.new()
 var _newspaper_modal: NewspaperModal = NewspaperModal.new()
 var _detail_modal: PlayerDetailModal = PlayerDetailModal.new()
@@ -38,6 +38,7 @@ var _home_header_emblem: ClubEmblem = ClubEmblem.new(26.0)
 
 var _event_modal: PanelContainer = PanelContainer.new()
 var _event_title_lbl: Label = Label.new()
+var _event_diorama: EventDioramaCanvas = EventDioramaCanvas.new(78.0)
 var _event_desc_lbl: Label = Label.new()
 var _event_choices_vbox: VBoxContainer = VBoxContainer.new()
 
@@ -66,11 +67,11 @@ func _refresh_locale_texts() -> void:
 	var lm: Object = get_node_or_null("/root/LocaleManager")
 	if lm == null:
 		return
-	_btn_news.text = "📰 " + str(lm.call("tr_key", "nav_news", "신문"))
-	_btn_hof.text = "🏆 " + str(lm.call("tr_key", "nav_hof", "전당"))
-	_btn_locker.text = "👕 " + str(lm.call("tr_key", "nav_locker", "라커룸"))
-	_btn_market.text = "💼 " + str(lm.call("tr_key", "nav_market", "이적시장"))
-	_btn_settings.text = "⚙ " + str(lm.call("tr_key", "settings", "설정"))
+	_btn_news.text = str(lm.call("tr_key", "nav_news", "신문"))
+	_btn_hof.text = str(lm.call("tr_key", "nav_hof", "전당"))
+	_btn_locker.text = str(lm.call("tr_key", "nav_locker", "라커룸"))
+	_btn_market.text = str(lm.call("tr_key", "nav_market", "이적시장"))
+	_btn_settings.text = str(lm.call("tr_key", "settings", "설정"))
 
 
 func _check_guide_onboarding_hint() -> void:
@@ -80,13 +81,13 @@ func _check_guide_onboarding_hint() -> void:
 	var st: Dictionary = gs.get("current_state") as Dictionary
 	var meta: Dictionary = st.get("save_meta", {}) as Dictionary
 	if int(meta.get("season", 1)) == 1 and int(meta.get("week", 1)) == 1 and not bool(meta.get("guide_seen", false)):
-		ThemePreset.apply_button_theme(_btn_guide, preset, false, true)
+		ThemePreset.apply_header_button_theme(_btn_guide, preset, true, Color("#EA580C"))
 
 
 func _ensure_active_career() -> void:
 	var gs: Object = get_node_or_null("/root/GameState")
 	if gs != null and (gs.get("current_state") as Dictionary).is_empty():
-		gs.call("new_career", "rebuild_dynasty", 1, "블루 스톰 VC")
+		gs.call("new_career", "rebuild_dynasty", 1, "와일드카드 VC")
 
 
 func _build_ui() -> void:
@@ -122,25 +123,25 @@ func _build_ui() -> void:
 	_top_info_label.add_theme_color_override("font_color", Color("#F8FAFC"))
 	info_col.add_child(_top_info_label)
 
-	_btn_news.text = "📰 신문"
-	_btn_hof.text = "🏆 전당"
-	_btn_locker.text = "👕 라커룸"
-	_btn_market.text = "💼 이적시장"
-	_btn_guide.text = "❓"
-	_btn_settings.text = "⚙ 설정"
+	_btn_news.text = "신문"
+	_btn_hof.text = "전당"
+	_btn_locker.text = "라커룸"
+	_btn_market.text = "이적시장"
+	_btn_guide.text = "?"
+	_btn_settings.text = "설정"
 	top_hbox.add_theme_constant_override("separation", 4)
 	for pair in [
-		{"b": _btn_news, "w": 48.0},
-		{"b": _btn_hof, "w": 48.0},
-		{"b": _btn_locker, "w": 58.0},
-		{"b": _btn_market, "w": 66.0},
+		{"b": _btn_news, "w": 42.0},
+		{"b": _btn_hof, "w": 42.0},
+		{"b": _btn_locker, "w": 52.0},
+		{"b": _btn_market, "w": 60.0},
 		{"b": _btn_guide, "w": 26.0},
-		{"b": _btn_settings, "w": 46.0}
+		{"b": _btn_settings, "w": 42.0}
 	]:
 		var b: Button = pair["b"] as Button
 		InputHandler.ensure_touch_target(b, float(pair["w"]), 24.0)
 		b.add_theme_font_size_override("font_size", 8)
-		_style_button(b, false)
+		ThemePreset.apply_header_button_theme(b, preset, false)
 		top_hbox.add_child(b)
 
 	_btn_news.pressed.connect(func() -> void: _open_newspaper_manually())
@@ -156,7 +157,7 @@ func _build_ui() -> void:
 			var meta_g: Dictionary = st_g.get("save_meta", {}) as Dictionary
 			meta_g["guide_seen"] = true
 			st_g["save_meta"] = meta_g
-			_style_button(_btn_guide, false)
+			ThemePreset.apply_header_button_theme(_btn_guide, preset, false)
 		_guide_modal.open(0)
 	)
 	_btn_settings.pressed.connect(func() -> void: _settings_modal.open(true))
@@ -215,17 +216,22 @@ func _build_ui() -> void:
 	opp_panel.add_child(opp_hbox)
 
 	opp_hbox.add_child(_opp_home_emblem)
+	var vs_tag: PanelContainer = PanelContainer.new()
+	vs_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	vs_tag.add_theme_stylebox_override("panel", ThemePreset.make_tag_style(Color("#0F1B30"), Color("#EA580C"), 3))
+	opp_hbox.add_child(vs_tag)
+
 	_opp_vs_lbl.text = "VS"
 	_opp_vs_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ThemePreset.apply_font_token(_opp_vs_lbl, "display_pixel", 9)
-	_opp_vs_lbl.add_theme_color_override("font_color", Color("#EA580C"))
-	opp_hbox.add_child(_opp_vs_lbl)
+	ThemePreset.apply_font_token(_opp_vs_lbl, "stat", 8)
+	_opp_vs_lbl.add_theme_color_override("font_color", Color("#FB923C"))
+	vs_tag.add_child(_opp_vs_lbl)
 	opp_hbox.add_child(_opp_away_emblem)
 
 	_opp_preview_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_opp_preview_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_opp_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_opp_preview_label.add_theme_font_override("font", _font_reg)
+	_opp_preview_label.add_theme_font_override("font", _font_bold)
 	_opp_preview_label.add_theme_font_size_override("font_size", 8)
 	_opp_preview_label.add_theme_color_override("font_color", Color("#1E293B"))
 	opp_hbox.add_child(_opp_preview_label)
@@ -289,10 +295,10 @@ func _build_ui() -> void:
 	_toast_label.visible = false
 	left_vbox.add_child(_toast_label)
 
-	# 메인 진행 CTA 버튼
+	# 메인 진행 CTA 버튼 (선명한 코랄 프라이머리 액션)
 	InputHandler.ensure_touch_target(_main_cta_btn, 316.0, 34.0)
-	_main_cta_btn.add_theme_font_size_override("font_size", 11)
-	ThemePreset.apply_button_theme(_main_cta_btn, preset, true, false, true)
+	_main_cta_btn.add_theme_font_size_override("font_size", 10)
+	ThemePreset.apply_button_theme(_main_cta_btn, preset, true, true, false)
 	_main_cta_btn.pressed.connect(_on_main_cta_pressed)
 	_attach_dot_badge(_main_cta_btn, _dot_cta)
 	left_vbox.add_child(_main_cta_btn)
@@ -323,9 +329,9 @@ func _build_ui() -> void:
 	rv.add_child(_standings_vbox)
 
 	var goal_foot: PanelContainer = PanelContainer.new()
-	var gf_sb: StyleBoxFlat = ThemePreset.make_panel_style(preset, Color("#F8FAFC"), Color("#CBD5E1"))
-	gf_sb.content_margin_left = 6.0
-	gf_sb.content_margin_right = 6.0
+	var gf_sb: StyleBoxFlat = ThemePreset.make_subcard_style(false, Color("#F8FAFC"), Color("#E2E8F0"))
+	gf_sb.content_margin_left = 7.0
+	gf_sb.content_margin_right = 7.0
 	gf_sb.content_margin_top = 4.0
 	gf_sb.content_margin_bottom = 4.0
 	goal_foot.add_theme_stylebox_override("panel", gf_sb)
@@ -406,35 +412,52 @@ func _refresh_squad(state: Dictionary) -> void:
 
 func _build_event_modal(stage: Control) -> void:
 	_event_modal.set_anchors_preset(Control.PRESET_CENTER)
-	_event_modal.offset_left = -174.0
-	_event_modal.offset_right = 174.0
-	_event_modal.offset_top = -112.0
-	_event_modal.offset_bottom = 112.0
+	_event_modal.offset_left = -194.0
+	_event_modal.offset_right = 194.0
+	_event_modal.offset_top = -146.0
+	_event_modal.offset_bottom = 146.0
 	_event_modal.visible = false
 	_event_modal.z_index = 66
-	_event_modal.add_theme_stylebox_override("panel", ThemePreset.make_modal_style(
-		preset, Color("#FFFDF7"), Color("#F97316")
-	))
-	ThemePreset.attach_modal_dimmer(_event_modal, 0.76)
+	_event_modal.add_theme_stylebox_override("panel", ThemePreset.make_flush_modal_style(Color("#FAFBFD"), Color("#1E293B")))
+	ThemePreset.attach_modal_dimmer(_event_modal, 0.74)
 	stage.add_child(_event_modal)
 
-	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 7)
-	_event_modal.add_child(vbox)
+	var outer_v: VBoxContainer = VBoxContainer.new()
+	outer_v.add_theme_constant_override("separation", 0)
+	_event_modal.add_child(outer_v)
 
 	var hdr: PanelContainer = PanelContainer.new()
-	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#F97316")))
-	vbox.add_child(hdr)
+	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#F97316"), true))
+	outer_v.add_child(hdr)
 
-	ThemePreset.apply_font_token(_event_title_lbl, "heading", 11)
+	ThemePreset.apply_font_token(_event_title_lbl, "heading", 10)
 	_event_title_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
 	hdr.add_child(_event_title_lbl)
 
+	var body_m: MarginContainer = MarginContainer.new()
+	body_m.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_m.add_theme_constant_override("margin_left", 10)
+	body_m.add_theme_constant_override("margin_right", 10)
+	body_m.add_theme_constant_override("margin_top", 8)
+	body_m.add_theme_constant_override("margin_bottom", 10)
+	outer_v.add_child(body_m)
+
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 7)
+	body_m.add_child(vbox)
+
+	vbox.add_child(_event_diorama)
+
+	var desc_card: PanelContainer = PanelContainer.new()
+	desc_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	desc_card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(false, Color("#FFFFFF"), Color("#E2E8F0")))
+	vbox.add_child(desc_card)
+
 	_event_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_event_desc_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_event_desc_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	ThemePreset.apply_font_token(_event_desc_lbl, "body", 9)
 	_event_desc_lbl.add_theme_color_override("font_color", Color("#1E293B"))
-	vbox.add_child(_event_desc_lbl)
+	desc_card.add_child(_event_desc_lbl)
 
 	_event_choices_vbox.add_theme_constant_override("separation", 5)
 	vbox.add_child(_event_choices_vbox)
@@ -461,14 +484,14 @@ func _refresh_view() -> void:
 		step_desc = "비시즌 드래프트"
 	_step_badge_label.text = "SEASON %d · %d주차 · %s" % [season, week, step_desc]
 	_top_info_label.text = "%s | %s | 신뢰 %d | 로스터 %d/%d명" % [
-		str(club.get("club_name", "블루 스톰 VC")),
+		str(club.get("club_name", "와일드카드 VC")),
 		ThemePreset.format_money(int(club.get("funds", 0))),
 		int(club.get("owner_trust", 75)),
 		avail_cnt,
 		total_cnt
 	]
 
-	_home_header_emblem.configure_from_state(state, "home", str(club.get("club_name", "블루 스톰 VC")))
+	_home_header_emblem.configure_from_state(state, "home", str(club.get("club_name", "와일드카드 VC")))
 	_refresh_calendar(state, week)
 	_refresh_opponent_preview(gs, state)
 	_refresh_news(state)
@@ -518,15 +541,20 @@ func _open_newspaper_manually() -> void:
 	_newspaper_modal.open_issue(issue, state)
 
 
-func _attach_dot_badge(btn: Button, dot: ColorRect) -> void:
+func _attach_dot_badge(btn: Button, dot: Panel) -> void:
 	dot.custom_minimum_size = Vector2(7, 7)
 	dot.size = Vector2(7, 7)
-	dot.color = Color("#EA580C")
+	var d_sb: StyleBoxFlat = StyleBoxFlat.new()
+	d_sb.bg_color = Color("#FACC15")
+	d_sb.border_color = Color("#0F1B30")
+	d_sb.set_border_width_all(1)
+	d_sb.set_corner_radius_all(4)
+	dot.add_theme_stylebox_override("panel", d_sb)
 	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dot.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	dot.offset_left = -9.0
+	dot.offset_left = -8.0
 	dot.offset_top = 2.0
-	dot.offset_right = -2.0
+	dot.offset_right = -1.0
 	dot.offset_bottom = 9.0
 	dot.visible = false
 	btn.add_child(dot)
@@ -542,29 +570,35 @@ func _refresh_calendar(state: Dictionary, cur_week: int) -> void:
 		var pill: PanelContainer = PanelContainer.new()
 		pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var is_cur: bool = (r == cur_week and str((state.get("save_meta", {}) as Dictionary).get("phase", "regular")) == "regular")
-		var border_col: Color = Color("#0284C7") if is_cur else Color("#CBD5E1")
-		var bg_col: Color = Color("#0EA5E9") if is_cur else Color("#F1F5F9")
-		var pill_sb: StyleBoxFlat = ThemePreset.make_panel_style(preset, bg_col, border_col)
-		pill_sb.content_margin_left = 3.0
-		pill_sb.content_margin_right = 3.0
-		pill_sb.content_margin_top = 3.0
-		pill_sb.content_margin_bottom = 3.0
-		pill.add_theme_stylebox_override("panel", pill_sb)
 
 		var score_txt: String = "예정"
+		var is_done: bool = false
+		var did_win: bool = false
 		for m_var in schedule:
 			var m: Dictionary = m_var as Dictionary
 			if int(m.get("round", 0)) == r and (str(m.get("home_id", "")) == "home" or str(m.get("away_id", "")) == "home"):
 				if bool(m.get("completed", false)):
+					is_done = true
 					score_txt = str(m.get("set_score", "완료"))
+					did_win = (str(m.get("winner_id", "")) == "home")
 				break
+
+		var bg_col: Color = Color("#0284C7") if is_cur else (Color("#ECFDF5") if (is_done and did_win) else (Color("#FEF2F2") if is_done else Color("#F8FAFC")))
+		var border_col: Color = Color("#38BDF8") if is_cur else (Color("#86EFAC") if (is_done and did_win) else (Color("#FECACA") if is_done else Color("#E2E8F0")))
+		var pill_sb: StyleBoxFlat = ThemePreset.make_subcard_style(is_cur, bg_col, border_col)
+		pill_sb.content_margin_left = 2.0
+		pill_sb.content_margin_right = 2.0
+		pill_sb.content_margin_top = 3.0
+		pill_sb.content_margin_bottom = 3.0
+		pill.add_theme_stylebox_override("panel", pill_sb)
 
 		var lbl: Label = Label.new()
 		lbl.text = "%dR\n%s" % [r, score_txt]
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.add_theme_font_override("font", _font_bold)
-		lbl.add_theme_font_size_override("font_size", 8)
-		lbl.add_theme_color_override("font_color", Color("#FFFFFF") if is_cur else Color("#1E293B"))
+		lbl.add_theme_font_override("font", ThemePreset.create_stat_font(true))
+		lbl.add_theme_font_size_override("font_size", 7)
+		var txt_col: Color = Color("#FFFFFF") if is_cur else (Color("#15803D") if (is_done and did_win) else (Color("#B91C1C") if is_done else Color("#475569")))
+		lbl.add_theme_color_override("font_color", txt_col)
 		pill.add_child(lbl)
 		_calendar_row.add_child(pill)
 
@@ -683,10 +717,9 @@ func _refresh_standings(state: Dictionary) -> void:
 		var rank_num: int = i + 1
 		var row_panel: PanelContainer = PanelContainer.new()
 		row_panel.custom_minimum_size = Vector2(0.0, 22.0)
-		var bg_c: Color = Color("#E0F2FE") if is_home else (Color("#FFFBEB") if (not pre_season and rank_num == 1) else (Color("#FFFFFF") if (i % 2 == 0) else Color("#F8FAFC")))
-		var bd_c: Color = Color("#0284C7") if is_home else Color("#E2E8F0")
-		var row_sb: StyleBoxFlat = ThemePreset.make_panel_style(preset, bg_c, bd_c)
-		row_sb.set_border_width_all(2 if is_home else 1)
+		var bg_c: Color = Color("#EFF6FF") if is_home else (Color("#FFFBEB") if (not pre_season and rank_num == 1) else (Color("#FFFFFF") if (i % 2 == 0) else Color("#F8FAFC")))
+		var bd_c: Color = Color("#2563EB") if is_home else Color("#E2E8F0")
+		var row_sb: StyleBoxFlat = ThemePreset.make_subcard_style(is_home, bg_c, bd_c)
 		row_sb.content_margin_left = 4.0
 		row_sb.content_margin_right = 5.0
 		row_sb.content_margin_top = 2.0
@@ -797,6 +830,8 @@ func _check_weekly_event_trigger() -> void:
 	var sim: SeasonSimulator = gs.get("simulator") as SeasonSimulator
 	if str(meta.get("phase", "regular")) == "offseason":
 		return
+	if int(meta.get("week", 1)) < 2:
+		return
 	if int(meta.get("ux_step", 4)) == 4 and int(meta.get("events_triggered_this_week", 0)) == 0:
 		var evt: Dictionary = sim.roll_season_event(state, 4, false, false)
 		if not evt.is_empty():
@@ -812,6 +847,7 @@ func _show_event_modal(evt: Dictionary) -> void:
 	var gs: Object = get_node_or_null("/root/GameState")
 	var sim: SeasonSimulator = gs.get("simulator") as SeasonSimulator
 	var state: Dictionary = gs.get("current_state") as Dictionary
+	_event_diorama.configure(evt, state)
 
 	for i in range(choices.size()):
 		var ch: Dictionary = choices[i] as Dictionary
@@ -885,7 +921,7 @@ class _HubGymDiorama extends Control:
 		draw_rect(Rect2(0, h * 0.62, w, h * 0.18), Color("#DA9952"))
 		draw_line(Vector2(0, h * 0.44), Vector2(w, h * 0.44), Color("#245C8F"), 3.0)
 		draw_line(Vector2(0, h * 0.88), Vector2(w, h * 0.88), Color("#FFFDF7"), 1.5)
-		draw_rect(Rect2(0, 0, w, h), Color("#1E293B"), false, 1.5)
+		draw_rect(Rect2(0, 0, w, h), Color("#CBD5E1"), false, 1.0)
 		# 공중을 통통 튀는 미니 연습 배구공
 		var bx: float = fmod(_t * 42.0, maxf(40.0, w - 24.0)) + 12.0
 		var by: float = 10.0 + absf(sin(_t * 3.4)) * 12.0

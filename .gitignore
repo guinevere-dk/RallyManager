@@ -1,3 +1,15 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+*.log
+.env*
+!.env.example
+
 # Godot 4 cache & local editor state
 .godot/
 *.translation
@@ -5,16 +17,8 @@ android/build/
 android/.build_version
 
 # Build outputs & signing keys
-build/
 *.apk
 *.aab
 *.idsig
 *.keystore
 *.jks
-
-# OS / temporary files
-.DS_Store
-Thumbs.db
-*.tmp
-*.bak
-*.log
