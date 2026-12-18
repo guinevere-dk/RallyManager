@@ -71,6 +71,8 @@ var _font: Font = null
 
 
 func _init() -> void:
+	# 경기 화면(CourtRenderer)과 동일하게 최근접 필터: 스프라이트 확대 시 흐려지지 않게
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rng.randomize()
@@ -101,24 +103,44 @@ func _build_players() -> void:
 	nums_a.shuffle()
 	var nums_b: Array[int] = nums_a.duplicate()
 	nums_b.shuffle()
+	var roles: Array[String] = ["OH", "MB", "OP", "L", "S", "OH"]
 	for team in range(2):
 		var pal: Array = TEAM_PALETTES[pal_a if team == 0 else pal_b]
 		var positions: Array = HOME_POS if team == 0 else AWAY_POS
 		for i in range(6):
+			# 경기 화면과 동일한 외형 결정 경로: resolve_player_visual
+			var fake: Dictionary = {
+				"name": "title_%d_%d_%d" % [team, i, _rng.randi_range(0, 99999)],
+				"id": "t%d_%d" % [team, i],
+				"pos": roles[i],
+				"division": "women",
+				"num": (nums_a if team == 0 else nums_b)[i],
+			}
+			var vis: Dictionary = CourtRendererScript.resolve_player_visual(fake)
+			var hair_style: int = int(vis.get("hair_style", 3))
+			# 현재 repo 헤어 시트는 12프레임이라 12/13은 빈 프레임(대머리)이 된다.
+			# studio_max 시트(14프레임) 교체 전까지 타이틀에서는 유효 프레임으로 리맵.
+			if hair_style == 12:
+				hair_style = 9
+			elif hair_style == 13:
+				hair_style = 6
 			_players.append({
 				"pos": positions[i],
 				"dir": 1.0 if team == 0 else -1.0,
 				"team": team,
+				"role": roles[i],
 				"jersey": pal[0], "shadow": pal[1], "trim": pal[2],
-				"skin": SKIN_COLS[_rng.randi_range(0, SKIN_COLS.size() - 1)],
-				"hair": HAIR_COLS[_rng.randi_range(0, HAIR_COLS.size() - 1)],
-				"hair_style": _rng.randi_range(0, 13),
-				"accessory": _rng.randi_range(0, 2) if _rng.randf() < 0.35 else 0,
+				"skin": vis.get("skin_col", Color("#F4C49B")),
+				"hair": vis.get("hair_col", Color("#4B3022")),
+				"hair_style": hair_style,
+				"accessory": int(vis.get("accessory", 0)),
 				"num": (nums_a if team == 0 else nums_b)[i],
-				"scale": 2.15 if i < 3 else 2.65,
+				# 모듈 스프라이트 실내용 높이 = 셀의 약 33/48, draw_size=24*s
+				# 앞줄 약 53px, 뒷줄 약 43px가 되도록 (경기 캐릭터 비율 유지)
+				"scale": (2.6 if i < 3 else 3.2) * float(vis.get("height_scale", 1.0)),
 				"phase": _rng.randf() * TAU,
+				"vis": vis,
 			})
-
 
 # 이벤트: [actor, pose, dur, arc, impact_text]
 # actor -1 = 바닥(득점 지점, pos는 별도), 공은 이전 접점에서 actor 접점으로 이동
@@ -167,20 +189,20 @@ func _contact_point(actor: int, pose: String) -> Vector2:
 	var p: Dictionary = _players[actor]
 	var pos: Vector2 = p["pos"]
 	var dir_x: float = p["dir"]
+	var top: float = 16.5 * float(p["scale"])  # 머리 꼭대기 높이
 	match pose:
 		"spike":
-			return pos + Vector2(dir_x * 18.0, -104.0)
+			return pos + Vector2(dir_x * 16.0, -(top + 36.0))  # 점프 32 포함 손끝
 		"block":
-			return pos + Vector2(dir_x * 16.0, -96.0)
+			return pos + Vector2(dir_x * 14.0, -(top + 30.0))
 		"set":
-			return pos + Vector2(dir_x * 8.0, -84.0)
+			return pos + Vector2(dir_x * 8.0, -(top + 14.0))
 		"dig":
-			return pos + Vector2(dir_x * 26.0, -22.0)
+			return pos + Vector2(dir_x * 24.0, -18.0)
 		"receive":
-			return pos + Vector2(dir_x * 18.0, -40.0)
+			return pos + Vector2(dir_x * 16.0, -30.0)
 		_:
-			return pos + Vector2(0, -44.0)
-
+			return pos + Vector2(0, -top)
 
 func _start_next_rally() -> void:
 	var pats: Array = _patterns()
@@ -374,27 +396,42 @@ func _draw_player(idx: int) -> void:
 	var pos: Vector2 = p["pos"]
 	var pose: String = _actor_pose(idx)
 	var jump: float = _actor_jump(idx)
-	var bob: float = sin(_t * 2.6 + float(p["phase"])) * 1.6 if pose == "idle" else 0.0
-	var draw_pos: Vector2 = pos + Vector2(0, -jump + bob)
+	var draw_pos: Vector2 = pos + Vector2(0, -jump)
 	# 디그 슬라이딩 자국
 	if pose == "dig":
 		var dir_x: float = p["dir"]
 		draw_line(pos - Vector2(dir_x * 26.0, 0), pos + Vector2(dir_x * 10.0, 0), Color(1, 1, 1, 0.6), 3.5)
+	# 경기 화면과 동일한 바닥 그림자 (점프 시 축소)
+	var shadow_scale: float = clampf(1.0 - jump * 0.012, 0.55, 1.0)
+	var sw: float = 13.0 * float(p["scale"]) * shadow_scale
+	draw_rect(Rect2(pos.x - sw * 0.5, pos.y - 1.0, sw, 3.0), Color(0, 0, 0, 0.28))
+	draw_rect(Rect2(pos.x - sw * 0.33, pos.y - 1.5, sw * 0.66, 4.0), Color(0, 0, 0, 0.18))
+	# 경기 화면과 동일한 sprite_frame 결정
+	var sprite_frame: int = 0
+	if str(p["role"]) == "L":
+		sprite_frame = 3
+	elif pose == "block":
+		sprite_frame = 2
+	elif pose == "receive" or pose == "dig":
+		sprite_frame = 3
+	elif int(p["team"]) == 1:
+		sprite_frame = 2 if (str(p["role"]) == "MB" or str(p["role"]) == "OP") else (1 if int(p["hair_style"]) % 2 == 1 else 0)
+	else:
+		sprite_frame = 0 if (int(p["accessory"]) == 1 or int(p["hair_style"]) % 2 == 0) else 1
 	CourtRendererScript.draw_sd_character_sprite(
 		self, draw_pos,
 		p["jersey"], p["shadow"], p["trim"], NAVY,
 		p["skin"], p["hair"], float(p["dir"]), pose,
 		float(p["scale"]), int(p["hair_style"]), int(p["accessory"]),
-		_t + float(p["phase"]), true, -1, 1.0, {}
+		_t + float(p["phase"]), false, sprite_frame, 1.0, p["vis"]
 	)
-	# 등번호 (가슴 작은 숫자)
+	# 등번호 (가슴 위치: 실내용 높이 기준)
 	if _font == null:
 		_font = get_theme_default_font()
 	var num_txt: String = str(int(p["num"]))
-	var num_pos: Vector2 = draw_pos + Vector2(-4.0, -7.0 * float(p["scale"]))
+	var num_pos: Vector2 = draw_pos + Vector2(-4.0, -6.0 * float(p["scale"]))
 	draw_string(_font, num_pos + Vector2(1, 1), num_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0, 0, 0, 0.45))
 	draw_string(_font, num_pos, num_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE)
-
 
 func _draw_scoreboard() -> void:
 	if _font == null:
