@@ -674,6 +674,14 @@ func _process(delta: float) -> void:
 
 	if _hitstop_timer > 0.0:
 		_hitstop_timer = maxf(0.0, _hitstop_timer - delta)
+		for hk in _callouts.keys():
+			var hs: Dictionary = _callouts[hk] as Dictionary
+			if not hs.is_empty():
+				var hl: float = float(hs.get("timer", 0.0)) - delta
+				if hl <= 0.0:
+					_callouts[hk] = {}
+				else:
+					hs["timer"] = hl
 		queue_redraw()
 		return
 
@@ -967,15 +975,16 @@ func setup_showcase_freeze_frame(show_all_statuses: bool = false) -> void:
 	queue_redraw()
 
 
-func _get_callout_fade_duration() -> float:
+func _get_callout_fade_duration(style: String = "") -> float:
 	var spd_key: String = "speed_1x"
-	var fallback_sec: float = 2.00
+	# 루틴 말풍선(오픈 토스 등)은 비트 간격보다 짧게 — 길면 다음 랠리까지 남아 계속 외치는 것처럼 보임
+	var fallback_sec: float = 0.85 if style == "routine" else 1.40
 	if playback_speed >= 2.9:
 		spd_key = "speed_3x"
-		fallback_sec = 0.65
+		fallback_sec = 0.40 if style == "routine" else 0.65
 	elif playback_speed >= 1.9:
 		spd_key = "speed_2x"
-		fallback_sec = 1.10
+		fallback_sec = 0.60 if style == "routine" else 1.10
 
 	var main_loop: MainLoop = Engine.get_main_loop()
 	if main_loop is SceneTree:
@@ -985,7 +994,7 @@ func _get_callout_fade_duration() -> float:
 			if dm != null and dm.has_method("get_const"):
 				var fade_cfg: Variant = dm.call("get_const", "callout_fade_seconds", {})
 				if typeof(fade_cfg) == TYPE_DICTIONARY:
-					return float((fade_cfg as Dictionary).get(spd_key, fallback_sec))
+					return minf(float((fade_cfg as Dictionary).get(spd_key, fallback_sec)), fallback_sec)
 	return fallback_sec
 
 
@@ -1000,7 +1009,7 @@ func _on_callout_emitted(team: String, channel: String, pid: String, text: Strin
 	if style == "super":
 		trigger_court_shake(0.15, 3.2)
 
-	var fade_sec: float = _get_callout_fade_duration()
+	var fade_sec: float = _get_callout_fade_duration(style)
 	var slot_key: String = team
 	_callouts[slot_key] = {
 		"player_id": pid,
@@ -1198,7 +1207,7 @@ func _push_beat_callout(team: String, channel: String, pid: String, txt: String,
 		return
 	if playback_speed >= 2.9 and sty == "routine":
 		return
-	var fade_sec: float = _get_callout_fade_duration()
+	var fade_sec: float = _get_callout_fade_duration(sty)
 	var slot_key: String = team
 	_callouts[slot_key] = {
 		"player_id": pid,
@@ -1338,6 +1347,9 @@ func _play_beat(beat: Dictionary) -> void:
 	var c_sty: String = str(beat.get("callout_style", "routine"))
 	var ch: String = str(beat.get("channel", "offense"))
 
+	if b_type == "serve" or b_type == "score":
+		# 새 랠리/득점 시 이전 말풍선 즉시 제거 (오픈 토스가 다음 서브까지 남는 문제)
+		_callouts = {"home": {}, "away": {}}
 	if b_type == "serve":
 		_last_was_rcv_err = false
 		# 서브 루틴: 득점 후 텀을 만드는 준비 동작. 배속일수록 짧게.
@@ -1819,9 +1831,9 @@ func _update_all_player_targets(delta: float) -> void:
 						tx *= 0.92
 					else:
 						tx = clampf(tx * 1.05, -0.90, 0.90)
-					ty = clampf(ty + sin(_anim_time * 6.5 + ph_off) * 0.014, 0.12, 0.88)
+					ty = clampf(ty + sin(_anim_time * 6.5 + ph_off) * 0.005, 0.12, 0.88)
 			else:
-				ty = clampf(ty + sin(_anim_time * 3.6 + ph_off) * 0.012, 0.12, 0.88)
+				ty = clampf(ty + sin(_anim_time * 3.6 + ph_off) * 0.004, 0.12, 0.88)
 
 			var cur: Vector2 = (_player_norm_pos[pid] as Vector2) if _player_norm_pos.has(pid) else base
 			_player_norm_pos[pid] = cur.lerp(Vector2(tx, ty), cur_lerp)
