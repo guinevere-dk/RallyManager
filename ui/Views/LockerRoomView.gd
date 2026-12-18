@@ -326,6 +326,7 @@ func _refresh_locker() -> void:
 			"short_name": _short_name(str(p.get("name", pid))),
 			"pos": str(p.get("pos", "OH")),
 			"stamina": roundi(float(p.get("stamina", 100.0))),
+			"level": int(GrowthSystem.ensure_growth(p.duplicate(true)).get("level", 1)),
 			"unavail": int(p.get("unavailable_matches", 0)),
 			"vis": team_visuals.get(pid, CourtRenderer.resolve_player_visual(p))
 		})
@@ -365,6 +366,7 @@ func _refresh_locker() -> void:
 			"short_name": _short_name(str(bp.get("name", bid))),
 			"pos": str(bp.get("pos", "OH")),
 			"stamina": roundi(float(bp.get("stamina", 100.0))),
+			"level": int(GrowthSystem.ensure_growth(bp.duplicate(true)).get("level", 1)),
 			"unavail": int(bp.get("unavailable_matches", 0)),
 			"vis": team_visuals.get(bid, CourtRenderer.resolve_player_visual(bp))
 		})
@@ -1435,7 +1437,7 @@ class _LockerSceneCanvas extends Control:
 				draw_arc(badge_c, 14.0, 0.0, TAU, 24, Color("#F59E0B"), 2.0)
 			_draw_round_pos_badge(badge_c, 12.0, p_col, Color("#F97316") if is_sel else Color(1.0, 1.0, 1.0, 0.38), pos_s)
 
-			var name_txt: String = s_name + ("!" if unavail > 0 else "")
+			var name_txt: String = "%s Lv.%d" % [s_name, int(item.get("level", 1))] + ("!" if unavail > 0 else "")
 			var name_col: Color = Color("#FCA5A5") if unavail > 0 else Color("#FFFFFF")
 			draw_string(_font_b, Vector2(nx + 4.0, ny + 15.0), name_txt, HORIZONTAL_ALIGNMENT_CENTER, nw - 8.0, FONT_NAME, Color(0.02, 0.04, 0.08, 0.65))
 			draw_string(_font_b, Vector2(nx + 4.0, ny + 14.0), name_txt, HORIZONTAL_ALIGNMENT_CENTER, nw - 8.0, FONT_NAME, name_col)
@@ -1574,7 +1576,7 @@ class _LockerSceneCanvas extends Control:
 			var b_badge_c: Vector2 = Vector2(roundf(bx - 28.0), ty + 12.0)
 			_draw_round_pos_badge(b_badge_c, 10.0, pc_soft, Color(1.0, 1.0, 1.0, 0.30), pos_s)
 
-			var b_name: String = s_name + ("!" if unavail > 0 else "")
+			var b_name: String = "%s Lv.%d" % [s_name, int(item.get("level", 1))] + ("!" if unavail > 0 else "")
 			var b_col: Color = Color("#FCA5A5") if unavail > 0 else Color("#F8FAFC")
 			draw_string(_font_b, Vector2(tx + 4.0, ty + 13.0), b_name, HORIZONTAL_ALIGNMENT_CENTER, tw - 8.0, FONT_SUB, Color(0.02, 0.04, 0.08, 0.55))
 			draw_string(_font_b, Vector2(tx + 4.0, ty + 12.0), b_name, HORIZONTAL_ALIGNMENT_CENTER, tw - 8.0, FONT_SUB, b_col)

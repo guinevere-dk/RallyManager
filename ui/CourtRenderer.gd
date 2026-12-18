@@ -2088,6 +2088,15 @@ func _draw_players_and_net(char_style: String) -> void:
 			"is_target": (pid == target_pid)
 		})
 
+	# 서브 비트: 리베로 교체 등으로 서버가 활성 코트 목록에 없어도 반드시 그린다
+	if not _timeout_active and str(_active_beat.get("type", "")) == "serve":
+		var srv_team: String = str(_active_beat.get("team", "home"))
+		var srv_pid: String = str(_active_beat.get("actor", ""))
+		var srv_court: Array[String] = h_court if srv_team == "home" else a_court
+		if srv_pid != "" and not srv_court.has(srv_pid):
+			var srv_norm: Vector2 = (_player_norm_pos[srv_pid] as Vector2) if _player_norm_pos.has(srv_pid) else Vector2(-1.09 if srv_team == "home" else 1.09, 0.5)
+			draw_list.append({"kind": "player", "team": srv_team, "pid": srv_pid, "pos": _court_point(srv_norm.x, srv_norm.y), "slot": 0, "weak_blk": false, "is_target": false})
+
 	if _timeout_active:
 		for mp_var in _timeout_moppers:
 			var mp: Dictionary = mp_var as Dictionary
@@ -3086,6 +3095,9 @@ func _find_player_screen_pos(team: String, pid: String) -> Vector2:
 		var idx: int = court.find(pid)
 		if idx != -1:
 			return _get_slot_screen_pos(team, idx, pid)
+	if pid != "" and _player_norm_pos.has(pid):
+		var np: Vector2 = _player_norm_pos[pid] as Vector2
+		return _court_point(np.x, np.y)
 	return _court_point(-0.5 if team == "home" else 0.5, 0.5)
 
 

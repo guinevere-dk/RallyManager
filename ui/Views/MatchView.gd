@@ -1406,6 +1406,13 @@ func _open_sub_detail(pid: String, p: Dictionary, e: MatchEngine) -> void:
 	_detail_modal.open_player(p, false, eff, false, e.format_player_live_stat_line(pid))
 
 
+func _lv_cond_text(p: Dictionary) -> String:
+	var gr: Dictionary = GrowthSystem.ensure_growth(p.duplicate(true))
+	var stam: float = float(p.get("stamina", 100.0))
+	var cond: String = "최상" if stam >= 85.0 else ("양호" if stam >= 65.0 else ("주의" if stam >= 40.0 else "위험"))
+	return "Lv.%d %s · 컨디션 %s(%.0f%%)" % [int(gr.get("level", 1)), GrowthSystem.trend_arrow(p), cond, stam]
+
+
 func _refresh_sub_drawer() -> void:
 	var e: MatchEngine = director.engine
 	var rot: RotationManager = e.home_rot
@@ -1492,7 +1499,7 @@ func _refresh_sub_drawer() -> void:
 			top_r.add_child(w_lbl)
 
 		var info_lbl: Label = Label.new()
-		info_lbl.text = "%s · 체%.0f%%" % [live_line, stam]
+		info_lbl.text = "%s · %s" % [live_line, _lv_cond_text(p)]
 		info_lbl.clip_text = true
 		info_lbl.add_theme_font_override("font", _font_stat)
 		info_lbl.add_theme_font_size_override("font_size", 8)
@@ -1603,7 +1610,7 @@ func _refresh_sub_drawer() -> void:
 		mid_v.add_child(cmp_row)
 
 		var stam_cmp: Label = Label.new()
-		stam_cmp.text = "체력 %.0f%% (%s)" % [b_stam, _fmt_stat_delta(d_stam)]
+		stam_cmp.text = "%s (%s)" % [_lv_cond_text(bp), _fmt_stat_delta(d_stam)]
 		stam_cmp.add_theme_font_override("font", _font_bold)
 		stam_cmp.add_theme_font_size_override("font_size", 9)
 		stam_cmp.add_theme_color_override("font_color", Color("#15803D") if d_stam > 0 else (Color("#DC2626") if d_stam < 0 else Color("#334155")))
