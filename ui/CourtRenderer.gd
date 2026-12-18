@@ -3899,9 +3899,9 @@ static func draw_sd_character_sprite(
 		var src_rect: Rect2 = Rect2(float(frame_idx) * fw, 0.0, fw, fh)
 		var draw_size: float = fh * SPRITE_BASE_SCALE * s
 		var foot_pad: float = 1.5 * SPRITE_BASE_SCALE * s
-		var idle_hop: float = (-absf(sin(anim_time * 3.8)) * 0.8 * s) if pose == "idle" else 0.0
+		var sheet_idle_hop: float = (-absf(sin(anim_time * 3.8)) * 0.8 * s) if pose == "idle" else 0.0
 		var dest_w: float = draw_size if dir_x >= 0.0 else -draw_size
-		var dest_rect: Rect2 = Rect2(pos.x - draw_size * 0.5, pos.y - draw_size + foot_pad + idle_hop, dest_w, draw_size)
+		var dest_rect: Rect2 = Rect2(pos.x - draw_size * 0.5, pos.y - draw_size + foot_pad + sheet_idle_hop, dest_w, draw_size)
 		canvas.draw_texture_rect_region(sheet_tex, dest_rect, src_rect, Color.WHITE)
 		return
 
