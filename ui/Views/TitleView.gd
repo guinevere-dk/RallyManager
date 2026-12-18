@@ -58,7 +58,10 @@ func _build_ui() -> void:
 
 	# 로딩과 같은 배경 (밝은 스카이 + 코트 + 디그 캐릭터/공)이라 전환이 이어진다
 	_hero_canvas = TitleBackdrop.new()
-	_hero_canvas.set("mode", "title")
+	# 로딩에서 넘어온 모드/시간으로 시작해 같은 장면이 정착하는 연출
+	var carry_mode: String = str(Engine.get_meta("rally_carry_mode", ""))
+	var carry_time: float = float(Engine.get_meta("rally_carry_time", 0.0))
+	_hero_canvas.call("begin_title", carry_mode, carry_time)
 	_hero_canvas.position = Vector2(0, 0)
 	_hero_canvas.size = Vector2(640, 360)
 	_hero_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -91,36 +94,37 @@ func _build_ui() -> void:
 	_title_layer.position = Vector2.ZERO
 	_title_layer.size = Vector2(640, 360)
 	_title_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title_layer.modulate = Color(1, 1, 1, 0)
+	_title_layer.modulate = Color(1, 1, 1, 1) # 제목은 로딩과 같은 자리라 끊기지 않게 즉시 표시
+	_sub_lbl.modulate = Color(1, 1, 1, 0)
 	stage.add_child(_title_layer)
 
 	if not has_custom_logo:
 		var title_shadow: Label = Label.new()
 		title_shadow.text = "Rally Manager"
-		title_shadow.position = Vector2(72, 23)
+		title_shadow.position = Vector2(72, 21)
 		title_shadow.size = Vector2(500, 52)
 		title_shadow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		ThemePreset.apply_font_token(title_shadow, "display_pixel", 44)
+		ThemePreset.apply_font_token(title_shadow, "display_pixel", 42)
 		title_shadow.add_theme_color_override("font_color", Color.WHITE)
 		_title_layer.add_child(title_shadow)
 
 		var title_lbl: Label = Label.new()
 		title_lbl.text = "Rally Manager"
-		title_lbl.position = Vector2(70, 20)
+		title_lbl.position = Vector2(70, 18)
 		title_lbl.size = Vector2(500, 52)
 		title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		ThemePreset.apply_font_token(title_lbl, "display_pixel", 44)
+		ThemePreset.apply_font_token(title_lbl, "display_pixel", 42)
 		title_lbl.add_theme_color_override("font_color", Color("#1B2A4A"))
 		_title_layer.add_child(title_lbl)
 
 		var accent_rule: ColorRect = ColorRect.new()
 		accent_rule.color = Color("#FF6B5E")
-		accent_rule.position = Vector2(254, 78)
+		accent_rule.position = Vector2(254, 76)
 		accent_rule.size = Vector2(132, 4)
 		_title_layer.add_child(accent_rule)
 
 	_sub_lbl.text = "PRO VOLLEYBALL CLUB · 8개 구단 남녀 프로배구"
-	_sub_lbl.position = Vector2(70, 88)
+	_sub_lbl.position = Vector2(70, 86)
 	_sub_lbl.size = Vector2(500, 18)
 	_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_sub_lbl.add_theme_font_override("font", _font_bold)
@@ -188,8 +192,8 @@ func _build_ui() -> void:
 
 	var ver_lbl: Label = Label.new()
 	ver_lbl.text = "v1.1.0"
-	ver_lbl.position = Vector2(564, 338)
-	ver_lbl.size = Vector2(64, 14)
+	ver_lbl.position = Vector2(540, 8)
+	ver_lbl.size = Vector2(88, 16)
 	ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ThemePreset.apply_font_token(ver_lbl, "stat", 8)
 	ver_lbl.add_theme_color_override("font_color", Color("#1B2A4A"))
@@ -215,7 +219,7 @@ func _process(delta: float) -> void:
 	if _fade_t < 1.0:
 		_fade_t = minf(1.0, _fade_t + delta / 0.55)
 		var a: float = _fade_t * _fade_t * (3.0 - 2.0 * _fade_t)
-		_title_layer.modulate = Color(1, 1, 1, a)
+		_sub_lbl.modulate = Color(1, 1, 1, a)
 		_main_menu_box.modulate = Color(1, 1, 1, a)
 		if _util_row != null:
 			_util_row.modulate = Color(1, 1, 1, a)

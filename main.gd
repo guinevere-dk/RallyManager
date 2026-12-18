@@ -83,26 +83,26 @@ func _build_loading_ui() -> void:
 	# 타이틀 (타이틀 화면과 같은 글자/색으로 미리 보여줘서 전환이 이어짐)
 	var brand_shadow: Label = Label.new()
 	brand_shadow.text = "Rally Manager"
-	brand_shadow.position = Vector2(82, 20)
-	brand_shadow.size = Vector2(480, 40)
+	brand_shadow.position = Vector2(72, 21)
+	brand_shadow.size = Vector2(500, 52)
 	brand_shadow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ThemePreset.apply_font_token(brand_shadow, "display_pixel", 34)
+	ThemePreset.apply_font_token(brand_shadow, "display_pixel", 42)
 	brand_shadow.add_theme_color_override("font_color", Color.WHITE)
 	_hud_layer.add_child(brand_shadow)
 
 	var brand_lbl: Label = Label.new()
 	brand_lbl.text = "Rally Manager"
-	brand_lbl.position = Vector2(80, 17)
-	brand_lbl.size = Vector2(480, 40)
+	brand_lbl.position = Vector2(70, 18)
+	brand_lbl.size = Vector2(500, 52)
 	brand_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ThemePreset.apply_font_token(brand_lbl, "display_pixel", 34)
+	ThemePreset.apply_font_token(brand_lbl, "display_pixel", 42)
 	brand_lbl.add_theme_color_override("font_color", Color("#1B2A4A"))
 	_hud_layer.add_child(brand_lbl)
 
 	var accent_rule: ColorRect = ColorRect.new()
 	accent_rule.color = Color("#FF6B5E")
-	accent_rule.position = Vector2(264, 60)
-	accent_rule.size = Vector2(112, 3)
+	accent_rule.position = Vector2(254, 76)
+	accent_rule.size = Vector2(132, 4)
 	_hud_layer.add_child(accent_rule)
 
 	# 로딩 바 (코트 위, 하단)
@@ -385,6 +385,10 @@ func _go_to_title() -> void:
 	tw.tween_property(_hud_layer, "modulate:a", 0.0, 0.25)
 	tw.tween_callback(func() -> void:
 		_entered_title = true
+		# 로딩 애니메이션 모드/시간을 타이틀로 넘겨 같은 장면처럼 이어지게
+		if _backdrop != null:
+			Engine.set_meta("rally_carry_mode", str(_backdrop.get("mode")))
+			Engine.set_meta("rally_carry_time", float(_backdrop.get("_t")))
 		get_tree().change_scene_to_file("res://ui/Views/TitleView.tscn")
 	)
 

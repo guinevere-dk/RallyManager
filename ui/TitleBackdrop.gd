@@ -2,7 +2,7 @@ extends Control
 
 ## 로딩(main.gd)과 타이틀(TitleView) 공유 배경 캔버스.
 ## 애니메이션 2종: "spike"(기본 스파이크), "dig"(몸 던져 디그 -> 공이 화면 중앙에 박힘).
-## "title": 잔잔한 디그 장면.
+## "title": 같은 캐릭터/공이 정착하는 타이틀 장면 (로딩 끝 자세에서 이어짐).
 ## 캐릭터/공은 셀 1.25px 고밀도 래스터(캡슐 SDF 샘플링)로 그려
 ## 큰 화면에서도 픽셀이 적나라하지 않게 디테일(머리결/번호/주름/얼굴/신발)을 넣는다.
 
@@ -11,6 +11,9 @@ var sfx_callback: Callable = Callable()
 
 var _t: float = 0.0
 var _hit_sfx_cycle: int = -1
+var _carry_mode: String = ""
+var _carry_u: float = 0.0
+var _settle: float = 1.0
 
 const SKY: Color = Color("#63C3ED")
 const SKY_DEEP: Color = Color("#4FB2E4")
@@ -45,7 +48,18 @@ func step_time(dt: float) -> void:
 func _process(delta: float) -> void:
 	if mode == "title":
 		_t += minf(delta, 0.05)
+		_settle = minf(1.0, _settle + delta / 0.95)
 		queue_redraw()
+
+
+## 로딩에서 넘어올 때: 같은 시간축/자세에서 타이틀 구도로 정착시킨다.
+func begin_title(from_mode: String, from_time: float) -> void:
+	mode = "title"
+	_carry_mode = from_mode
+	_t = from_time
+	_carry_u = fmod(from_time, CYCLE) / CYCLE
+	_settle = 0.0 if from_mode in ["spike", "dig"] else 1.0
+	queue_redraw()
 
 
 func _eo(x: float) -> float:
@@ -142,15 +156,17 @@ func _px(origin: Vector2, lx: float, ly: float, w: float, h: float, col: Color) 
 
 
 # 관절 좌표로 캐릭터 조립. o=발밑 원점, 좌표는 로컬(위쪽 음수)
+# 스파이크/디그/타이틀 모두 이 한 캐릭터를 쓴다 (같은 디자인/셀 밀도/음영).
 func _character(o: Vector2, hip: Vector2, sho: Vector2, head: Vector2,
-		hand_f: Vector2, hand_b: Vector2, knee_f: Vector2, foot_f: Vector2,
-		knee_b: Vector2, foot_b: Vector2, pony_sway: float) -> void:
-	# 그림자
+		hand_f: Vector2, elbow_f: Vector2, hand_b: Vector2, elbow_b: Vector2,
+		knee_f: Vector2, foot_f: Vector2, knee_b: Vector2, foot_b: Vector2,
+		pony_sway: float, shadow_scale: float = 1.0) -> void:
+	# 그림자 (점프 높이에 따라 작아지고 옅어짐)
 	var sh: PackedVector2Array = PackedVector2Array()
 	for i in range(24):
 		var a: float = TAU * float(i) / 24.0
-		sh.append(Vector2(o.x, FLOOR_Y + 30.0) + Vector2(cos(a) * 40.0, sin(a) * 7.5))
-	draw_colored_polygon(sh, Color(0.35, 0.2, 0.05, 0.26))
+		sh.append(Vector2(o.x, FLOOR_Y + 30.0) + Vector2(cos(a) * 40.0 * shadow_scale, sin(a) * 7.5 * shadow_scale))
+	draw_colored_polygon(sh, Color(0.35, 0.2, 0.05, 0.26 * shadow_scale))
 	var jersey: Color = CORAL
 	var parts: Array = []
 	# 포니테일 (뒤)
@@ -158,20 +174,24 @@ func _character(o: Vector2, hip: Vector2, sho: Vector2, head: Vector2,
 	parts.append([head + Vector2(-10, -12), head + Vector2(-26, -8 + pony_sway * 0.4), 8.5, HAIR])
 	parts.append([head + Vector2(-24, -8 + pony_sway * 0.4), pony_tip, 6.0, HAIR])
 	parts.append([pony_tip, pony_tip + Vector2(-8, 7), 3.6, HAIR])
-	# 뒷팔/뒷다리
-	parts.append([sho + Vector2(-3, 4), hand_b, 5.6, SKIN])
+	# 뒷팔 (소매+피부, 팔꿈치 포함) / 뒷다리
+	parts.append([sho + Vector2(-3, 3), elbow_b, 6.2, jersey.darkened(0.18)])
+	parts.append([elbow_b, hand_b, 5.6, SKIN])
+	parts.append([hand_b, hand_b + Vector2(3, 1), 5.0, SKIN])
 	parts.append([hip + Vector2(-3, 2), knee_b, 7.6, SKIN])
 	parts.append([knee_b, foot_b, 6.0, SKIN])
 	# 앞다리
 	parts.append([hip + Vector2(4, 2), knee_f, 7.8, SKIN])
 	parts.append([knee_f, foot_f, 6.2, SKIN])
-	# 쇼츠
+	# 쇼츠 + 다리 밴드
 	parts.append([hip + Vector2(-4, -3), hip + Vector2(6, 5), 11.5, NAVY])
-	# 몸통 유니폼
+	parts.append([hip.lerp(knee_f, 0.30), hip.lerp(knee_f, 0.42), 8.6, NAVY])
+	parts.append([hip.lerp(knee_b, 0.30), hip.lerp(knee_b, 0.42), 8.4, NAVY])
+	# 목 + 몸통 유니폼
+	parts.append([sho + Vector2(2, -4), head + Vector2(0, 10), 6.0, SKIN])
 	parts.append([hip, sho, 14.5, jersey])
 	parts.append([sho + Vector2(-2, -2), sho + Vector2(5, 3), 12.5, jersey])
 	# 앞팔 (소매+피부)
-	var elbow_f: Vector2 = sho.lerp(hand_f, 0.45) + Vector2(0, 5)
 	parts.append([sho + Vector2(4, 2), elbow_f, 6.4, jersey.darkened(0.12)])
 	parts.append([elbow_f, hand_f, 5.8, SKIN])
 	parts.append([hand_f, hand_f + Vector2(3, 1), 5.2, SKIN])
@@ -188,6 +208,7 @@ func _character(o: Vector2, hip: Vector2, sho: Vector2, head: Vector2,
 		draw_line(o + Vector2(hx, head.y - 17.0), o + Vector2(hx + 3.0, head.y - 6.0), HAIR.lightened(0.28), 1.6)
 	draw_line(o + head + Vector2(-24, -11), o + pony_tip + Vector2(2, -2), HAIR.lightened(0.25), 1.8)
 	_px(o, head.x - 13.5, head.y - 14.5, 5.0, 3.2, Color("#FFD166")) # 헤어핀
+	_px(o, head.x - 8.0, head.y + 3.0, 3.4, 4.6, SKIN.darkened(0.08)) # 귀
 	# 얼굴: 눈(하이라이트 포함)/입/볼터치
 	for ex in [head.x + 1.0, head.x + 10.5]:
 		_px(o, ex, head.y - 1.0, 3.0, 5.4, NAVY)
@@ -195,19 +216,23 @@ func _character(o: Vector2, hip: Vector2, sho: Vector2, head: Vector2,
 	_px(o, head.x + 5.0, head.y + 7.5, 4.6, 1.8, Color("#B8543F"))
 	_px(o, head.x - 3.0, head.y + 5.0, 5.0, 2.6, Color(1, 0.62, 0.55, 0.55))
 	_px(o, head.x + 12.5, head.y + 5.0, 4.4, 2.6, Color(1, 0.62, 0.55, 0.55))
-	# 유니폼: 칼라/옆선/주름/번호 7
+	# 유니폼 디테일은 몸통 축 기준으로 배치 (다이빙/점프 자세에서도 따라감)
+	var torso: Vector2 = (sho - hip).normalized()
+	var perp: Vector2 = Vector2(-torso.y, torso.x)
 	var mid: Vector2 = hip.lerp(sho, 0.55)
-	draw_line(o + sho + Vector2(-8, -6), o + sho + Vector2(9, -3), Color.WHITE, 2.6)
+	draw_line(o + sho - perp * 9.0 - torso * 4.0, o + sho + perp * 10.0 - torso * 4.0, Color.WHITE, 2.6)
 	for i in range(3):
-		var wy: float = lerpf(sho.y + 8.0, hip.y - 6.0, float(i) / 2.0)
-		draw_line(o + Vector2(mid.x - 9.0, wy), o + Vector2(mid.x - 2.0, wy + 3.0), jersey.darkened(0.30), 1.6)
+		var wp: Vector2 = hip.lerp(sho, 0.30 + float(i) * 0.20)
+		draw_line(o + wp - perp * 9.0, o + wp - perp * 2.0 + torso * 3.0, jersey.darkened(0.30), 1.6)
 	var num: Array = ["111", "001", "010", "010", "010"]
 	for ry in range(5):
 		for rx in range(3):
 			if num[ry][rx] == "1":
-				_px(o, mid.x + 2.0 + float(rx) * 2.6, mid.y - 8.0 + float(ry) * 2.6, 2.6, 2.6, Color.WHITE)
-	# 무릎보호대 + 양말 + 신발(줄무늬)
+				var np: Vector2 = mid + perp * (2.0 + float(rx) * 2.6) + torso * (8.0 - float(ry) * 2.6)
+				_px(o, np.x, np.y, 2.6, 2.6, Color.WHITE)
+	# 무릎보호대 양쪽 + 양말 + 신발(줄무늬)
 	_px(o, knee_f.x - 5.5, knee_f.y - 3.0, 11.0, 6.5, NAVY)
+	_px(o, knee_b.x - 5.5, knee_b.y - 3.0, 11.0, 6.5, NAVY)
 	_px(o, foot_f.x - 4.0, foot_f.y - 7.0, 8.0, 4.0, Color.WHITE)
 	_px(o, foot_b.x - 4.0, foot_b.y - 7.0, 8.0, 4.0, Color.WHITE)
 	for f in [foot_f, foot_b]:
@@ -217,52 +242,142 @@ func _character(o: Vector2, hip: Vector2, sho: Vector2, head: Vector2,
 		_px(o, f.x + 5.0, f.y - 3.4, 2.4, 4.6, NAVY)
 
 
-func _draw_spike_scene() -> void:
-	var u: float = fmod(_t, CYCLE) / CYCLE
-	var o: Vector2 = Vector2(232, FLOOR_Y + 28)
-	var jump: float = 0.0
-	var crouch: float = 0.0
-	var arm: float = 0.0 # 0=내림 1=타격
-	if u < 0.30:
-		crouch = sin(_seg(u, 0.0, 0.30) * PI) * 12.0
-	elif u < 0.46:
-		jump = _eo(_seg(u, 0.30, 0.46)) * 76.0
-		arm = _eo(_seg(u, 0.36, 0.46))
-	elif u < 0.74:
-		jump = lerpf(76.0, 0.0, _eo(_seg(u, 0.46, 0.74)))
-		arm = 1.0 - _seg(u, 0.52, 0.74) * 0.7
-	var hip: Vector2 = Vector2(0, -52 + crouch - jump)
-	var sho: Vector2 = Vector2(6, -84 + crouch * 0.8 - jump)
-	var head: Vector2 = Vector2(10, -106 + crouch * 0.7 - jump)
-	var hand_f: Vector2 = Vector2(30, -58 - jump).lerp(Vector2(46, -132 - jump), arm)
-	var hand_b: Vector2 = Vector2(-26, -66 + crouch - jump * 0.9)
-	var knee_f: Vector2 = Vector2(14, -26 + crouch * 0.4 - jump * 0.75)
-	var foot_f: Vector2 = Vector2(10, -2 - jump * 0.55)
-	var knee_b: Vector2 = Vector2(-14, -28 + crouch * 0.4 - jump * 0.8)
-	var foot_b: Vector2 = Vector2(-18, -2 - jump * 0.45)
-	_character(o, hip, sho, head, hand_f, hand_b, knee_f, foot_f, knee_b, foot_b, sin(_t * 7.0) * 3.0)
+# ---------- 포즈 (스파이크/디그/타이틀 공유) ----------
+func _mk_pose(o: Vector2, hip: Vector2, sho: Vector2, head: Vector2,
+		hf: Vector2, ef: Vector2, hb: Vector2, eb: Vector2,
+		kf: Vector2, ff: Vector2, kb: Vector2, fb: Vector2,
+		pony: float, shadow: float = 1.0) -> Dictionary:
+	return {"o": o, "hip": hip, "sho": sho, "head": head, "hf": hf, "ef": ef,
+		"hb": hb, "eb": eb, "kf": kf, "ff": ff, "kb": kb, "fb": fb,
+		"pony": pony, "shadow": shadow}
 
-	var ball: Vector2
-	var r: float = 18.0
-	var contact: Vector2 = o + Vector2(52, -136 - 76)
+
+func _lerp_pose(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
+	var out: Dictionary = {}
+	for key in a.keys():
+		if a[key] is Vector2:
+			out[key] = (a[key] as Vector2).lerp(b[key] as Vector2, k)
+		else:
+			out[key] = lerpf(float(a[key]), float(b[key]), k)
+	return out
+
+
+func _draw_pose(p: Dictionary) -> void:
+	_character(p["o"], p["hip"], p["sho"], p["head"], p["hf"], p["ef"],
+		p["hb"], p["eb"], p["kf"], p["ff"], p["kb"], p["fb"],
+		float(p["pony"]), float(p["shadow"]))
+
+
+func _pose_ready(o: Vector2, bob: float = 0.0) -> Dictionary:
+	return _mk_pose(o, Vector2(0, -50 + bob), Vector2(7, -82 + bob), Vector2(11, -104 + bob),
+		Vector2(30, -52 + bob), Vector2(20, -66 + bob), Vector2(-25, -58 + bob), Vector2(-16, -70 + bob),
+		Vector2(15, -25), Vector2(13, -2), Vector2(-14, -26), Vector2(-18, -2), sin(_t * 2.4) * 2.0)
+
+
+func _pose_dig(d: float) -> Dictionary:
+	# 준비 자세 -> 수평 다이빙 자세 보간 (디그/타이틀 정착 공용)
+	var o: Vector2 = Vector2(196.0 + d * 58.0, FLOOR_Y + 28)
+	return _mk_pose(o,
+		Vector2(0, -50).lerp(Vector2(-6, -26), d),
+		Vector2(8, -80).lerp(Vector2(34, -30), d),
+		Vector2(12, -102).lerp(Vector2(56, -38), d),
+		Vector2(34, -46).lerp(Vector2(96, -18), d),
+		Vector2(24, -62).lerp(Vector2(66, -24), d),
+		Vector2(-24, -62).lerp(Vector2(30, -8), d),
+		Vector2(-14, -74).lerp(Vector2(6, -18), d),
+		Vector2(16, -25).lerp(Vector2(-34, -18), d),
+		Vector2(12, -2).lerp(Vector2(-66, -26), d),
+		Vector2(-14, -27).lerp(Vector2(-38, -30), d),
+		Vector2(-18, -2).lerp(Vector2(-74, -12), d),
+		-d * 8.0 + sin(_t * 8.0) * 2.0)
+
+
+func _pose_spike(u: float) -> Dictionary:
+	# 디그와 같은 캐릭터로 다시 그린 스파이크:
+	# 준비 -> 웅크림 -> 도움닫기 -> 점프(팔 뒤로 젖힘) -> 타격 -> 팔로스루 -> 착지 -> 회복
+	var y: float = FLOOR_Y + 28
+	var keys: Array = [
+		[0.00, _mk_pose(Vector2(204, y), Vector2(0, -50), Vector2(7, -82), Vector2(11, -104),
+			Vector2(30, -52), Vector2(20, -66), Vector2(-25, -58), Vector2(-16, -70),
+			Vector2(15, -25), Vector2(13, -2), Vector2(-14, -26), Vector2(-18, -2), 0.0)],
+		[0.18, _mk_pose(Vector2(212, y), Vector2(-3, -40), Vector2(10, -68), Vector2(15, -90),
+			Vector2(28, -38), Vector2(16, -54), Vector2(-30, -44), Vector2(-18, -58),
+			Vector2(20, -20), Vector2(14, -2), Vector2(-16, -20), Vector2(-20, -2), 2.0)],
+		[0.30, _mk_pose(Vector2(226, y), Vector2(0, -54), Vector2(9, -86), Vector2(13, -108),
+			Vector2(-24, -96), Vector2(-8, -92), Vector2(28, -64), Vector2(16, -76),
+			Vector2(24, -28), Vector2(28, -6), Vector2(-18, -30), Vector2(-30, -14), -6.0, 0.9)],
+		[0.38, _mk_pose(Vector2(234, y), Vector2(2, -122), Vector2(8, -154), Vector2(13, -176),
+			Vector2(-18, -188), Vector2(2, -176), Vector2(34, -126), Vector2(20, -140),
+			Vector2(18, -92), Vector2(8, -64), Vector2(-12, -96), Vector2(-28, -76), -10.0, 0.55)],
+		[0.42, _mk_pose(Vector2(234, y), Vector2(4, -124), Vector2(12, -156), Vector2(17, -178),
+			Vector2(52, -198), Vector2(34, -182), Vector2(30, -122), Vector2(18, -138),
+			Vector2(20, -94), Vector2(12, -66), Vector2(-10, -98), Vector2(-24, -78), -8.0, 0.52)],
+		[0.52, _mk_pose(Vector2(238, y), Vector2(6, -106), Vector2(16, -136), Vector2(22, -158),
+			Vector2(48, -132), Vector2(36, -150), Vector2(24, -106), Vector2(14, -122),
+			Vector2(22, -78), Vector2(16, -48), Vector2(-8, -82), Vector2(-22, -58), -4.0, 0.65)],
+		[0.70, _mk_pose(Vector2(242, y), Vector2(2, -42), Vector2(12, -72), Vector2(17, -94),
+			Vector2(38, -52), Vector2(26, -64), Vector2(-24, -50), Vector2(-14, -62),
+			Vector2(20, -21), Vector2(16, -2), Vector2(-15, -21), Vector2(-19, -2), 3.0)],
+		[0.86, _mk_pose(Vector2(232, y), Vector2(0, -50), Vector2(7, -82), Vector2(11, -104),
+			Vector2(30, -52), Vector2(20, -66), Vector2(-25, -58), Vector2(-16, -70),
+			Vector2(15, -25), Vector2(13, -2), Vector2(-14, -26), Vector2(-18, -2), 0.0)],
+		[1.00, _mk_pose(Vector2(204, y), Vector2(0, -50), Vector2(7, -82), Vector2(11, -104),
+			Vector2(30, -52), Vector2(20, -66), Vector2(-25, -58), Vector2(-16, -70),
+			Vector2(15, -25), Vector2(13, -2), Vector2(-14, -26), Vector2(-18, -2), 0.0)],
+	]
+	for i in range(keys.size() - 1):
+		var a_u: float = keys[i][0]
+		var b_u: float = keys[i + 1][0]
+		if u >= a_u and u <= b_u:
+			var k: float = _seg(u, a_u, b_u)
+			k = k * k * (3.0 - 2.0 * k)
+			return _lerp_pose(keys[i][1], keys[i + 1][1], k)
+	return keys[keys.size() - 1][1]
+
+
+func _spike_contact() -> Vector2:
+	return Vector2(234, FLOOR_Y + 28) + Vector2(60, -202)
+
+
+func _spike_ball(u: float) -> Vector2:
+	var contact: Vector2 = _spike_contact()
 	if u < 0.42:
 		var tu: float = _eo(u / 0.42)
-		ball = Vector2(lerpf(372.0, contact.x, tu), lerpf(96.0, contact.y, tu) - sin(tu * PI) * 30.0)
-	elif u < 0.56:
+		return Vector2(lerpf(372.0, contact.x, tu), lerpf(96.0, contact.y, tu) - sin(tu * PI) * 30.0)
+	if u < 0.56:
 		var su: float = _seg(u, 0.42, 0.56)
-		ball = contact.lerp(Vector2(492, FLOOR_Y + 20), su * su)
+		return contact.lerp(Vector2(492, FLOOR_Y + 20), su * su)
+	if u < 0.84:
+		var bu: float = _seg(u, 0.56, 0.84)
+		return Vector2(lerpf(492.0, 548.0, bu), FLOOR_Y + 20.0 - sin(bu * PI) * 54.0)
+	return Vector2(548, FLOOR_Y + 20)
+
+
+func _draw_spike_scene() -> void:
+	var u: float = fmod(_t, CYCLE) / CYCLE
+	# 도움닫기 속도선 / 착지 먼지 (디그의 속도선과 같은 언어)
+	if u > 0.20 and u < 0.40:
+		for i in range(3):
+			var ly: float = FLOOR_Y - 30.0 + float(i * 16)
+			draw_line(Vector2(150 - float(i * 10), ly), Vector2(150 + _seg(u, 0.20, 0.40) * 60.0, ly), Color(1, 1, 1, 0.5), 2.6)
+	if u > 0.68 and u < 0.86:
+		var du: float = _seg(u, 0.68, 0.86)
+		for i in range(5):
+			var dx: float = 242.0 + (float(i) - 2.0) * (10.0 + du * 16.0)
+			draw_circle(Vector2(dx, FLOOR_Y + 30.0 - du * 6.0), 3.5 + du * 4.0, Color(1, 1, 1, (1.0 - du) * 0.5))
+	_draw_pose(_pose_spike(u))
+
+	var r: float = 18.0
+	var contact: Vector2 = _spike_contact()
+	var ball: Vector2 = _spike_ball(u)
+	if u >= 0.42 and u < 0.56:
+		var su: float = _seg(u, 0.42, 0.56)
 		for k in range(1, 5):
 			var pu: float = maxf(0.0, su - float(k) * 0.11)
-			var pp: Vector2 = contact.lerp(Vector2(492, FLOOR_Y + 20), pu * pu)
-			_draw_pixel_volleyball(pp, r * (1.0 - float(k) * 0.13), _t * 6.0, 0.30 - float(k) * 0.06)
-		_draw_impact_star(contact, _seg(u, 0.42, 0.56))
-	elif u < 0.84:
-		var bu: float = _seg(u, 0.56, 0.84)
-		ball = Vector2(lerpf(492.0, 548.0, bu), FLOOR_Y + 20.0 - sin(bu * PI) * 54.0)
-		if bu < 0.25:
-			_draw_impact_star(Vector2(492, FLOOR_Y + 22), bu / 0.25)
-	else:
-		ball = Vector2(548, FLOOR_Y + 20)
+			_draw_pixel_volleyball(_spike_ball(0.42 + pu * 0.14), r * (1.0 - float(k) * 0.13), _t * 6.0, 0.30 - float(k) * 0.06)
+		_draw_impact_star(contact, su)
+	elif u >= 0.56 and u < 0.63:
+		_draw_impact_star(Vector2(492, FLOOR_Y + 22), _seg(u, 0.56, 0.63))
 	_draw_pixel_volleyball(ball, r, _t * 6.0, 1.0)
 
 
@@ -273,7 +388,7 @@ func _draw_dig_scene() -> void:
 	var dive: float = _eo(_seg(u, 0.26, 0.40)) # 0=준비 1=수평 다이빙
 	var recover: float = _seg(u, 0.88, 1.0)
 	var d: float = dive * (1.0 - recover)
-	var o: Vector2 = Vector2(196.0 + d * 58.0, FLOOR_Y + 28)
+	var o: Vector2 = Vector2(196.0 + d * 58.0, FLOOR_Y + 28) # 슬라이딩 자국 기준점
 	# 슬라이딩 자국 + 속도선
 	if d > 0.25:
 		draw_rect(Rect2(178, FLOOR_Y + 31, d * 120.0, 4.5), Color(1, 1, 1, 0.55))
@@ -281,17 +396,7 @@ func _draw_dig_scene() -> void:
 		for i in range(4):
 			var ly: float = FLOOR_Y - 34.0 + float(i * 13)
 			draw_line(Vector2(150 - float(i * 9), ly), Vector2(150 + d * 74.0, ly), Color(1, 1, 1, 0.55), 2.6)
-	# 준비 자세 -> 수평 다이빙 자세 보간
-	var hip: Vector2 = Vector2(0, -50).lerp(Vector2(-6, -26), d)
-	var sho: Vector2 = Vector2(8, -80).lerp(Vector2(34, -30), d)
-	var head: Vector2 = Vector2(12, -102).lerp(Vector2(56, -38), d)
-	var hand_f: Vector2 = Vector2(34, -46).lerp(Vector2(96, -18), d) # 한 손 쭉 뻗기
-	var hand_b: Vector2 = Vector2(-24, -62).lerp(Vector2(30, -8), d)
-	var knee_f: Vector2 = Vector2(16, -25).lerp(Vector2(-34, -18), d)
-	var foot_f: Vector2 = Vector2(12, -2).lerp(Vector2(-66, -26), d)
-	var knee_b: Vector2 = Vector2(-14, -27).lerp(Vector2(-38, -30), d)
-	var foot_b: Vector2 = Vector2(-18, -2).lerp(Vector2(-74, -12), d)
-	_character(o, hip, sho, head, hand_f, hand_b, knee_f, foot_f, knee_b, foot_b, -d * 8.0 + sin(_t * 8.0) * 2.0)
+	_draw_pose(_pose_dig(d))
 
 	var r: float = 18.0
 	var hands: Vector2 = o + Vector2(100, -20)
@@ -333,13 +438,52 @@ func _draw_dig_scene() -> void:
 	_draw_pixel_volleyball(ball, r, -_t * 7.0, 1.0)
 
 
+func _dig_ball(u: float) -> Vector2:
+	var hands: Vector2 = Vector2(254.0, FLOOR_Y + 28) + Vector2(100, -20)
+	if u < 0.40:
+		var fu: float = u / 0.40
+		return Vector2(572, 66).lerp(hands, fu * fu)
+	if u < 0.62:
+		var du: float = _seg(u, 0.40, 0.62)
+		var b: Vector2 = hands.lerp(Vector2(320, 138), _eo(du))
+		b.y -= sin(du * PI) * 66.0
+		return b
+	return Vector2(320, 138)
+
+
 func _draw_title_scene() -> void:
-	var bob: float = sin(_t * 1.6) * 4.0
-	var o: Vector2 = Vector2(150, FLOOR_Y + 28)
-	_character(o, Vector2(-6, -26), Vector2(34, -30), Vector2(56, -38),
-		Vector2(96, -18), Vector2(30, -8), Vector2(-34, -18), Vector2(-66, -26),
-		Vector2(-38, -30), Vector2(-74, -12), sin(_t * 2.4) * 3.0)
-	_draw_pixel_volleyball(Vector2(502, 168 + bob), 46.0, _t * 0.7, 1.0)
+	# 로딩 끝 장면에서 같은 캐릭터/공이 타이틀 구도로 정착한다.
+	# 정착 후: 왼쪽 준비 자세 캐릭터(잔잔한 바운스) + 오른쪽 박힌 공(펄스 링).
+	var k: float = _settle * _settle * (3.0 - 2.0 * _settle)
+	var bob: float = sin(_t * 1.6) * 3.0
+	var title_pose: Dictionary = _pose_ready(Vector2(148, FLOOR_Y + 28), bob)
+	# 한 손을 살짝 들어 인사하는 타이틀 포즈
+	title_pose["hf"] = Vector2(34, -118 + bob + sin(_t * 2.6) * 4.0)
+	title_pose["ef"] = Vector2(24, -96 + bob)
+	var title_ball: Vector2 = Vector2(502, 172 + bob)
+	var pose: Dictionary = title_pose
+	var ball: Vector2 = title_ball
+	var ball_r: float = 34.0
+	if k < 1.0 and _carry_mode == "spike":
+		pose = _lerp_pose(_pose_spike(_carry_u), title_pose, k)
+		ball = _spike_ball(_carry_u).lerp(title_ball, k)
+		ball_r = lerpf(18.0, 34.0, k)
+	elif k < 1.0 and _carry_mode == "dig":
+		var d0: float = _eo(_seg(_carry_u, 0.26, 0.40)) * (1.0 - _seg(_carry_u, 0.88, 1.0))
+		pose = _lerp_pose(_pose_dig(d0), title_pose, k)
+		ball = _dig_ball(_carry_u).lerp(title_ball, k)
+		ball_r = lerpf(18.0, 34.0, k)
+	_draw_pose(pose)
+	# 박힌 공의 펄스 링/균열 (디그 로딩과 같은 연출 언어, 정착할수록 또렷해짐)
+	for ring in range(2):
+		var rp: float = fmod(_t * 0.55 + float(ring) * 0.5, 1.0)
+		var rr: float = ball_r + 6.0 + rp * 26.0
+		draw_arc(ball, rr, 0.0, TAU, 48, Color(1, 1, 1, (1.0 - rp) * 0.55 * k), 3.0)
+	for kk in range(6):
+		var ka: float = TAU * float(kk) / 6.0 + 0.4
+		var kd: Vector2 = Vector2(cos(ka), sin(ka))
+		draw_line(ball + kd * (ball_r + 2.0), ball + kd * (ball_r + 10.0), Color(1, 1, 1, 0.7 * k), 2.4)
+	_draw_pixel_volleyball(ball, ball_r, _t * 0.7, 1.0)
 
 
 func _draw_impact_star(center: Vector2, u: float) -> void:
