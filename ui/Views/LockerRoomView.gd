@@ -303,9 +303,9 @@ func _refresh_locker() -> void:
 	_start_btn.disabled = not can_play
 	_start_btn.text = "경기 출전!" if can_play else "분석·훈련 후 출전 가능"
 	if can_play:
-		_apply_kairo_game_button(_start_btn, Color("#FF6B1A"), Color("#B83808"), Color("#FFFFFF"), FONT_TITLE)
+		_apply_kairo_game_button(_start_btn, Color("#FF6B1A"), Color("#B83808"), Color("#8F2B04"), Color("#FFFFFF"), FONT_TITLE, 10.0, 4.0, 0.36)
 	else:
-		_apply_kairo_game_button(_start_btn, Color("#4E6F99"), Color("#2D486B"), Color("#CBD5E1"), FONT_SUB)
+		_apply_kairo_game_button(_start_btn, Color("#4E6F99"), Color("#2D486B"), Color("#1E3557"), Color("#CBD5E1"), FONT_SUB, 8.0, 4.0, 0.18)
 
 	if _selected_bench_id != "" and not bench.has(_selected_bench_id):
 		_selected_bench_id = ""

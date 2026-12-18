@@ -339,7 +339,13 @@ func handle_back_request() -> bool:
 		return true
 	if scene_file.ends_with("HubView.tscn"):
 		save_current()
-		change_scene_smooth("res://ui/Views/TitleView.tscn")
+		_show_exit_confirm(
+			"게임 종료",
+			"RallyManager를 종료하시겠습니까?",
+			"종료",
+			func() -> void:
+				tree.quit()
+		)
 		return true
 	if scene_file.ends_with("TitleView.tscn"):
 		var sp: Variant = cur.get("_scenario_panel")
