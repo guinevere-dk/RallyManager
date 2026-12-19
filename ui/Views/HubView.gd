@@ -15,6 +15,8 @@ var _btn_locker: Button = Button.new()
 var _btn_market: Button = Button.new()
 var _btn_guide: Button = Button.new()
 var _btn_settings: Button = Button.new()
+var _btn_account: Button = Button.new()
+var _account_menu: PopupMenu = PopupMenu.new()
 var _dot_market: Panel = Panel.new()
 var _dot_cta: Panel = Panel.new()
 var _squad_row: HBoxContainer = HBoxContainer.new()
@@ -161,6 +163,24 @@ func _build_ui() -> void:
 		_guide_modal.open(0)
 	)
 	_btn_settings.pressed.connect(func() -> void: _settings_modal.open(true))
+
+	_btn_account.text = "계정"
+	InputHandler.ensure_touch_target(_btn_account, 52.0, 24.0)
+	_btn_account.add_theme_font_size_override("font_size", 8)
+	_btn_account.clip_text = true
+	ThemePreset.apply_header_button_theme(_btn_account, preset, false)
+	top_hbox.add_child(_btn_account)
+	_account_menu.add_item("Google로 로그인", 0)
+	_account_menu.add_item("게스트로 로그인", 1)
+	_account_menu.add_item("로그아웃", 2)
+	_account_menu.id_pressed.connect(_on_account_menu_id)
+	add_child(_account_menu)
+	_btn_account.pressed.connect(func() -> void:
+		_refresh_account_button()
+		_account_menu.position = Vector2i(520, 44)
+		_account_menu.popup()
+	)
+	_refresh_account_button()
 
 	_btn_locker.pressed.connect(func() -> void:
 		var gs_l: Object = get_node_or_null("/root/GameState")
@@ -927,3 +947,22 @@ class _HubGymDiorama extends Control:
 		var by: float = 10.0 + absf(sin(_t * 3.4)) * 12.0
 		draw_circle(Vector2(bx, by), 4.0, Color("#1E1624"))
 		draw_circle(Vector2(bx, by), 3.0, Color("#FACC15"))
+
+
+func _refresh_account_button() -> void:
+	_btn_account.text = AuthManager.account_summary()
+	_btn_account.tooltip_text = AuthManager.account_summary()
+	_account_menu.set_item_disabled(0, AuthManager.provider() == AuthManager.PROVIDER_GOOGLE)
+	_account_menu.set_item_disabled(1, AuthManager.provider() == AuthManager.PROVIDER_GUEST)
+	_account_menu.set_item_disabled(2, not AuthManager.is_logged_in())
+
+
+func _on_account_menu_id(id: int) -> void:
+	match id:
+		0:
+			AuthManager.login_google(func(_ok: bool, _pid: String) -> void: _refresh_account_button())
+		1:
+			AuthManager.login_guest()
+		2:
+			AuthManager.logout()
+	_refresh_account_button()

@@ -34,6 +34,9 @@ var _btn_lang: Button = Button.new()
 var _overwrite_dialog: ConfirmationDialog = ConfirmationDialog.new()
 var _pending_scenario_id: String = ""
 var _settings_modal: SettingsModal = SettingsModal.new()
+var _btn_account: Button = Button.new()
+var _account_menu: PopupMenu = PopupMenu.new()
+var _account_toast: Label = Label.new()
 
 
 func _ready() -> void:
@@ -192,7 +195,7 @@ func _build_ui() -> void:
 	util_row.add_child(_btn_lang)
 
 	var ver_lbl: Label = Label.new()
-	ver_lbl.text = "v1.1.8"
+	ver_lbl.text = "v1.1.9"
 	ver_lbl.position = Vector2(540, 8)
 	ver_lbl.size = Vector2(88, 16)
 	ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -213,6 +216,7 @@ func _build_ui() -> void:
 	)
 	stage.add_child(_overwrite_dialog)
 	stage.add_child(_settings_modal)
+	_build_account_ui(stage)
 
 
 func _process(delta: float) -> void:
@@ -605,3 +609,59 @@ func _style_button(btn: Button, is_active: bool) -> void:
 	btn.add_theme_color_override("font_disabled_color", preset["hud_text_muted"] as Color)
 
 
+
+
+func _build_account_ui(stage: Control) -> void:
+	_btn_account.position = Vector2(8, 8)
+	_btn_account.size = Vector2(190, 24)
+	_btn_account.add_theme_font_size_override("font_size", 8)
+	_btn_account.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	ThemePreset.apply_ghost_button_theme(_btn_account, preset)
+	_btn_account.pressed.connect(_open_account_menu)
+	stage.add_child(_btn_account)
+
+	_account_menu.add_item("Google로 로그인", 0)
+	_account_menu.add_item("게스트로 로그인", 1)
+	_account_menu.add_item("로그아웃", 2)
+	_account_menu.id_pressed.connect(_on_account_menu_id)
+	stage.add_child(_account_menu)
+
+	_account_toast.position = Vector2(8, 34)
+	_account_toast.size = Vector2(320, 16)
+	_account_toast.add_theme_font_size_override("font_size", 8)
+	_account_toast.add_theme_color_override("font_color", Color("#1B2A4A"))
+	stage.add_child(_account_toast)
+	_refresh_account_button()
+
+
+func _refresh_account_button() -> void:
+	_btn_account.text = "👤 " + AuthManager.account_summary()
+	_account_menu.set_item_disabled(0, AuthManager.provider() == AuthManager.PROVIDER_GOOGLE)
+	_account_menu.set_item_disabled(1, AuthManager.provider() == AuthManager.PROVIDER_GUEST)
+	_account_menu.set_item_disabled(2, not AuthManager.is_logged_in())
+
+
+func _open_account_menu() -> void:
+	_refresh_account_button()
+	_account_menu.position = Vector2i(8, 34)
+	_account_menu.popup()
+
+
+func _on_account_menu_id(id: int) -> void:
+	match id:
+		0:
+			var res: Dictionary = AuthManager.login_google(func(ok: bool, _pid: String) -> void:
+				_account_toast.text = "Google 로그인 완료" if ok else "Google 로그인 실패"
+				_refresh_account_button()
+			)
+			if not bool(res.get("ok", false)):
+				_account_toast.text = "Google 로그인 준비 중 (Play Games 연동 필요) · 게스트로 시작하세요"
+			else:
+				_account_toast.text = "Google 로그인 중..."
+		1:
+			AuthManager.login_guest()
+			_account_toast.text = "게스트로 로그인했어요"
+		2:
+			AuthManager.logout()
+			_account_toast.text = "로그아웃했어요"
+	_refresh_account_button()
