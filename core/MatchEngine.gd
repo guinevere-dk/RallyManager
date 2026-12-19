@@ -25,6 +25,7 @@ var away_sets: int = 0
 var home_score: int = 0
 var away_score: int = 0
 var serving_team: String = "home"
+var _first_serving_team: String = "home"  # 1세트 첫 서브 팀 (세트마다 교대)
 var is_match_over: bool = false
 
 var home_timeouts: int = 2
@@ -109,6 +110,7 @@ func setup_match(
 	home_score = 0
 	away_score = 0
 	serving_team = initial_serving_team if (initial_serving_team == "home" or initial_serving_team == "away") else "home"
+	_first_serving_team = serving_team
 	is_match_over = false
 	home_timeouts = 2
 	away_timeouts = 2
@@ -413,7 +415,7 @@ func simulate_single_rally() -> Dictionary:
 	var pending_setter_id: String = next_setter_id
 	var pending_is_emergency_set: bool = rcv_is_emergency
 
-	while loop_count < 6:
+	while loop_count < 30:
 		loop_count += 1
 		var off_court: Array[String] = _get_court(cur_off_team)
 		var def_court_now: Array[String] = _get_court(cur_def_team)
@@ -470,7 +472,7 @@ func simulate_single_rally() -> Dictionary:
 		var decoy_id: String = ""
 		var decoy_lured: bool = false
 		var central_blocker_id: String = def_court_now[2]
-		if tactic_ok and not is_oos_set and spiker_pos != "MB":
+		if tactic_ok and not is_oos_set and spiker_pos != "MB" and str((players_db.get(central_blocker_id, {}) as Dictionary).get("pos", "")) != "L":
 			for fa_id in front_attackers:
 				if fa_id != spiker_id and str((players_db.get(fa_id, {}) as Dictionary).get("pos", "")) == "MB":
 					decoy_id = fa_id
@@ -518,6 +520,11 @@ func simulate_single_rally() -> Dictionary:
 			+ get_effective_stat(spiker_id, "vis") * 0.10
 		) + ((5.0 + pb_atk_bonus * 0.65) if tactic_ok else -6.0) + trait_atk_bonus + _rand_norm(9.0)
 
+		var blockers_list: Array = []
+		for b_idx in [1, 2, 3]:
+			var b_cand: String = def_court_now[b_idx]
+			if str((players_db.get(b_cand, {}) as Dictionary).get("pos", "")) != "L":
+				blockers_list.append(b_cand)
 		var is_straight: bool = (cur_off_team == "home" and str(tactics.get("attack", "auto")) == "straight" and spiker_pos != "MB")
 		var err_angle: float = 0.030 if is_straight else 0.0
 		var atk_err_prob: float = clampf(
@@ -535,7 +542,7 @@ func simulate_single_rally() -> Dictionary:
 				"actor": spiker_id,
 				"target_team": cur_def_team,
 				"target_actor": "",
-				"blockers": [def_court_now[1], def_court_now[2], def_court_now[3]],
+				"blockers": blockers_list,
 				"decoy_id": decoy_id,
 				"decoy_lured": decoy_lured,
 				"central_blocker": central_blocker_id,
@@ -548,9 +555,11 @@ func simulate_single_rally() -> Dictionary:
 			return _finish_rally(cur_def_team, "%s 공격 범실" % str(spiker.get("name", spiker_id)), action_counts, shaken_this_rally)
 
 		var blk_sum: float = 0.0
+		var blk_count: int = 0
 		var weak_blk_found: bool = false
-		for f_idx in [1, 2, 3]:
-			var b_pid: String = def_court_now[f_idx]
+		for b_pid_var in blockers_list:
+			var b_pid: String = str(b_pid_var)
+			blk_count += 1
 			_record_action(action_counts, b_pid)
 			var b_stat: float = get_effective_stat(b_pid, "blk")
 			if b_stat < 55.0:
@@ -566,13 +575,13 @@ func simulate_single_rally() -> Dictionary:
 			blk_mult *= 0.80 if decoy_lured else 1.04
 		if cur_def_team == "home" and str(tactics.get("block", "auto")) == "commit" and spiker_pos == "MB":
 			blk_mult *= 1.15
-		var blk_val: float = (blk_sum / 3.0) * blk_mult + _rand_norm(9.0)
+		var blk_val: float = (blk_sum / float(maxi(1, blk_count))) * blk_mult + _rand_norm(9.0)
 		var delta_net: float = (atk_val - blk_val) * 0.72
 
 		if delta_net <= -20.0:
 			if spiker_pos == "MB" and (cur_def_team == "away" or str(tactics.get("block", "auto")) == "commit"):
 				_growth_tactic_hit(cur_def_team)
-			var lead_blocker_id: String = def_court_now[2]
+			var lead_blocker_id: String = str(blockers_list[0]) if not blockers_list.is_empty() else def_court_now[2]
 			var lead_blocker_name: String = str((players_db.get(lead_blocker_id, {}) as Dictionary).get("name", lead_blocker_id))
 			_stat_inc(lead_blocker_id, "blk")
 			_stat_inc(lead_blocker_id, "pts")
@@ -584,7 +593,7 @@ func simulate_single_rally() -> Dictionary:
 				"target_team": cur_def_team,
 				"target_actor": lead_blocker_id,
 				"lead_blocker": lead_blocker_id,
-				"blockers": [def_court_now[1], def_court_now[2], def_court_now[3]],
+				"blockers": blockers_list,
 				"decoy_id": decoy_id,
 				"decoy_lured": decoy_lured,
 				"central_blocker": central_blocker_id,
@@ -612,6 +621,8 @@ func simulate_single_rally() -> Dictionary:
 			+ get_effective_stat(digger_id, "vis") * 0.15
 		) + delay_bonus
 		var kill_prob: float = clampf(0.56 + (incoming_pwr - dig_pwr) * 0.0050, 0.42, 0.72)
+		if loop_count > 6:
+			kill_prob = minf(0.95, kill_prob + float(loop_count - 6) * 0.07)  # 장기 랠리 피로: 임의 득점 대신 자연 종료 유도
 		var d_val: float = dig_pwr - incoming_pwr + _rand_norm(6.0)
 
 		if randf() >= kill_prob:
@@ -630,7 +641,7 @@ func simulate_single_rally() -> Dictionary:
 				"actor": spiker_id,
 				"target_team": cur_def_team,
 				"target_actor": digger_id,
-				"blockers": [def_court_now[1], def_court_now[2], def_court_now[3]],
+				"blockers": blockers_list,
 				"decoy_id": decoy_id,
 				"decoy_lured": decoy_lured,
 				"central_blocker": central_blocker_id,
@@ -673,7 +684,7 @@ func simulate_single_rally() -> Dictionary:
 				"actor": spiker_id,
 				"target_team": cur_def_team,
 				"target_actor": digger_id,
-				"blockers": [def_court_now[1], def_court_now[2], def_court_now[3]],
+				"blockers": blockers_list,
 				"decoy_id": decoy_id,
 				"decoy_lured": decoy_lured,
 				"central_blocker": central_blocker_id,
@@ -808,6 +819,8 @@ func _check_set_and_match_end() -> void:
 			return
 
 		set_num += 1
+		# 세트마다 첫 서브권 교대 (실제 규칙은 세트마다 토스, 게임에서는 교대로 단순화)
+		serving_team = _first_serving_team if set_num % 2 == 1 else ("away" if _first_serving_team == "home" else "home")
 		home_score = 0
 		away_score = 0
 		home_streak = 0
@@ -827,9 +840,26 @@ func _check_set_and_match_end() -> void:
 
 
 func _get_court(team: String) -> Array[String]:
+	var court: Array[String]
 	if team == "home":
-		return home_rot.get_active_court_ids(players_db, serving_team == "home")
-	return away_rot.get_active_court_ids(players_db, serving_team == "away")
+		court = home_rot.get_active_court_ids(players_db, serving_team == "home")
+	else:
+		court = away_rot.get_active_court_ids(players_db, serving_team == "away")
+	# 리베로 서브·블록 금지(19.3.1.3) 가드: 벤치 L이 선발로 들어와 로테이션으로
+	# 전위(2·3·4번)나 서브 자리(1번, 서브 팀일 때)에 오면 후위 비리베로와 자리 맞교환
+	if court.size() == 6:
+		for idx in [1, 2, 3, 0]:
+			if idx == 0 and team != serving_team:
+				continue
+			if str((players_db.get(court[idx], {}) as Dictionary).get("pos", "")) != "L":
+				continue
+			for back_idx in [4, 5]:
+				if str((players_db.get(court[back_idx], {}) as Dictionary).get("pos", "")) != "L":
+					var tmp_pid: String = court[idx]
+					court[idx] = court[back_idx]
+					court[back_idx] = tmp_pid
+					break
+	return court
 
 
 func _find_setter_on_court(court_ids: Array[String]) -> String:
@@ -857,20 +887,17 @@ func _pick_emergency_setter(court_ids: Array[String], first_touch_pid: String) -
 		var s_idx: int = int(slot_var)
 		if s_idx >= 0 and s_idx < court_ids.size():
 			var cand_pid: String = court_ids[s_idx]
-			if cand_pid != "" and cand_pid != first_touch_pid and not nearest.has(cand_pid):
+			var cand_pos: String = str((players_db.get(cand_pid, {}) as Dictionary).get("pos", ""))
+			if cand_pid != "" and cand_pid != first_touch_pid and cand_pos != "L" and not nearest.has(cand_pid):
 				nearest.append(cand_pid)
 				if nearest.size() >= 2:
 					break
-	# 가장 가까운 3번째 슬롯에 리베로가 있으면 자연스럽게 후보군에 포함
-	if order.size() >= 3:
-		var third_idx: int = int(order[2])
-		if third_idx >= 0 and third_idx < court_ids.size():
-			var third_pid: String = court_ids[third_idx]
-			var third_pos: String = str((players_db.get(third_pid, {}) as Dictionary).get("pos", ""))
-			if third_pid != "" and third_pid != first_touch_pid and third_pos == "L" and not nearest.has(third_pid):
-				nearest.append(third_pid)
+	# 리베로는 전위 오버핸드 제한(19.3.1.4) 때문에 이단 연결 후보에서 제외
 	if not nearest.is_empty():
 		return nearest[randi() % nearest.size()]
+	for pid in court_ids:
+		if pid != first_touch_pid and str((players_db.get(pid, {}) as Dictionary).get("pos", "")) != "L":
+			return pid
 	for pid in court_ids:
 		if pid != first_touch_pid:
 			return pid

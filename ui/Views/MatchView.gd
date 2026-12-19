@@ -82,6 +82,7 @@ var _sub_warning_label: Label = Label.new()
 var _sub_starters_vbox: VBoxContainer = VBoxContainer.new()
 var _sub_bench_vbox: VBoxContainer = VBoxContainer.new()
 var _selected_sub_slot: int = 0
+var _sub_locked_until_rally: bool = false  # 교체 연속 요청 금지(15.2): 다음 랠리 완료까지 잠금
 
 # 선수 클릭 인스펙터 패널
 var _inspector_panel: PanelContainer = PanelContainer.new()
@@ -1012,6 +1013,7 @@ func _connect_signals() -> void:
 				_populate_inspector(_inspected_pid, "")
 	)
 	director.engine.rally_scored.connect(func(_winner: String, _h: int, _a: int, reason: String) -> void:
+		_sub_locked_until_rally = false
 		_ticker_label.text = reason
 		_check_opponent_weak_blocker_advice()
 		if _coach_timer > 0.0 and not _is_active_advice_still_valid():
@@ -1023,6 +1025,7 @@ func _connect_signals() -> void:
 				_populate_inspector(_inspected_pid, "")
 	)
 	director.engine.set_finished.connect(func(s_num: int, winner: String, _hs: int, _as: int) -> void:
+		_sub_locked_until_rally = false
 		_dismiss_coach_advice()
 		_ticker_label.text = "제 %d세트 종료! (%s 승리)" % [s_num, _home_club_name if winner == "home" else _away_club_name]
 		_play_sfx("play_whistle")
@@ -1353,6 +1356,9 @@ func _execute_timeout_instruction(instr_id: String) -> void:
 
 
 func _open_sub_drawer() -> void:
+	if _sub_locked_until_rally and not _return_to_intermission:
+		_ticker_label.text = "교체 요청은 다음 랠리가 끝난 뒤에 다시 할 수 있습니다. (규칙 15.2)"
+		return
 	_coach_panel.visible = false
 	_was_paused_before_modal = _is_paused
 	_set_match_speed(0.0)
@@ -1524,12 +1530,13 @@ func _refresh_sub_drawer() -> void:
 	for bid in rot.bench_ids:
 		var bp: Dictionary = e.players_db.get(bid, {}) as Dictionary
 		var pos_str: String = str(bp.get("pos", "OH"))
-		var is_lib: bool = (pos_str == "L")
+		var is_lib: bool = (bid == rot.libero_id)  # 무제한 교체는 지정 리베로만 (19.3.2)
+		var lib_front_blocked: bool = (pos_str == "L" and _selected_sub_slot in [0, 1, 2, 3])  # 리베로 서브·전위 금지
 		var is_same_pos: bool = (pos_str == sel_pos and sel_pos != "")
 		var b_stam: float = float(bp.get("stamina", 100.0))
 		var b_traits: Array = bp.get("traits", []) as Array
 		var has_op: bool = ("onepoint_server" in b_traits) or ("trait_onepoint_server" in b_traits)
-		var blocked: bool = (not is_lib and rot.subs_used_this_set >= rot.max_subs_per_set)
+		var blocked: bool = lib_front_blocked or (not is_lib and rot.subs_used_this_set >= rot.max_subs_per_set)
 
 		var card: PanelContainer = PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1573,6 +1580,13 @@ func _refresh_sub_drawer() -> void:
 			sp_lbl.add_theme_font_size_override("font_size", 7)
 			sp_lbl.add_theme_color_override("font_color", Color("#15803D"))
 			top_r.add_child(sp_lbl)
+		if lib_front_blocked:
+			var lib_lbl: Label = Label.new()
+			lib_lbl.text = "후위만"
+			lib_lbl.add_theme_font_override("font", _font_bold)
+			lib_lbl.add_theme_font_size_override("font_size", 7)
+			lib_lbl.add_theme_color_override("font_color", Color("#DC2626"))
+			top_r.add_child(lib_lbl)
 		if is_lib:
 			var lib_lbl: Label = Label.new()
 			lib_lbl.text = "∞무제한"
@@ -1633,17 +1647,26 @@ func _refresh_sub_drawer() -> void:
 		in_btn.disabled = blocked
 		ThemePreset.apply_segment_button_theme(in_btn, preset, not blocked, Color("#059669"), false)
 		var bench_pid: String = bid
+		var bench_is_designated_libero: bool = is_lib
 		in_btn.pressed.connect(func() -> void:
+			var subs_before: int = rot.subs_used_this_set
 			var res: Dictionary = rot.substitute_one_to_one(e.players_db, _selected_sub_slot, bench_pid)
 			var msg_txt: String = str(res.get("message", ""))
 			_ticker_label.text = msg_txt
 			if bool(res.get("ok", false)):
+				if _return_to_intermission:
+					rot.subs_used_this_set = subs_before  # 세트 사이 라인업 변경은 교체 횟수 미차감
+				elif not bench_is_designated_libero and rot.subs_used_this_set == subs_before:
+					rot.subs_used_this_set = subs_before + 1  # 벤치 L 등 미차감된 일반 교체 보정
 				_play_sfx("play_click")
 				court_renderer.trigger_cutin("SUBSTITUTION!", msg_txt, Color("#10B981"), 0.85)
 				court_renderer.trigger_coach_callout("선수 교체 투입! 분위기 바꿔보자!", "shout", 1.7)
 			_refresh_tactic_buttons()
 			_refresh_sub_drawer()
 			court_renderer.queue_redraw()
+			if bool(res.get("ok", false)) and not _return_to_intermission:
+				_sub_locked_until_rally = true  # 교체 연속 요청 금지(15.2)
+				_close_overlays()
 		)
 		row.add_child(in_btn)
 
