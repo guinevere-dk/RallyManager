@@ -42,6 +42,10 @@ var _account_toast: Label = Label.new()
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if ResourceLoader.exists("res://ui/theme/rally_pixel_theme.tres"):
+		var t_res: Resource = ResourceLoader.load("res://ui/theme/rally_pixel_theme.tres")
+		if t_res is Theme:
+			theme = t_res as Theme
 	_build_ui()
 	_refresh_locale_texts()
 	_refresh_continue_button()
@@ -146,16 +150,16 @@ func _build_ui() -> void:
 	stage.add_child(_main_menu_box)
 
 	_btn_continue.text = "이어하기"
+	_btn_continue.theme_type_variation = &"PrimaryCTA"
 	InputHandler.ensure_touch_target(_btn_continue, 212.0, 38.0)
-	_btn_continue.add_theme_font_size_override("font_size", 9)
-	ThemePreset.apply_button_theme(_btn_continue, preset, true, true, false)
+	_btn_continue.add_theme_font_size_override("font_size", 10)
 	_btn_continue.pressed.connect(_on_continue_pressed)
 	_main_menu_box.add_child(_btn_continue)
 
-	_btn_new_career.text = "새 커리어 시작 (구단 창단)"
+	_btn_new_career.text = "새 커리어 시작"
+	_btn_new_career.theme_type_variation = &"Button"
 	InputHandler.ensure_touch_target(_btn_new_career, 212.0, 30.0)
 	_btn_new_career.add_theme_font_size_override("font_size", 8)
-	ThemePreset.apply_button_theme(_btn_new_career, preset, false, false, false)
 	_btn_new_career.pressed.connect(_open_scenario_selector)
 	_main_menu_box.add_child(_btn_new_career)
 
@@ -168,10 +172,10 @@ func _build_ui() -> void:
 	_util_row = util_row
 	stage.add_child(util_row)
 
-	_btn_settings.text = "환경 설정"
+	_btn_settings.text = "설정"
+	_btn_settings.theme_type_variation = &"SubtleButton"
 	InputHandler.ensure_touch_target(_btn_settings, 148.0, 24.0)
 	_btn_settings.add_theme_font_size_override("font_size", 8)
-	ThemePreset.apply_header_button_theme(_btn_settings, preset, false)
 	_btn_settings.pressed.connect(func() -> void:
 		var snd: Object = get_node_or_null("/root/SoundManager")
 		if snd != null:
@@ -531,13 +535,13 @@ func _refresh_continue_button() -> void:
 				w_n,
 				rec_txt
 			]
-			ThemePreset.apply_button_theme(_btn_continue, preset, true, true, false)
-			ThemePreset.apply_button_theme(_btn_new_career, preset, false, false, false)
+			_btn_continue.theme_type_variation = &"PrimaryCTA"
+			_btn_new_career.theme_type_variation = &"Button"
 			return
 	_btn_continue.disabled = true
 	_btn_continue.text = _tr("continue_none", "이어하기 (저장된 커리어 없음)")
-	ThemePreset.apply_button_theme(_btn_continue, preset, false, false, false)
-	ThemePreset.apply_button_theme(_btn_new_career, preset, true, true, false)
+	_btn_continue.theme_type_variation = &"SubtleButton"
+	_btn_new_career.theme_type_variation = &"PrimaryCTA"
 
 
 func _open_scenario_selector() -> void:

@@ -183,6 +183,9 @@ func _build_ui() -> void:
 	_scene_canvas.size = Vector2(640.0, 360.0)
 	_scene_canvas.starter_clicked.connect(_on_starter_clicked)
 	_scene_canvas.bench_clicked.connect(_on_bench_clicked)
+	_scene_canvas.detail_requested.connect(func(pd: Dictionary) -> void:
+		_detail_modal.open_player(pd, false)
+	)
 	_scene_canvas.opponent_clicked.connect(_on_opponent_clicked)
 	_scene_canvas.empty_clicked.connect(_on_empty_clicked)
 	stage.add_child(_scene_canvas)
@@ -373,19 +376,19 @@ func _refresh_locker() -> void:
 			"vis": team_visuals.get(bid, CourtRenderer.resolve_player_visual(bp))
 		})
 
-	var status_msg: String = "터치=교체 선택 · 재터치=상세"
+	var status_msg: String = ""
 	var status_mode: String = "idle"
 	if _selected_bench_id != "":
 		var sel_bp: Dictionary = players.get(_selected_bench_id, {}) as Dictionary
-		status_msg = "%s → 선발 터치(교체)/재터치(상세)" % _short_name(str(sel_bp.get("name", "")))
+		status_msg = "%s 선택됨" % _short_name(str(sel_bp.get("name", "")))
 		status_mode = "bench"
 	elif _selected_slot >= 0 and _selected_slot < starters.size():
 		var sel_sp: Dictionary = players.get(str(starters[_selected_slot]), {}) as Dictionary
-		status_msg = "%s → 벤치 터치(교체)/재터치(상세)" % _short_name(str(sel_sp.get("name", "")))
+		status_msg = "%s 선택됨" % _short_name(str(sel_sp.get("name", "")))
 		status_mode = "starter"
 
 	var bench_stride: float = 89.0
-	var visible_w: float = 623.0
+	var visible_w: float = 611.0  # 우측 12px(1280x720 기준 24px) 안전 여백 확보
 	var total_bench_w: float = maxf(visible_w, float(bench_items.size()) * bench_stride)
 	_bench_max_scroll_x = maxf(0.0, total_bench_w - visible_w)
 	_bench_scroll_x = clampf(_bench_scroll_x, 0.0, _bench_max_scroll_x)
@@ -917,6 +920,7 @@ class _KairoGameButton extends Button:
 class _LockerSceneCanvas extends Control:
 	signal starter_clicked(slot_idx: int, player_data: Dictionary)
 	signal bench_clicked(bench_id: String, unavail: int, player_data: Dictionary)
+	signal detail_requested(player_data: Dictionary)
 	signal opponent_clicked(opp_player_data: Dictionary)
 	signal empty_clicked()
 
@@ -957,6 +961,8 @@ class _LockerSceneCanvas extends Control:
 	var _starter_hit_rects: Array[Dictionary] = []
 	var _bench_hit_rects: Array[Dictionary] = []
 	var _opp_hit_rects: Array[Dictionary] = []
+	var _detail_hit_rect: Rect2 = Rect2()
+	var _detail_player: Dictionary = {}
 
 	func _init() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -987,6 +993,11 @@ class _LockerSceneCanvas extends Control:
 		if not hit:
 			return
 
+		if _detail_hit_rect.size.x > 0.0 and _detail_hit_rect.has_point(pt) and not _detail_player.is_empty():
+			detail_requested.emit(_detail_player)
+			accept_event()
+			return
+
 		for i in range(_starter_hit_rects.size() - 1, -1, -1):
 			var sh: Dictionary = _starter_hit_rects[i]
 			var body_r: Rect2 = sh["body_rect"] as Rect2
@@ -1013,6 +1024,8 @@ class _LockerSceneCanvas extends Control:
 
 	func _draw() -> void:
 		_starter_hit_rects.clear()
+		_detail_hit_rect = Rect2()
+		_detail_player = {}
 		_bench_hit_rects.clear()
 		_opp_hit_rects.clear()
 
@@ -1221,9 +1234,8 @@ class _LockerSceneCanvas extends Control:
 		var o_ovr_c: float = float(_data.get("opp_avg_ovr", 72))
 		var bar_w: float = nw - 14.0
 		var h_ratio: float = clampf(h_ovr_c / maxf(1.0, h_ovr_c + o_ovr_c), 0.25, 0.75)
-		draw_rect(Rect2(nx + 7.0, ny + 21.0, bar_w, 4.0), Color("#E11D48"))
-		draw_rect(Rect2(nx + 7.0, ny + 21.0, roundf(bar_w * h_ratio), 4.0), Color("#38BDF8"))
-		draw_string(_font_r, Vector2(nx + 7.0, ny + 34.0), "자석 터치=상대 상세 분석", HORIZONTAL_ALIGNMENT_LEFT, nw - 14.0, FONT_SUB, Color("#94A3B8"))
+		draw_rect(Rect2(nx + 7.0, ny + 24.0, bar_w, 4.0), Color("#E11D48"))
+		draw_rect(Rect2(nx + 7.0, ny + 24.0, roundf(bar_w * h_ratio), 4.0), Color("#22B8CF"))
 
 	func _draw_home_starters() -> void:
 		# 주인공: 우리 팀 선발 6인 (타원 그림자 + 부드러운 1~2px idle 호흡 + 반투명 어두운 유리 이름표 + 흰 글자)
@@ -1255,12 +1267,18 @@ class _LockerSceneCanvas extends Control:
 			var vis: Dictionary = item.get("vis", {}) as Dictionary
 
 			if is_sel:
+				# 3-4: 선택 시안 발광
 				var p_grow: float = roundf(sin(_t * 6.0) * 2.0)
-				_draw_ellipse_fill(Vector2(fx, fy + 1.0), 30.0 + p_grow, 7.5, Color("#F9731655"))
-				draw_arc(Vector2(fx, fy + 1.0), 22.0, 0.0, TAU, 24, Color("#F97316"), 1.5)
+				_draw_ellipse_fill(Vector2(fx, fy + 1.0), 30.0 + p_grow, 7.5, Color("#22B8CF55"))
+				draw_arc(Vector2(fx, fy + 1.0), 22.0, 0.0, TAU, 24, Color("#22B8CF"), 2.0)
 			elif awaiting_swap:
-				var pulse_a: float = 0.45 + 0.30 * sin(_t * 5.0 + float(s_idx))
-				_draw_ellipse_fill(Vector2(fx, fy + 1.0), 26.0, 6.5, Color(0.33, 0.49, 0.62, pulse_a * 0.40))
+				var pulse_a: float = 0.55 + 0.35 * sin(_t * 5.0 + float(s_idx))
+				_draw_ellipse_fill(Vector2(fx, fy + 1.0), 26.0, 6.5, Color(0.13, 0.72, 0.81, pulse_a * 0.40))
+				# 3-4: 교체 가능 화살표 어포던스
+				var sw_y: float = fy - 48.0 + roundf(sin(_t * 7.0 + float(s_idx)) * 2.0)
+				draw_colored_polygon(PackedVector2Array([
+					Vector2(fx - 5.0, sw_y), Vector2(fx + 5.0, sw_y), Vector2(fx, sw_y + 5.0)
+				]), Color(0.13, 0.72, 0.81, pulse_a))
 
 			var j_col: Color = Color("#4F8575") if pos_s == "L" else hp
 			var skin_c: Color = vis.get("skin_col", Color("#F4C49B")) as Color
@@ -1299,12 +1317,20 @@ class _LockerSceneCanvas extends Control:
 			var nh: float = 28.0
 			var nx: float = roundf(fx - 32.0)
 			var ny: float = roundf(fy + 4.0)
-			var tag_bg: Color = Color(0.32, 0.14, 0.05, 0.88) if is_sel else (Color(0.11, 0.21, 0.34, 0.84) if awaiting_swap else Color(0.08, 0.13, 0.21, 0.80))
-			var tag_bd: Color = Color("#F97316") if is_sel else (Color("#7DD3FC") if awaiting_swap else Color(1.0, 1.0, 1.0, 0.22))
+			var tag_bg: Color = Color(0.06, 0.24, 0.32, 0.92) if is_sel else (Color(0.11, 0.21, 0.34, 0.84) if awaiting_swap else Color(0.08, 0.13, 0.21, 0.80))
+			var tag_bd: Color = Color("#22B8CF") if is_sel else (Color("#4DE2F7") if awaiting_swap else Color(1.0, 1.0, 1.0, 0.22))
 
 			_draw_round_rect(Rect2(nx + 1.0, ny + 3.0, nw, nh), 6.0, Color(0.04, 0.06, 0.10, 0.30))
-			_draw_round_rect(Rect2(nx, ny, nw, nh), 6.0, tag_bg, tag_bd, 1.5 if (is_sel or awaiting_swap) else 1.0)
+			_draw_round_rect(Rect2(nx, ny, nw, nh), 6.0, tag_bg, tag_bd, 2.0 if is_sel else (1.5 if awaiting_swap else 1.0))
 			draw_rect(Rect2(nx + 5.0, ny + 1.0, nw - 10.0, 1.0), Color(1.0, 1.0, 1.0, 0.18))
+
+			if is_sel:
+				# 3-4: 선택 카드 우상단 작은 [상세] 버튼
+				var d_rect: Rect2 = Rect2(nx + nw - 26.0, ny - 13.0, 26.0, 12.0)
+				_draw_round_rect(d_rect, 2.0, Color("#101827"), Color("#22B8CF"), 1.0)
+				draw_string(_font_b, Vector2(d_rect.position.x, d_rect.position.y + 9.0), "상세", HORIZONTAL_ALIGNMENT_CENTER, d_rect.size.x, 7, Color("#4DE2F7"))
+				_detail_hit_rect = d_rect
+				_detail_player = item["player"] as Dictionary
 
 			var p_col: Color = POS_COLORS.get(pos_s, Color("#547D9F")) as Color
 			var badge_c: Vector2 = Vector2(roundf(fx - 48.0), ny + 14.0)
@@ -1349,13 +1375,13 @@ class _LockerSceneCanvas extends Control:
 		var hs: Color = _data.get("home_sec", Color("#93C5FD")) as Color
 
 		var count: int = bench_items.size()
-		var stride: float = BENCH_STRIDE if count > 7 else (624.0 / maxf(1.0, float(maxi(count, 7))))
+		var stride: float = BENCH_STRIDE if count > 7 else (612.0 / maxf(1.0, float(maxi(count, 7))))
 		var start_x: float = BENCH_ORIGIN_X if count > 7 else (8.0 + stride * 0.5)
 
 		for idx in range(count):
 			var item: Dictionary = bench_items[idx] as Dictionary
 			var bx: float = roundf(start_x + float(idx) * stride - bench_scroll_x)
-			if bx < -40.0 or bx > 680.0:
+			if bx < -40.0 or bx > 660.0:
 				continue
 
 			var bid: String = str(item.get("pid", ""))
@@ -1368,10 +1394,14 @@ class _LockerSceneCanvas extends Control:
 			var ready_swap: bool = (sel_slot >= 0 and unavail <= 0 and not is_sel)
 
 			if is_sel:
-				_draw_ellipse_fill(Vector2(bx, bench_y + 6.0), 20.0, 5.0, Color("#F97316AA"))
+				_draw_ellipse_fill(Vector2(bx, bench_y + 6.0), 20.0, 5.0, Color("#22B8CFAA"))
 			elif ready_swap:
-				var pa: float = 0.45 + 0.30 * sin(_t * 5.0 + float(idx))
-				_draw_ellipse_fill(Vector2(bx, bench_y + 6.0), 19.0, 4.5, Color(0.33, 0.55, 0.72, pa * 0.55))
+				var pa: float = 0.55 + 0.35 * sin(_t * 5.0 + float(idx))
+				_draw_ellipse_fill(Vector2(bx, bench_y + 6.0), 19.0, 4.5, Color(0.13, 0.72, 0.81, pa * 0.50))
+				var b_ay: float = 248.0 + roundf(sin(_t * 7.0 + float(idx)) * 2.0)
+				draw_colored_polygon(PackedVector2Array([
+					Vector2(bx - 4.0, b_ay + 5.0), Vector2(bx + 4.0, b_ay + 5.0), Vector2(bx, b_ay)
+				]), Color(0.13, 0.72, 0.81, pa))
 			else:
 				_draw_ellipse_fill(Vector2(bx, bench_y + 6.0), 16.0, 4.2, Color(0.11, 0.07, 0.04, 0.38))
 
@@ -1413,15 +1443,20 @@ class _LockerSceneCanvas extends Control:
 				var ay: float = 248.0 + roundf(sin(_t * 8.0) * 2.0)
 				draw_colored_polygon(PackedVector2Array([
 					Vector2(bx - 5.0, ay), Vector2(bx + 5.0, ay), Vector2(bx, ay + 5.0)
-				]), Color("#F59E0B"))
+				]), Color("#22B8CF"))
+				var bd_rect: Rect2 = Rect2(bx + 4.0, 256.0, 26.0, 12.0)
+				_draw_round_rect(bd_rect, 2.0, Color("#101827"), Color("#22B8CF"), 1.0)
+				draw_string(_font_b, Vector2(bd_rect.position.x, bd_rect.position.y + 9.0), "상세", HORIZONTAL_ALIGNMENT_CENTER, bd_rect.size.x, 7, Color("#4DE2F7"))
+				_detail_hit_rect = bd_rect
+				_detail_player = item["player"] as Dictionary
 
-			# 반투명 어두운 벤치 명찰 (흰/베이지 박스 제거 -> 반투명 짙은 슬레이트 + 흰 글자)
+			# 반투명 어두운 벤치 명찰 (시안 선택 강조)
 			var tw: float = 60.0
 			var th: float = 24.0
 			var tx: float = roundf(bx - 16.0)
 			var ty: float = 294.0
-			var t_bg: Color = Color(0.32, 0.14, 0.05, 0.86) if is_sel else (Color(0.11, 0.21, 0.34, 0.80) if ready_swap else Color(0.09, 0.13, 0.21, 0.74))
-			var t_bd: Color = Color("#F97316") if is_sel else (Color("#7DD3FC") if ready_swap else Color(1.0, 1.0, 1.0, 0.18))
+			var t_bg: Color = Color(0.06, 0.24, 0.32, 0.90) if is_sel else (Color(0.11, 0.21, 0.34, 0.80) if ready_swap else Color(0.09, 0.13, 0.21, 0.74))
+			var t_bd: Color = Color("#22B8CF") if is_sel else (Color("#4DE2F7") if ready_swap else Color(1.0, 1.0, 1.0, 0.18))
 			_draw_round_rect(Rect2(tx + 1.0, ty + 2.0, tw, th), 5.0, Color(0.04, 0.06, 0.10, 0.30))
 			_draw_round_rect(Rect2(tx, ty, tw, th), 5.0, t_bg, t_bd, 1.5 if (is_sel or ready_swap) else 1.0)
 			draw_rect(Rect2(tx + 5.0, ty + 1.0, tw - 10.0, 1.0), Color(1.0, 1.0, 1.0, 0.16))
@@ -1456,8 +1491,8 @@ class _LockerSceneCanvas extends Control:
 				draw_rect(Rect2(4.0, 272.0, 16.0, 20.0), Color("#2F4866D8"))
 				draw_string(_font_px, Vector2(4.0, 286.0), "◀", HORIZONTAL_ALIGNMENT_CENTER, 16.0, FONT_SUB, Color("#F8FAFC"))
 			if bench_scroll_x < max_sc - 2.0:
-				draw_rect(Rect2(620.0, 272.0, 16.0, 20.0), Color("#2F4866D8"))
-				draw_string(_font_px, Vector2(620.0, 286.0), "▶", HORIZONTAL_ALIGNMENT_CENTER, 16.0, FONT_SUB, Color("#F8FAFC"))
+				draw_rect(Rect2(608.0, 272.0, 16.0, 20.0), Color("#2F4866D8"))
+				draw_string(_font_px, Vector2(608.0, 286.0), "▶", HORIZONTAL_ALIGNMENT_CENTER, 16.0, FONT_SUB, Color("#F8FAFC"))
 
 	func _draw_vignette() -> void:
 		# 화면 가장자리 비네팅 (중앙 선발 6인과 경기 출전 CTA로 시선 집중)
@@ -1476,14 +1511,15 @@ class _LockerSceneCanvas extends Control:
 		draw_rect(Rect2(0.0, 324.0, 640.0, 36.0), Color("#0B1528"))
 		draw_rect(Rect2(0.0, 324.0, 640.0, 2.0), Color("#38BDF8"))
 
-		# 좌측 차분한 보조 안내 바 (둥근 반투명 다크 바)
+		# 선택 중일 때만 간결한 상태 필 표시 (상시 텍스트 힌트 제거)
 		var mode: String = str(_data.get("status_mode", "idle"))
-		var msg: String = str(_data.get("status_msg", "터치=교체 선택 · 재터치=상세"))
-		var box_bg: Color = Color(0.09, 0.15, 0.24, 0.75) if mode == "idle" else Color(0.14, 0.24, 0.38, 0.88)
-		var box_bd: Color = Color("#F59E0B") if mode != "idle" else Color(1.0, 1.0, 1.0, 0.16)
-		_draw_round_rect(Rect2(8.0, 332.0, 200.0, BTN_SUB_H), 8.0, box_bg, box_bd, 1.0)
-		draw_circle(Vector2(18.0, 344.0), 2.5, Color("#F59E0B") if mode != "idle" else Color("#94A3B8"))
-		draw_string(_font_r, Vector2(26.0, 348.0), msg, HORIZONTAL_ALIGNMENT_LEFT, 174.0, FONT_SUB, Color("#E2E8F0"))
+		var msg: String = str(_data.get("status_msg", ""))
+		if mode != "idle" and msg != "":
+			var box_bg: Color = Color(0.08, 0.18, 0.28, 0.90)
+			var box_bd: Color = Color("#22B8CF")
+			_draw_round_rect(Rect2(8.0, 332.0, 168.0, BTN_SUB_H), 4.0, box_bg, box_bd, 1.0)
+			draw_circle(Vector2(18.0, 344.0), 2.5, Color("#22B8CF"))
+			draw_string(_font_b, Vector2(26.0, 348.0), msg, HORIZONTAL_ALIGNMENT_LEFT, 142.0, FONT_SUB, Color("#F1F5F9"))
 
 
 

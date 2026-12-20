@@ -200,6 +200,7 @@ var _disp_away_score: int = 0
 var _disp_home_sets: int = 0
 var _disp_away_sets: int = 0
 var _disp_set_num: int = 1
+var _rally_hit_count: int = 0
 
 
 func sync_scoreboard(h_sc: int, a_sc: int, h_sets: int, a_sets: int, set_n: int) -> void:
@@ -1452,6 +1453,12 @@ func _play_beat(beat: Dictionary) -> void:
 	var ch: String = str(beat.get("channel", "offense"))
 
 	if b_type == "serve" or b_type == "score":
+		if b_type == "serve":
+			_rally_hit_count = 1
+		else:
+			_rally_hit_count = 0
+	elif b_type == "receive" or b_type == "set" or b_type == "spike" or b_type == "block" or b_type == "cover":
+		_rally_hit_count += 1
 		# 새 랠리/득점 시 이전 말풍선 즉시 제거 (오픈 토스가 다음 서브까지 남는 문제)
 		_callouts = {"home": {}, "away": {}}
 	if b_type == "serve":
@@ -2130,12 +2137,13 @@ func _draw() -> void:
 		)
 	draw_set_transform(shake_offset, 0.0, Vector2.ONE)
 	_draw_arena_backdrop(char_style)
-	_draw_stadium_scoreboard()
 	_draw_arena_ad_boards()
 	_draw_court_surface(char_style)
 	_draw_impact_ring(char_style)
 	_draw_players_and_net(char_style)
+	_draw_stadium_scoreboard()
 	if not _timeout_active:
+		_draw_player_nameplates()
 		_draw_dig_fx()
 		_draw_serve_routine_fx()
 		_draw_ball_and_trajectory(char_style)
@@ -2584,9 +2592,9 @@ func _draw_single_player(
 		draw_rect(Rect2(base_pos.x - 7.0, base_pos.y + 3.0, 14.0, 2.0), Color("#1E293BCC"))
 		draw_rect(Rect2(base_pos.x - 7.0, base_pos.y + 3.0, 14.0 * stam_ratio, 2.0), stam_col)
 
-		# Y-정렬 패스 내부에서 이름표를 즉시 그려 아래쪽 캐릭터가 위쪽 캐릭터의 이름표를 자연스럽게 가림
+		# 이름표는 Y-정렬 패스 중 수집 후 _draw_player_nameplates()에서 겹침 회피 솔버로 일괄 렌더
 		if not (_timeout_active and team == "away"):
-			_draw_inline_player_nameplate(team, role, str(pdata.get("name", pid)), base_pos, jump_h)
+			_draw_inline_player_nameplate(team, role, str(pdata.get("name", pid)), base_pos, jump_h, pid)
 
 		# 4종 픽셀 상태 아이콘 (탈진 / 흔들림 / 블록약점 / 목적타)
 		_draw_sd_status_icons(sd_pos, base_pos, stamina, shake, weak_blk, is_target)
@@ -2862,99 +2870,123 @@ func _short_player_name(raw_name: String) -> String:
 	return s.substr(0, 4)
 
 
-func _draw_inline_player_nameplate(team: String, role: String, raw_name: String, base_pos: Vector2, jump_h: float) -> void:
+func _draw_inline_player_nameplate(team: String, role: String, raw_name: String, base_pos: Vector2, _jump_h: float, pid: String = "") -> void:
 	var sname: String = _short_player_name(raw_name)
-	var full_txt: String = "%s %s" % [role, sname] if sname != "" else role
-	var accent: Color = Color("#38BDF8") if team == "home" else Color("#FB7185")
-	var f_sz: int = 7
-
-	var txt_sz: Vector2 = font_bold.get_string_size(full_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, f_sz)
-	var pill_w: float = txt_sz.x + 7.0
-	var pill_h: float = 10.0
-	var candidates: Array[Vector2] = [
-		Vector2(base_pos.x, base_pos.y + 6.0),
-		Vector2(base_pos.x, base_pos.y + 15.5),
-		Vector2(base_pos.x, base_pos.y - jump_h - 33.0)
-	]
-	var chosen_rect: Rect2 = Rect2()
-	var found_free: bool = false
-	for pt in candidates:
-		var cx: float = clampf(pt.x, 12.0 + pill_w * 0.5, 628.0 - pill_w * 0.5)
-		var cy: float = clampf(pt.y, 48.0, 282.0)
-		var cand: Rect2 = Rect2(cx - pill_w * 0.5, cy, pill_w, pill_h)
-		var hits: bool = false
-		for pr in _placed_nameplates:
-			if cand.intersects(pr):
-				hits = true
-				break
-		if not hits:
-			chosen_rect = cand
-			found_free = true
-			break
-
-	var draw_txt: String = full_txt
-	if not found_free:
-		draw_txt = role
-		var r_sz: Vector2 = font_bold.get_string_size(draw_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, f_sz)
-		var rw: float = r_sz.x + 6.0
-		var rx: float = clampf(base_pos.x, 12.0 + rw * 0.5, 628.0 - rw * 0.5)
-		var ry: float = clampf(base_pos.y + 6.0, 48.0, 282.0)
-		chosen_rect = Rect2(rx - rw * 0.5, ry, rw, pill_h)
-		for pr in _placed_nameplates:
-			if chosen_rect.intersects(pr):
-				chosen_rect.position.y = clampf(base_pos.y - jump_h - 33.0, 48.0, 282.0)
-				break
-
-	_placed_nameplates.append(chosen_rect)
-	draw_rect(chosen_rect, Color(0.06, 0.10, 0.19, 0.86))
-	draw_rect(Rect2(chosen_rect.position.x, chosen_rect.position.y, 2.0, chosen_rect.size.y), accent)
-	draw_string(font_bold, Vector2(chosen_rect.position.x + 4.0, chosen_rect.position.y + 8.0), draw_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, f_sz, Color("#F8FAFC"))
+	var draw_txt: String = sname if sname != "" else role
+	var f_sz: int = 6
+	var txt_sz: Vector2 = font_bold.get_string_size(draw_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, f_sz)
+	var pill_w: float = txt_sz.x + 9.0
+	var pill_h: float = 9.0
+	var rx: float = clampf(base_pos.x - pill_w * 0.5, 10.0, 630.0 - pill_w)
+	var ry: float = clampf(base_pos.y + 5.5, 82.0, 276.0)
+	_nameplate_items.append({
+		"pid": pid,
+		"team": team,
+		"role": role,
+		"text": draw_txt,
+		"rect": Rect2(rx, ry, pill_w, pill_h),
+		"active": false,
+		"alpha": NameplateOverlapSolver.NORMAL_ALPHA
+	})
 
 
 func _draw_player_nameplates() -> void:
-	# 하위 호환용 스텁 (현재는 _draw_single_player Y-정렬 패스 내부에서 즉시 렌더)
-	pass
+	if _nameplate_items.is_empty():
+		return
+	var active_pid: String = str(_active_beat.get("actor", "")) if _choreography_active else ""
+	NameplateOverlapSolver.resolve_rect_overlaps(_nameplate_items, active_pid, selected_player_id, 82.0, 278.0)
+
+	# 일반 이름표 먼저, 활성(공 터치/선택) 이름표는 최상단에 그려 가시성 보장
+	for pass_idx in range(2):
+		var want_active: bool = (pass_idx == 1)
+		for item in _nameplate_items:
+			var is_act: bool = bool(item.get("active", false))
+			if is_act != want_active:
+				continue
+			var r: Rect2 = item["rect"] as Rect2
+			var role: String = str(item.get("role", "OH"))
+			var txt: String = str(item.get("text", role))
+			var alpha: float = float(item.get("alpha", NameplateOverlapSolver.NORMAL_ALPHA))
+			var dot_col: Color = LockerHubFormatter.get_position_color(role)
+			var team: String = str(item.get("team", "home"))
+			var rim_col: Color = Color("#F5B731") if (str(item.get("pid", "")) == selected_player_id and selected_player_id != "") else (
+				Color("#22B8CF") if is_act else Color(0.12, 0.09, 0.14, 0.65 * alpha)
+			)
+			var bg_a: float = 0.94 if is_act else 0.56
+			draw_rect(r, Color(0.06, 0.09, 0.15, bg_a))
+			draw_rect(r, rim_col, false, 1.0)
+			# 포지션 컬러 점 (2.5px 픽셀 도트)
+			draw_rect(Rect2(r.position.x + 2.5, r.position.y + 3.0, 3.0, 3.0), dot_col)
+			var txt_col: Color = Color(0.95, 0.96, 0.98, alpha) if not is_act else (Color("#FFFFFF") if team == "home" else Color("#FFE4E6"))
+			draw_string(font_bold, Vector2(r.position.x + 7.0, r.position.y + 7.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, txt_col)
 
 
 func _draw_stadium_scoreboard() -> void:
-	# 상단 벽면 정중앙(x=320 대칭)에 콤팩트 LED 전광판 배치
-	var bw: float = 128.0
-	var bh: float = 38.0
+	# 상단 벽면 정중앙 ArenaMomentumBoard (네트 안테나에 가리지 않도록 _draw_players_and_net 이후 렌더)
+	var bw: float = 152.0
+	var bh: float = 34.0
 	var bx: float = CENTER_X - bw * 0.5
 	var by: float = 40.0
+	# 네트가 보드 하단 안쪽으로 들어와 보이면 시인성이 떨어지므로 불투명 프레임 강조
 	var board_rect: Rect2 = Rect2(bx, by, bw, bh)
-	draw_rect(board_rect, Color("#070D19"))
-	draw_rect(board_rect, Color("#475569"), false, 1.5)
-	draw_rect(Rect2(bx + 2.0, by + 2.0, bw - 4.0, 9.0), Color("#13233F"))
-	draw_rect(Rect2(bx + 2.0, by + 12.0, 3.0, bh - 14.0), Color("#38BDF8"))
-	draw_rect(Rect2(bx + bw - 5.0, by + 12.0, 3.0, bh - 14.0), Color("#FB7185"))
+	draw_rect(board_rect, Color("#0A1220"))
+	draw_rect(board_rect, Color("#1E1624"), false, 2.0)
+	draw_rect(Rect2(bx + 2.0, by + 2.0, bw - 4.0, 8.0), Color("#162540"))
+	draw_rect(Rect2(bx + 2.0, by + 11.0, 3.0, bh - 13.0), Color("#22B8CF"))
+	draw_rect(Rect2(bx + bw - 5.0, by + 11.0, 3.0, bh - 13.0), Color("#E04848"))
 
 	var set_n: int = _disp_set_num
 	var h_sc: int = _disp_home_score
 	var a_sc: int = _disp_away_score
 	var h_sets: int = _disp_home_sets
 	var a_sets: int = _disp_away_sets
+	var target_pts: int = 15 if set_n >= 5 else 25
 
-	var hdr_txt: String = "SET %d · RALLY ARENA" % set_n
-	var hdr_w: float = font_bold.get_string_size(hdr_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 6).x
-	draw_string(font_bold, Vector2(CENTER_X - hdr_w * 0.5, by + 9.0), hdr_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color("#38BDF8"))
-	var hm_lbl: String = "HM(%d)" % h_sets
-	var aw_lbl: String = "(%d)AW" % a_sets
-	var aw_lbl_w: float = font_bold.get_string_size(aw_lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 6).x
-	draw_string(font_bold, Vector2(bx + 8.0, by + 20.0), hm_lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color("#93C5FD"))
-	draw_string(font_bold, Vector2(bx + bw - 8.0 - aw_lbl_w, by + 20.0), aw_lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color("#FDA4AF"))
+	var sub_txt: String = "SET %d · LIVE MOMENTUM" % set_n
+	var main_txt: String = "RALLY ARENA"
+	var main_col: Color = Color("#4DE2F7")
 
-	var h_txt: String = "%02d" % h_sc
-	var a_txt: String = "%02d" % a_sc
-	var col_txt: String = ":"
-	var h_w: float = _broadcast_font.get_string_size(h_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-	var a_w: float = _broadcast_font.get_string_size(a_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-	var col_w: float = _broadcast_font.get_string_size(col_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-	var left_center: float = (bx + 6.0 + CENTER_X - 4.0) * 0.5
-	var right_center: float = (CENTER_X + 4.0 + bx + bw - 6.0) * 0.5
-	draw_string(_broadcast_font, Vector2(left_center - h_w * 0.5, by + 33.5), h_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#FACC15"))
-	draw_string(_broadcast_font, Vector2(CENTER_X - col_w * 0.5, by + 32.5), col_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#94A3B8"))
-	draw_string(_broadcast_font, Vector2(right_center - a_w * 0.5, by + 33.5), a_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#FACC15"))
+	var is_deuce: bool = (h_sc >= target_pts - 1 and a_sc >= target_pts - 1 and h_sc == a_sc)
+	var h_sp: bool = (h_sc >= target_pts - 1 and h_sc > a_sc)
+	var a_sp: bool = (a_sc >= target_pts - 1 and a_sc > h_sc)
+	var h_streak: int = engine.home_streak if engine != null else 0
+	var a_streak: int = engine.away_streak if engine != null else 0
+
+	if (h_sp and h_sets >= 2) or (a_sp and a_sets >= 2):
+		main_txt = "MATCH POINT!"
+		main_col = Color("#F5B731")
+		sub_txt = "%s CHANCE · SET %d" % [("HOME" if h_sp else "AWAY"), set_n]
+	elif h_sp or a_sp:
+		main_txt = "SET POINT!"
+		main_col = Color("#F9691A")
+		sub_txt = "%s CHANCE · SET %d" % [("HOME" if h_sp else "AWAY"), set_n]
+	elif is_deuce:
+		main_txt = "DEUCE!"
+		main_col = Color("#F5B731")
+		sub_txt = "2점 차 승부 · SET %d" % set_n
+	elif h_streak >= 3:
+		main_txt = "HOME +%d RUN!" % h_streak
+		main_col = Color("#4DE2F7")
+		sub_txt = "연속 득점 흐름!"
+	elif a_streak >= 3:
+		main_txt = "AWAY +%d RUN!" % a_streak
+		main_col = Color("#F26D6D")
+		sub_txt = "상대 연속 득점 주의"
+	elif _rally_hit_count >= 2:
+		main_txt = "RALLY %d" % _rally_hit_count
+		main_col = Color("#54D98C") if _rally_hit_count >= 5 else Color("#F1F5F9")
+		sub_txt = "LIVE EXCHANGE · SET %d" % set_n
+	elif h_streak == 2:
+		main_txt = "HOME +2"
+		main_col = Color("#4DE2F7")
+	elif a_streak == 2:
+		main_txt = "AWAY +2"
+		main_col = Color("#F26D6D")
+
+	var sub_w: float = font_bold.get_string_size(sub_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 6).x
+	draw_string(font_bold, Vector2(CENTER_X - sub_w * 0.5, by + 8.5), sub_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color("#94A3B8"))
+	var main_w: float = _broadcast_font.get_string_size(main_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	draw_string(_broadcast_font, Vector2(CENTER_X - main_w * 0.5, by + 26.5), main_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, main_col)
 
 
 func _ensure_ad_banner_textures() -> void:

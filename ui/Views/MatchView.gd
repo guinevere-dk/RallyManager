@@ -60,6 +60,8 @@ var _btn_sub: Button = Button.new()
 
 # FM 비차단형 터치라인 수석코치 조언 배너
 var _coach_panel: PanelContainer = PanelContainer.new()
+var _coach_tween: Tween = null
+var _coach_shown: bool = false
 var _coach_portrait: SdPortrait = null
 var _coach_badge_label: Label = Label.new()
 var _coach_msg_label: Label = Label.new()
@@ -115,6 +117,10 @@ var _skip_match_btn: Button = Button.new()
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if ResourceLoader.exists("res://ui/theme/rally_pixel_theme.tres"):
+		var t_res: Resource = ResourceLoader.load("res://ui/theme/rally_pixel_theme.tres")
+		if t_res is Theme:
+			theme = t_res as Theme
 
 	add_child(court_renderer)
 	add_child(director)
@@ -182,19 +188,19 @@ func _process(delta: float) -> void:
 			_dismiss_coach_advice()
 			return
 		if _is_any_modal_open():
-			if _coach_panel.visible:
-				_coach_panel.visible = false
+			if _coach_shown:
+				_set_coach_panel_shown(false)
 			return
-		if not _coach_panel.visible:
-			_coach_panel.visible = true
+		if not _coach_shown:
+			_set_coach_panel_shown(true)
 		if not _is_paused:
 			var spd_mul: float = maxf(1.0, director.playback_speed)
 			_coach_timer -= delta * spd_mul
 			_coach_progress.value = maxf(0.0, _coach_timer)
 			if _coach_timer <= 0.0:
 				_dismiss_coach_advice()
-	elif _coach_panel.visible:
-		_coach_panel.visible = false
+	elif _coach_shown:
+		_set_coach_panel_shown(false)
 
 
 func _build_ui_layout() -> void:
@@ -202,7 +208,7 @@ func _build_ui_layout() -> void:
 	_top_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_top_panel.offset_left = 8.0
 	_top_panel.offset_top = 4.0
-	_top_panel.offset_right = 224.0
+	_top_panel.offset_right = 240.0
 	_top_panel.offset_bottom = 44.0
 	var bug_sb: StyleBoxFlat = ThemePreset.make_dark_hud_style(Color("#0A1326F5"), Color("#2B4268"), 5)
 	bug_sb.border_width_bottom = 2
@@ -368,11 +374,11 @@ func _build_ui_layout() -> void:
 	_buff_badge_lbl.add_theme_stylebox_override("normal", ThemePreset.make_tag_style(Color("#9A3412"), Color("#FB923C"), 3))
 	add_child(_buff_badge_lbl)
 
-	# 1-B. 우상단 플로팅 배속·스킵·음소거 제어 바 (다크 글래스 방송국 툴바)
+	# 1-B. 우상단 플로팅 배속·스킵·음소거 제어 바 (우측 12px = 1280x720 기준 24px 안전 여백)
 	_ctrl_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_ctrl_panel.offset_left = -282.0
+	_ctrl_panel.offset_left = -286.0
 	_ctrl_panel.offset_top = 4.0
-	_ctrl_panel.offset_right = -8.0
+	_ctrl_panel.offset_right = -12.0
 	_ctrl_panel.offset_bottom = 35.0
 	var ctrl_sb: StyleBoxFlat = ThemePreset.make_dark_hud_style(Color("#0A1326EC"), Color("#263D63"), 5)
 	ctrl_sb.content_margin_left = 4.0
@@ -432,23 +438,25 @@ func _build_ui_layout() -> void:
 	ThemePreset.apply_header_button_theme(_mute_btn, preset, false)
 	ctrl_hbox.add_child(_mute_btn)
 
-	# 2. 대화형 수석코치 조언 카드 (하단 중앙, 다크 브로드캐스트 터치라인 배너)
+	# 2. 대화형 수석코치 조언 배너 (3-2: 상단 중앙 스폰서 LED 영역 슬라이드 오버레이 — 하단 감독/주심 가림 해소)
+	_coach_panel.name = "TopAlertOverlay"
 	_coach_panel.anchor_left = 0.5
 	_coach_panel.anchor_right = 0.5
-	_coach_panel.anchor_top = 1.0
-	_coach_panel.anchor_bottom = 1.0
-	_coach_panel.offset_left = -248.0
-	_coach_panel.offset_right = 248.0
-	_coach_panel.offset_top = -126.0
-	_coach_panel.offset_bottom = -68.0
+	_coach_panel.anchor_top = 0.0
+	_coach_panel.anchor_bottom = 0.0
+	_coach_panel.offset_left = -205.0
+	_coach_panel.offset_right = 205.0
+	_coach_panel.offset_top = -52.0
+	_coach_panel.offset_bottom = -8.0
 	_coach_panel.visible = false
 	_coach_panel.z_index = 20
 	_coach_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	var coach_sb: StyleBoxFlat = ThemePreset.make_dark_hud_style(Color("#0D182BF6"), Color("#38BDF8"), 6)
-	coach_sb.content_margin_left = 10.0
-	coach_sb.content_margin_right = 10.0
-	coach_sb.content_margin_top = 6.0
-	coach_sb.content_margin_bottom = 6.0
+	_coach_panel.theme_type_variation = &"HudPanel"
+	var coach_sb: StyleBoxFlat = ThemePreset.make_dark_hud_style(Color("#0D182BF2"), Color("#22B8CF"), 3)
+	coach_sb.content_margin_left = 8.0
+	coach_sb.content_margin_right = 8.0
+	coach_sb.content_margin_top = 4.0
+	coach_sb.content_margin_bottom = 4.0
 	_coach_panel.add_theme_stylebox_override("panel", coach_sb)
 	add_child(_coach_panel)
 
@@ -456,7 +464,8 @@ func _build_ui_layout() -> void:
 	coach_row.add_theme_constant_override("separation", 8)
 	_coach_panel.add_child(coach_row)
 
-	_coach_portrait = SdPortrait.new(36.0)
+	_coach_portrait = SdPortrait.new(34.0)
+	_coach_portrait.show_bg = false
 	_coach_portrait.configure_coach({"id": "assistant_coach", "name": "수석코치"}, "head")
 	_coach_portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	coach_row.add_child(_coach_portrait)
@@ -503,23 +512,24 @@ func _build_ui_layout() -> void:
 	coach_bot.add_child(_coach_progress)
 
 	_coach_accept_btn.text = "그렇게 하자!" if _is_mobile_ui() else "그렇게 하자! [Tab]"
+	_coach_accept_btn.theme_type_variation = &"PrimaryCTA"
 	InputHandler.ensure_touch_target(_coach_accept_btn, 76.0, 22.0)
 	_coach_accept_btn.add_theme_font_override("font", _font_bold)
 	_coach_accept_btn.add_theme_font_size_override("font_size", 8)
 	_coach_accept_btn.pressed.connect(_on_accept_coach_advice)
-	ThemePreset.apply_button_theme(_coach_accept_btn, preset, true, true, false)
 	coach_bot.add_child(_coach_accept_btn)
 
 	_coach_alt_btn.text = "공격 전환"
+	_coach_alt_btn.theme_type_variation = &"TabActive"
 	_coach_alt_btn.visible = false
 	InputHandler.ensure_touch_target(_coach_alt_btn, 72.0, 22.0)
 	_coach_alt_btn.add_theme_font_override("font", _font_bold)
 	_coach_alt_btn.add_theme_font_size_override("font_size", 8)
 	_coach_alt_btn.pressed.connect(_on_alt_coach_advice)
-	ThemePreset.apply_header_button_theme(_coach_alt_btn, preset, true, Color("#0284C7"))
 	coach_bot.add_child(_coach_alt_btn)
 
 	_coach_dismiss_btn.text = "보류"
+	_coach_dismiss_btn.theme_type_variation = &"SubtleButton"
 	InputHandler.ensure_touch_target(_coach_dismiss_btn, 42.0, 22.0)
 	_coach_dismiss_btn.add_theme_font_override("font", _font_bold)
 	_coach_dismiss_btn.add_theme_font_size_override("font_size", 8)
@@ -530,20 +540,19 @@ func _build_ui_layout() -> void:
 		if resume_after and _is_paused and not _is_any_modal_open():
 			_set_match_speed(_last_speed if _last_speed > 0.0 else 1.0)
 	)
-	ThemePreset.apply_ghost_button_theme(_coach_dismiss_btn, preset, true)
 	coach_bot.add_child(_coach_dismiss_btn)
 
-	# 3. 하단 전술 커맨드 덱 (다크 브로드캐스트 콘솔 바)
+	# 3. 하단 전술 커맨드 덱 (우측 12px = 1280x720 기준 24px 안전 여백)
 	_bottom_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_bottom_panel.offset_top = -64.0
+	_bottom_panel.offset_top = -62.0
 	_bottom_panel.offset_bottom = 0.0
 	var bot_sb: StyleBoxFlat = StyleBoxFlat.new()
 	bot_sb.bg_color = Color("#0B1426F5")
 	bot_sb.border_color = Color("#06B6D4")
 	bot_sb.border_width_top = 2
 	bot_sb.content_margin_left = 8.0
-	bot_sb.content_margin_right = 8.0
-	bot_sb.content_margin_top = 5.0
+	bot_sb.content_margin_right = 12.0
+	bot_sb.content_margin_top = 4.0
 	bot_sb.content_margin_bottom = 5.0
 	_bottom_panel.add_theme_stylebox_override("panel", bot_sb)
 	add_child(_bottom_panel)
@@ -578,17 +587,51 @@ func _build_ui_layout() -> void:
 	_hint_label.add_theme_color_override("font_color", Color("#94A3B8"))
 	ticker_hbox.add_child(_hint_label)
 
+	# 3-1: 하단 6버튼 이원화 (좌측 소형 전술 토글 3종 | VSeparator | 우측 굵은 개입 버튼 3종)
 	var btn_hbox: HBoxContainer = HBoxContainer.new()
-	btn_hbox.add_theme_constant_override("separation", 5)
+	btn_hbox.add_theme_constant_override("separation", 6)
 	bot_vbox.add_child(btn_hbox)
 
-	for b in [_btn_serve, _btn_attack, _btn_block, _btn_timeout, _btn_ds, _btn_sub]:
+	var tactic_group: HBoxContainer = HBoxContainer.new()
+	tactic_group.name = "TacticToggleGroup"
+	tactic_group.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tactic_group.size_flags_stretch_ratio = 0.9
+	tactic_group.add_theme_constant_override("separation", 4)
+	btn_hbox.add_child(tactic_group)
+
+	for b in [_btn_serve, _btn_attack, _btn_block]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		InputHandler.ensure_touch_target(b, 48.0, 28.0)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.theme_type_variation = &"SubtleButton"
+		InputHandler.ensure_touch_target(b, 48.0, 22.0)
+		b.add_theme_font_override("font", _font_bold)
+		b.add_theme_font_size_override("font_size", 8)
+		tactic_group.add_child(b)
+
+	var group_div: VSeparator = VSeparator.new()
+	group_div.name = "GroupDivider"
+	group_div.custom_minimum_size = Vector2(2.0, 22.0)
+	group_div.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var div_sb: StyleBoxLine = StyleBoxLine.new()
+	div_sb.color = Color("#354C70")
+	div_sb.thickness = 2
+	div_sb.vertical = true
+	group_div.add_theme_stylebox_override("separator", div_sb)
+	btn_hbox.add_child(group_div)
+
+	var intervention_group: HBoxContainer = HBoxContainer.new()
+	intervention_group.name = "InterventionGroup"
+	intervention_group.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	intervention_group.size_flags_stretch_ratio = 1.3
+	intervention_group.add_theme_constant_override("separation", 5)
+	btn_hbox.add_child(intervention_group)
+
+	for b in [_btn_timeout, _btn_ds, _btn_sub]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		InputHandler.ensure_touch_target(b, 56.0, 26.0)
 		b.add_theme_font_override("font", _font_bold)
 		b.add_theme_font_size_override("font_size", 9)
-		ThemePreset.apply_tactic_button_theme(b, preset, false)
-		btn_hbox.add_child(b)
+		intervention_group.add_child(b)
 
 	_btn_serve.pressed.connect(func() -> void: _cycle_tactic("serve"))
 	_btn_attack.pressed.connect(func() -> void: _cycle_tactic("attack"))
@@ -1105,7 +1148,7 @@ func _on_court_clicked(screen_pos: Vector2) -> void:
 	var e: MatchEngine = director.engine
 	var p: Dictionary = e.players_db.get(pid, {}) as Dictionary
 	if not p.is_empty():
-		_coach_panel.visible = false
+		_set_coach_panel_shown(false)
 		var eff: Dictionary = {}
 		for sk in ["pwr", "tec", "rcv", "dig", "set", "srv", "blk"]:
 			eff[sk] = e.get_effective_stat(pid, sk)
@@ -1189,9 +1232,34 @@ func _check_opponent_weak_blocker_advice() -> void:
 			return
 
 
+func _set_coach_panel_shown(show_flag: bool) -> void:
+	if _coach_shown == show_flag and (_coach_panel.visible == show_flag):
+		return
+	_coach_shown = show_flag
+	if _coach_tween != null and _coach_tween.is_valid():
+		_coach_tween.kill()
+	if show_flag:
+		_coach_panel.visible = true
+		_coach_tween = create_tween()
+		_coach_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_coach_tween.set_parallel(true)
+		_coach_tween.tween_property(_coach_panel, "offset_top", 46.0, 0.22)
+		_coach_tween.tween_property(_coach_panel, "offset_bottom", 90.0, 0.22)
+	else:
+		_coach_tween = create_tween()
+		_coach_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		_coach_tween.set_parallel(true)
+		_coach_tween.tween_property(_coach_panel, "offset_top", -52.0, 0.16)
+		_coach_tween.tween_property(_coach_panel, "offset_bottom", -8.0, 0.16)
+		_coach_tween.chain().tween_callback(func() -> void:
+			if not _coach_shown:
+				_coach_panel.visible = false
+		)
+
+
 func _dismiss_coach_advice() -> void:
 	_coach_timer = 0.0
-	_coach_panel.visible = false
+	_set_coach_panel_shown(false)
 	_active_advice_action = ""
 	_active_advice_meta = {}
 	_coach_alt_btn.visible = false
@@ -1282,7 +1350,7 @@ func _show_coach_advice(badge: String, msg: String, action_id: String, meta: Dic
 		_coach_accept_btn.text = "그렇게 하자!"
 
 	if not _is_any_modal_open():
-		_coach_panel.visible = true
+		_set_coach_panel_shown(true)
 	if _auto_pause_on_advice and not _is_paused and not _is_any_modal_open():
 		_paused_by_advice = true
 		_set_match_speed(0.0)
@@ -1351,7 +1419,7 @@ func _open_timeout_popup() -> void:
 	if director.engine.home_timeouts <= 0:
 		_ticker_label.text = "이번 세트 작전타임(2회)을 모두 소진했습니다."
 		return
-	_coach_panel.visible = false
+	_set_coach_panel_shown(false)
 	_was_paused_before_modal = _is_paused
 	_set_match_speed(0.0)
 	input_handler.overlay_open = true
@@ -1382,7 +1450,7 @@ func _open_sub_drawer() -> void:
 	if _sub_locked_until_rally and not _return_to_intermission:
 		_ticker_label.text = "교체 요청은 다음 랠리가 끝난 뒤에 다시 할 수 있습니다. (규칙 15.2)"
 		return
-	_coach_panel.visible = false
+	_set_coach_panel_shown(false)
 	_was_paused_before_modal = _is_paused
 	_set_match_speed(0.0)
 	input_handler.overlay_open = true
@@ -2205,14 +2273,14 @@ func _refresh_tactic_buttons() -> void:
 	_btn_serve.text = ("%s:%s" % ["서브" if mob else "[Q] 서브", str(labels.get(srv_k, "자동"))])
 	_btn_attack.text = ("%s:%s" % ["공격" if mob else "[W] 공격", str(labels.get(atk_k, "자동"))])
 	_btn_block.text = ("%s:%s" % ["블록" if mob else "[E] 블록", str(labels.get(blk_k, "자동"))])
-	ThemePreset.apply_tactic_button_theme(_btn_serve, preset, srv_k != "auto", Color("#0284C7"))
-	ThemePreset.apply_tactic_button_theme(_btn_attack, preset, atk_k != "auto", Color("#0284C7"))
-	ThemePreset.apply_tactic_button_theme(_btn_block, preset, blk_k != "auto", Color("#0284C7"))
+	_btn_serve.theme_type_variation = &"TabActive" if srv_k != "auto" else &"SubtleButton"
+	_btn_attack.theme_type_variation = &"TabActive" if atk_k != "auto" else &"SubtleButton"
+	_btn_block.theme_type_variation = &"TabActive" if blk_k != "auto" else &"SubtleButton"
 
 	_btn_timeout.text = "작전타임(%d)" % director.engine.home_timeouts
 	_btn_timeout.disabled = (director.engine.home_timeouts <= 0)
 	var urgent_to: bool = (director.engine.home_timeouts > 0 and director.engine.away_streak >= 3)
-	ThemePreset.apply_tactic_button_theme(_btn_timeout, preset, urgent_to, Color("#D97706"))
+	_btn_timeout.theme_type_variation = &"TabActive" if urgent_to else &"Button"
 
 	var rot: RotationManager = director.engine.home_rot
 	var ds_eval: Dictionary = rot.evaluate_double_switch_state(director.engine.players_db)
@@ -2221,8 +2289,9 @@ func _refresh_tactic_buttons() -> void:
 	_btn_ds.text = "%s(%d/6)" % [ds_tag, rot.subs_used_this_set]
 	_btn_ds.disabled = not bool(ds_eval.get("enabled", false))
 	_btn_ds.tooltip_text = str(ds_eval.get("tooltip", ""))
-	ThemePreset.apply_tactic_button_theme(_btn_ds, preset, rot.is_double_switched, Color("#EA580C"))
-	ThemePreset.apply_tactic_button_theme(_btn_sub, preset, false, Color("#0D9488"))
+	var ds_highlight: bool = rot.is_double_switched or bool(ds_eval.get("recommend_now", false))
+	_btn_ds.theme_type_variation = &"PrimaryCTA" if ds_highlight else &"Button"
+	_btn_sub.theme_type_variation = &"Button"
 
 
 func _refresh_speed_buttons() -> void:
