@@ -19,8 +19,8 @@ var _stam_bar: ProgressBar = ProgressBar.new()
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(54.0, 68.0)
-	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	custom_minimum_size = Vector2(58.0, 68.0)
+	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_build_ui()

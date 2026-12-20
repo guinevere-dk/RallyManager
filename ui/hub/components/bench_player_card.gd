@@ -48,10 +48,12 @@ func _build_ui() -> void:
 	info_v.add_child(top_r)
 
 	_pos_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pos_chip.custom_minimum_size = Vector2(14.0, 9.0)
 	_pos_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top_r.add_child(_pos_chip)
 
 	_pos_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pos_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_pos_lbl.add_theme_font_override("font", ThemePreset.create_pixel_font(true))
 	_pos_lbl.add_theme_font_size_override("font_size", 6)
 	_pos_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))

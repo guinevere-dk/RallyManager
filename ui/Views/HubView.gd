@@ -393,8 +393,8 @@ func _build_left_column(main_split: HBoxContainer) -> void:
 	_coach_portrait.name = "CoachNpcSprite"
 	_coach_portrait.show_bg = false
 	_coach_portrait.animate = true
-	_coach_portrait.anchor_left = 0.84
-	_coach_portrait.anchor_right = 0.84
+	_coach_portrait.anchor_left = 0.78
+	_coach_portrait.anchor_right = 0.78
 	_coach_portrait.anchor_top = 0.50
 	_coach_portrait.anchor_bottom = 0.50
 	_coach_portrait.offset_left = -17.0
@@ -516,10 +516,11 @@ func _build_right_column(main_split: HBoxContainer) -> void:
 	_next_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	board_top.add_child(_next_title_lbl)
 
-	_btn_schedule.text = "14R 일정 ▸"
+	_btn_schedule.text = "14R 일정 >"
 	_btn_schedule.theme_type_variation = &"SubtleButton"
-	InputHandler.ensure_touch_target(_btn_schedule, 56.0, 18.0)
+	InputHandler.ensure_touch_target(_btn_schedule, 58.0, 22.0)
 	_btn_schedule.add_theme_font_size_override("font_size", 7)
+	_apply_compact_button_margins(_btn_schedule, "SubtleButton", 5.0, 2.0)
 	_btn_schedule.pressed.connect(_open_schedule_modal)
 	board_top.add_child(_btn_schedule)
 
@@ -548,7 +549,7 @@ func _build_right_column(main_split: HBoxContainer) -> void:
 
 	var ovr_badge: PanelContainer = PanelContainer.new()
 	ovr_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ovr_badge.add_theme_stylebox_override("panel", LockerHubFormatter.make_chip_style(LockerHubFormatter.COL_BG_DEEP, LockerHubFormatter.COL_GOLD, 3.0, 0.0))
+	ovr_badge.add_theme_stylebox_override("panel", LockerHubFormatter.make_chip_style(LockerHubFormatter.COL_BG_DEEP, LockerHubFormatter.COL_GOLD, 4.0, 1.5))
 	opp_row.add_child(ovr_badge)
 
 	_opp_ovr_lbl.add_theme_font_override("font", _font_px)
@@ -630,6 +631,7 @@ func _build_right_column(main_split: HBoxContainer) -> void:
 
 	var cta_v: VBoxContainer = VBoxContainer.new()
 	cta_v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cta_v.offset_bottom = -2.0
 	cta_v.alignment = BoxContainer.ALIGNMENT_CENTER
 	cta_v.add_theme_constant_override("separation", 0)
 	cta_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -774,7 +776,7 @@ func _build_schedule_modal() -> void:
 
 	var pad: MarginContainer = MarginContainer.new()
 	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pad.add_theme_constant_override("margin_right", 8)
+	pad.add_theme_constant_override("margin_right", 12)
 	scroll.add_child(pad)
 
 	_schedule_list_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1295,6 +1297,21 @@ func _clone_theme_panel_margin(type_name: String, pad_x: float, pad_y: float) ->
 	dup.content_margin_top = pad_y
 	dup.content_margin_bottom = pad_y
 	return dup
+
+
+func _apply_compact_button_margins(btn: Button, type_name: String, pad_x: float, pad_y: float) -> void:
+	if theme == null:
+		return
+	for state_name in ["normal", "hover", "pressed", "disabled"]:
+		var base: StyleBox = theme.get_stylebox(state_name, type_name)
+		if base == null:
+			continue
+		var dup: StyleBox = base.duplicate() as StyleBox
+		dup.content_margin_left = pad_x
+		dup.content_margin_right = pad_x
+		dup.content_margin_top = pad_y + (1.0 if state_name == "pressed" else 0.0)
+		dup.content_margin_bottom = pad_y + (0.0 if state_name == "pressed" else 1.0)
+		btn.add_theme_stylebox_override(state_name, dup)
 
 
 class _MiniCourtPreview extends Control:

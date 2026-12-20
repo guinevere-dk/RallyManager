@@ -81,7 +81,7 @@ func _init() -> void:
 
 	var body_pad: MarginContainer = MarginContainer.new()
 	body_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body_pad.add_theme_constant_override("margin_right", 6)
+	body_pad.add_theme_constant_override("margin_right", 12)
 	scroll.add_child(body_pad)
 
 	var root_v: VBoxContainer = VBoxContainer.new()
