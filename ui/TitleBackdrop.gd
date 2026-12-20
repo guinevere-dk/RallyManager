@@ -118,12 +118,6 @@ func _build_players() -> void:
 			}
 			var vis: Dictionary = CourtRendererScript.resolve_player_visual(fake)
 			var hair_style: int = int(vis.get("hair_style", 3))
-			# 현재 repo 헤어 시트는 12프레임이라 12/13은 빈 프레임(대머리)이 된다.
-			# studio_max 시트(14프레임) 교체 전까지 타이틀에서는 유효 프레임으로 리맵.
-			if hair_style == 12:
-				hair_style = 9
-			elif hair_style == 13:
-				hair_style = 6
 			_players.append({
 				"pos": positions[i],
 				"dir": 1.0 if team == 0 else -1.0,
