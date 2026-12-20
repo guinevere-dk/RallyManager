@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/hub/components/bench_player_card.gd" id="1_bench"]
+
+[node name="BenchPlayerCard" type="PanelContainer"]
+custom_minimum_size = Vector2(68, 38)
+theme_type_variation = &"CardPanel"
+script = ExtResource("1_bench")
