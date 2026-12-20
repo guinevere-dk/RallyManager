@@ -93,7 +93,7 @@ func _ensure_active_career() -> void:
 
 
 func _build_ui() -> void:
-	var stage: Control = ThemePreset.attach_responsive_stage(self, Color("#EAF4FF"))
+	var stage: Control = ThemePreset.attach_responsive_stage(self, Color("#132038"))
 
 	# 1. 상단 프로 브로드캐스트 구단 헤더 바 (y: 0..42)
 	var top_panel: PanelContainer = PanelContainer.new()

@@ -59,7 +59,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _build_ui() -> void:
-	var stage: Control = ThemePreset.attach_responsive_stage(self, Color("#EAF4FF"))
+	var stage: Control = ThemePreset.attach_responsive_stage(self, Color("#132038"))
 
 	# 상단 브로드캐스트 헤더 (y: 0..40)
 	var top_panel: PanelContainer = PanelContainer.new()
@@ -129,7 +129,7 @@ func _build_ui() -> void:
 	train_title.text = "맞춤 훈련 선택 (스탯 성장 + 다음 경기 버프)"
 	train_title.add_theme_font_override("font", _font_bold)
 	train_title.add_theme_font_size_override("font_size", 9)
-	train_title.add_theme_color_override("font_color", Color("#0284C7"))
+	train_title.add_theme_color_override("font_color", Color("#7DD3FC"))
 	right_vbox.add_child(train_title)
 
 	var trainings: Array[Dictionary] = [

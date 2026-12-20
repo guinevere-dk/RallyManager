@@ -92,8 +92,8 @@ static func get_preset(theme_id: String) -> Dictionary:
 			"short_label": "팀파이트 × 랠리 리그 중계",
 			"display_name": "현재 테마: B 프로 브로드캐스트",
 			"char_style": "sd_chibi",
-			"bg_outer": Color("#E6EEF8"),
-			"bg_band": Color("#0F1B30"),
+			"bg_outer": Color("#132038"),
+			"bg_band": Color("#0B1528"),
 			"apron_color": Color("#245C8F"),
 			"court_back": Color("#E2A45E"),
 			"court_front": Color("#D28E47"),
@@ -125,8 +125,8 @@ static func get_preset(theme_id: String) -> Dictionary:
 			"hud_text_muted": Color("#64748B"),
 			"hud_accent": Color("#0284C7"),
 			"hud_coral": Color("#EA580C"),
-			"header_bg": Color("#0F1B30"),
-			"header_accent": Color("#06B6D4"),
+			"header_bg": Color("#0B1528"),
+			"header_accent": Color("#38BDF8"),
 			"btn_bg": Color("#FFFFFF"),
 			"btn_hover": Color("#F0F9FF"),
 			"btn_border": Color("#CBD5E1"),
@@ -1268,9 +1268,9 @@ static func resolve_club_visual(state: Dictionary, club_id: String, fallback_nam
 
 
 ## 멀티 해상도(16:9 / 20:9 와이드 모바일 / 16:10 태블릿) 대응 중앙 640x360 안전 스테이지 생성 헬퍼
-static func attach_responsive_stage(root: Control, _bg_color: Color = Color("#E6EEF8")) -> Control:
+static func attach_responsive_stage(root: Control, bg_color: Color = Color("#132038")) -> Control:
 	var bg: _BroadcastStageBg = _BroadcastStageBg.new()
-	bg.base_color = Color("#E6EEF8")
+	bg.base_color = bg_color
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bg)
@@ -1291,13 +1291,13 @@ static func attach_responsive_stage(root: Control, _bg_color: Color = Color("#E6
 
 
 class _BroadcastStageBg extends Control:
-	var base_color: Color = Color("#E6EEF8")
+	var base_color: Color = Color("#132038")
 
 	func _draw() -> void:
-		# 프로 스튜디오 미세 톤 단계 배경 + 은은한 스튜디오 그리드
-		var top_col: Color = Color("#EDF3FB")
+		var is_dark: bool = base_color.get_luminance() < 0.35
+		var top_col: Color = base_color.darkened(0.28) if is_dark else base_color.lightened(0.08)
 		var mid_col: Color = base_color
-		var bot_col: Color = Color("#DCE6F4")
+		var bot_col: Color = base_color.darkened(0.16) if is_dark else base_color.darkened(0.08)
 		var bands: int = 8
 		var bh: float = size.y / float(bands)
 		for i in range(bands):
@@ -1305,7 +1305,7 @@ class _BroadcastStageBg extends Control:
 			var c: Color = top_col.lerp(mid_col, t * 2.0) if t < 0.5 else mid_col.lerp(bot_col, (t - 0.5) * 2.0)
 			draw_rect(Rect2(0.0, float(i) * bh, size.x, bh + 1.0), c)
 		var step: int = 24
-		var grid_col: Color = Color("#94A3B81A")
+		var grid_col: Color = Color(0.22, 0.36, 0.56, 0.14) if is_dark else Color("#94A3B81A")
 		for x in range(0, int(size.x) + step, step):
 			draw_line(Vector2(x, 0), Vector2(x, size.y), grid_col, 1.0)
 		for y in range(0, int(size.y) + step, step):

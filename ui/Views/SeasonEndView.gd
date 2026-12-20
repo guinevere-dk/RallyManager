@@ -52,7 +52,7 @@ func _ensure_active_career() -> void:
 
 
 func _build_ui() -> void:
-	var stage: Control = ThemePreset.attach_responsive_stage(self, Color("#EAF4FF"))
+	var stage: Control = ThemePreset.attach_responsive_stage(self, Color("#132038"))
 
 	# 상단 브로드캐스트 배너 (y: 0..56, 풀 와이드)
 	var top_panel: PanelContainer = PanelContainer.new()

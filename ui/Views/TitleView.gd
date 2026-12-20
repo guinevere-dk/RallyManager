@@ -57,7 +57,7 @@ func _ready() -> void:
 
 
 func _build_ui() -> void:
-	var stage: Control = ThemePreset.attach_responsive_stage(self, Color("#63C3ED"))
+	var stage: Control = ThemePreset.attach_responsive_stage(self, Color("#132038"))
 
 	# 타이틀 배경 (밝은 스카이 + 코트 + 캐릭터/공). 로딩은 studio_max 아레나 버전으로
 	# 원복됐고, main의 스카이색 페이드를 거쳐 이 배경으로 이어진다.
@@ -104,72 +104,74 @@ func _build_ui() -> void:
 
 	if not has_custom_logo:
 		var title_shadow: Label = Label.new()
-		title_shadow.text = "RALLY MANAGER"
-		title_shadow.position = Vector2(154, 14)
-		title_shadow.size = Vector2(336, 48)
+		title_shadow.text = "RALLY\nMANAGER"
+		title_shadow.position = Vector2(204, 24)
+		title_shadow.size = Vector2(236, 62)
 		title_shadow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		ThemePreset.apply_font_token(title_shadow, "display_pixel", 40)
-		title_shadow.add_theme_color_override("font_color", Color.WHITE)
+		title_shadow.add_theme_constant_override("line_spacing", -4)
+		ThemePreset.apply_font_token(title_shadow, "display_pixel", 28)
+		title_shadow.add_theme_color_override("font_color", Color("#091122"))
 		_title_layer.add_child(title_shadow)
 
 		var title_lbl: Label = Label.new()
-		title_lbl.text = "RALLY MANAGER"
-		title_lbl.position = Vector2(152, 12)
-		title_lbl.size = Vector2(336, 48)
+		title_lbl.text = "RALLY\nMANAGER"
+		title_lbl.position = Vector2(202, 22)
+		title_lbl.size = Vector2(236, 62)
 		title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		ThemePreset.apply_font_token(title_lbl, "display_pixel", 40)
-		title_lbl.add_theme_color_override("font_color", Color("#1B2A4A"))
+		title_lbl.add_theme_constant_override("line_spacing", -4)
+		ThemePreset.apply_font_token(title_lbl, "display_pixel", 28)
+		title_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
 		_title_layer.add_child(title_lbl)
 
 		var accent_rule: ColorRect = ColorRect.new()
-		accent_rule.color = Color("#FF6B5E")
-		accent_rule.position = Vector2(254, 62)
-		accent_rule.size = Vector2(132, 4)
+		accent_rule.color = Color("#38BDF8")
+		accent_rule.position = Vector2(268, 86)
+		accent_rule.size = Vector2(104, 3)
 		_title_layer.add_child(accent_rule)
 
-	_sub_lbl.text = "PRO VOLLEYBALL CLUB · 8개 구단 남녀 프로배구"
-	_sub_lbl.position = Vector2(70, 72)
-	_sub_lbl.size = Vector2(500, 18)
+	_sub_lbl.text = "8개 구단 남녀 프로배구 매니지먼트"
+	_sub_lbl.position = Vector2(202, 95)
+	_sub_lbl.size = Vector2(236, 16)
 	_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_sub_lbl.add_theme_font_override("font", _font_bold)
-	_sub_lbl.add_theme_font_size_override("font_size", 10)
-	_sub_lbl.add_theme_color_override("font_color", Color("#1B2A4A"))
+	_sub_lbl.add_theme_font_size_override("font_size", 8)
+	_sub_lbl.add_theme_color_override("font_color", Color("#93C5FD"))
 	_title_layer.add_child(_sub_lbl)
 
-	# 메인 메뉴 액션 도크 (코트 하단 y=246 아래에 여유 간격 확보 — 앞줄 선수와 겹침 0)
+	# 메인 메뉴 액션 도크 (중앙 컬럼 x=212..428, 좌우 연습 드릴과 완전 분리)
 	_main_menu_box.modulate = Color(1, 1, 1, 0)
-	_main_menu_box.position = Vector2(188, 264)
-	_main_menu_box.size = Vector2(264, 63)
-	_main_menu_box.add_theme_constant_override("separation", 5)
+	_main_menu_box.position = Vector2(214, 212)
+	_main_menu_box.size = Vector2(212, 86)
+	_main_menu_box.add_theme_constant_override("separation", 6)
 	stage.add_child(_main_menu_box)
 
 	_btn_continue.text = "이어하기"
-	InputHandler.ensure_touch_target(_btn_continue, 264.0, 32.0)
-	_btn_continue.add_theme_font_size_override("font_size", 10)
+	InputHandler.ensure_touch_target(_btn_continue, 212.0, 38.0)
+	_btn_continue.add_theme_font_size_override("font_size", 9)
 	ThemePreset.apply_button_theme(_btn_continue, preset, true, true, false)
 	_btn_continue.pressed.connect(_on_continue_pressed)
 	_main_menu_box.add_child(_btn_continue)
 
 	_btn_new_career.text = "새 커리어 시작 (구단 창단)"
-	InputHandler.ensure_touch_target(_btn_new_career, 264.0, 26.0)
-	_btn_new_career.add_theme_font_size_override("font_size", 9)
+	InputHandler.ensure_touch_target(_btn_new_career, 212.0, 30.0)
+	_btn_new_career.add_theme_font_size_override("font_size", 8)
 	ThemePreset.apply_button_theme(_btn_new_career, preset, false, false, false)
 	_btn_new_career.pressed.connect(_open_scenario_selector)
 	_main_menu_box.add_child(_btn_new_career)
 
 	var util_row: HBoxContainer = HBoxContainer.new()
 	util_row.modulate = Color(1, 1, 1, 0)
-	util_row.position = Vector2(188, 332)
-	util_row.size = Vector2(264, 24)
+	util_row.position = Vector2(214, 308)
+	util_row.size = Vector2(212, 26)
 	util_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	util_row.add_theme_constant_override("separation", 10)
+	util_row.add_theme_constant_override("separation", 8)
 	_util_row = util_row
 	stage.add_child(util_row)
 
 	_btn_settings.text = "환경 설정"
-	InputHandler.ensure_touch_target(_btn_settings, 144.0, 24.0)
+	InputHandler.ensure_touch_target(_btn_settings, 148.0, 24.0)
 	_btn_settings.add_theme_font_size_override("font_size", 8)
-	ThemePreset.apply_ghost_button_theme(_btn_settings, preset)
+	ThemePreset.apply_header_button_theme(_btn_settings, preset, false)
 	_btn_settings.pressed.connect(func() -> void:
 		var snd: Object = get_node_or_null("/root/SoundManager")
 		if snd != null:
@@ -196,12 +198,12 @@ func _build_ui() -> void:
 	util_row.add_child(_btn_lang)
 
 	var ver_lbl: Label = Label.new()
-	ver_lbl.text = "v1.1.16"
+	ver_lbl.text = "v1.1.17"
 	ver_lbl.position = Vector2(540, 8)
 	ver_lbl.size = Vector2(88, 16)
 	ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ThemePreset.apply_font_token(ver_lbl, "stat", 8)
-	ver_lbl.add_theme_color_override("font_color", Color("#1B2A4A"))
+	ver_lbl.add_theme_color_override("font_color", Color("#94A3B8"))
 	stage.add_child(ver_lbl)
 
 	# 3대 창단 시나리오 선택 패널
@@ -616,12 +618,13 @@ func _style_button(btn: Button, is_active: bool) -> void:
 
 
 func _build_account_ui(stage: Control) -> void:
-	_btn_account.position = Vector2(8, 8)
-	_btn_account.size = Vector2(136, 22)
+	# 중앙 컬럼(x=214..426)에 제목·버튼과 나란히 배치
+	_btn_account.position = Vector2(226, 134)
+	_btn_account.size = Vector2(188, 24)
 	_btn_account.clip_text = true
 	_btn_account.add_theme_font_size_override("font_size", 8)
-	_btn_account.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	ThemePreset.apply_ghost_button_theme(_btn_account, preset)
+	_btn_account.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ThemePreset.apply_header_button_theme(_btn_account, preset, false)
 	_btn_account.pressed.connect(_open_account_menu)
 	stage.add_child(_btn_account)
 
@@ -637,7 +640,7 @@ func _build_account_ui(stage: Control) -> void:
 	pm_panel.content_margin_right = 8
 	pm_panel.content_margin_top = 4
 	pm_panel.content_margin_bottom = 4
-	pm_panel.shadow_color = Color(0.06, 0.09, 0.16, 0.18)
+	pm_panel.shadow_color = Color(0.06, 0.09, 0.16, 0.25)
 	pm_panel.shadow_size = 6
 	var pm_hover: StyleBoxFlat = StyleBoxFlat.new()
 	pm_hover.bg_color = Color("#EFF6FF")
@@ -651,11 +654,12 @@ func _build_account_ui(stage: Control) -> void:
 	_account_menu.id_pressed.connect(_on_account_menu_id)
 	stage.add_child(_account_menu)
 
-	_account_toast.position = Vector2(8, 33)
-	_account_toast.size = Vector2(174, 34)
+	_account_toast.position = Vector2(210, 162)
+	_account_toast.size = Vector2(220, 42)
+	_account_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_account_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_account_toast.add_theme_font_size_override("font_size", 7)
-	_account_toast.add_theme_color_override("font_color", Color("#1B2A4A"))
+	_account_toast.add_theme_color_override("font_color", Color("#CBD5E1"))
 	stage.add_child(_account_toast)
 	_refresh_account_button()
 	AuthManager.sync_silent_google_session(func(ok: bool, _pid: String) -> void:
@@ -675,7 +679,7 @@ func _refresh_account_button() -> void:
 
 func _open_account_menu() -> void:
 	_refresh_account_button()
-	_account_menu.position = Vector2i(8, 34)
+	_account_menu.position = Vector2i(226, 160)
 	_account_menu.popup()
 
 

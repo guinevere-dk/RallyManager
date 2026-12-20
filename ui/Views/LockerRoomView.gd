@@ -174,7 +174,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _build_ui() -> void:
-	var stage: Control = ThemePreset.attach_responsive_stage(self, Color("#0D1B38"))
+	var stage: Control = ThemePreset.attach_responsive_stage(self, Color("#132038"))
 	_stage_ref = stage
 
 	# 1. 풀-씬 픽셀 라커룸 캔버스 (사물함 + 나무 코트 바닥 + 대형 SD 6인 + 전술 보드 자석 + 착석 벤치 7인)
@@ -327,6 +327,7 @@ func _refresh_locker() -> void:
 			"pos": str(p.get("pos", "OH")),
 			"stamina": roundi(float(p.get("stamina", 100.0))),
 			"level": int(GrowthSystem.ensure_growth(p.duplicate(true)).get("level", 1)),
+			"ovr": GrowthSystem.calc_ovr(p),
 			"unavail": int(p.get("unavailable_matches", 0)),
 			"vis": team_visuals.get(pid, CourtRenderer.resolve_player_visual(p))
 		})
@@ -367,6 +368,7 @@ func _refresh_locker() -> void:
 			"pos": str(bp.get("pos", "OH")),
 			"stamina": roundi(float(bp.get("stamina", 100.0))),
 			"level": int(GrowthSystem.ensure_growth(bp.duplicate(true)).get("level", 1)),
+			"ovr": GrowthSystem.calc_ovr(bp),
 			"unavail": int(bp.get("unavailable_matches", 0)),
 			"vis": team_visuals.get(bid, CourtRenderer.resolve_player_visual(bp))
 		})
@@ -388,8 +390,19 @@ func _refresh_locker() -> void:
 	_bench_max_scroll_x = maxf(0.0, total_bench_w - visible_w)
 	_bench_scroll_x = clampf(_bench_scroll_x, 0.0, _bench_max_scroll_x)
 
+	var h_ovr_sum: float = 0.0
+	for si in starter_items:
+		h_ovr_sum += float(si.get("ovr", 70))
+	var h_avg_ovr: int = roundi(h_ovr_sum / maxf(1.0, float(starter_items.size())))
+	var o_ovr_sum: float = 0.0
+	for oi in opp_items:
+		o_ovr_sum += float(GrowthSystem.calc_ovr(oi["player"] as Dictionary))
+	var o_avg_ovr: int = roundi(o_ovr_sum / maxf(1.0, float(opp_items.size())))
+
 	_scene_canvas.configure({
 		"club_name": club_name,
+		"home_avg_ovr": h_avg_ovr,
+		"opp_avg_ovr": o_avg_ovr,
 		"home_prim": home_vis["primary"] as Color,
 		"home_sec": home_vis["secondary"] as Color,
 		"home_letter": str(home_vis["letter"]),
@@ -1069,227 +1082,104 @@ class _LockerSceneCanvas extends Control:
 					draw_rect(Rect2(x0 + float(c), y0 + float(r), 1.0, 1.0), Color("#FFFFFF"))
 
 	func _draw_top_led_header() -> void:
-		# 헤더 아래 소프트 드롭 섀도우 (깊이감)
-		draw_rect(Rect2(0.0, 32.0, 640.0, 4.0), Color(0.05, 0.08, 0.14, 0.22))
-		draw_rect(Rect2(0.0, 36.0, 640.0, 3.0), Color(0.05, 0.08, 0.14, 0.09))
-		# 30% 구조 패널: 상하 그라데이션 슬레이트 네이비 헤더 (y: 0..32)
-		for hy in range(0, 32, 4):
-			var ht: float = float(hy) / 28.0
-			draw_rect(Rect2(0.0, float(hy), 640.0, 4.0), Color("#365273").lerp(Color("#253B54"), ht))
-		for ly in range(4, 28, 4):
-			for lx in range(8, 632, 8):
-				draw_rect(Rect2(float(lx), float(ly), 2.0, 1.0), Color(1.0, 1.0, 1.0, 0.05))
-		draw_rect(Rect2(0.0, 30.0, 640.0, 2.0), Color("#6C8CAE"))
-		draw_rect(Rect2(0.0, 31.0, 640.0, 1.0), INK_OUTLINE)
-
-		var hp: Color = _data.get("home_prim", Color("#547D9F")) as Color
-		var hs: Color = _data.get("home_sec", Color("#9CB7CE")) as Color
+		draw_rect(Rect2(0.0, 32.0, 640.0, 4.0), Color(0.03, 0.05, 0.11, 0.35))
+		draw_rect(Rect2(0.0, 0.0, 640.0, 32.0), Color("#0B1528"))
+		draw_rect(Rect2(0.0, 30.0, 640.0, 2.0), Color("#38BDF8"))
+		var hp: Color = _data.get("home_prim", Color("#2563EB")) as Color
+		var hs: Color = _data.get("home_sec", Color("#38BDF8")) as Color
 		var hl: String = str(_data.get("home_letter", "W"))
 		var club_n: String = str(_data.get("club_name", "와일드카드 VC"))
-		ThemePreset.draw_club_emblem(self, Vector2(20.0, 16.0), 10.0, hp.lerp(Color("#475569"), 0.25), hs, hl, _font_px)
-
-		draw_string(_font_b, Vector2(37.0, 22.0), "%s 라커룸" % club_n, HORIZONTAL_ALIGNMENT_LEFT, 280.0, FONT_TITLE, Color("#122133"))
-		draw_string(_font_b, Vector2(36.0, 21.0), "%s 라커룸" % club_n, HORIZONTAL_ALIGNMENT_LEFT, 280.0, FONT_TITLE, Color("#F8FAFC"))
+		var h_ovr: int = int(_data.get("home_avg_ovr", 75))
+		ThemePreset.draw_club_emblem(self, Vector2(20.0, 16.0), 10.0, hp, hs, hl, _font_px)
+		draw_string(_font_b, Vector2(36.0, 21.0), "%s · 전술실" % club_n, HORIZONTAL_ALIGNMENT_LEFT, 216.0, FONT_TITLE, Color("#F8FAFC"))
+		_draw_round_rect(Rect2(256.0, 7.0, 72.0, 18.0), 4.0, Color("#172744"), Color("#38BDF8"), 1.0)
+		draw_string(_font_b, Vector2(256.0, 19.0), "OVR %d" % h_ovr, HORIZONTAL_ALIGNMENT_CENTER, 72.0, FONT_SUB, Color("#FACC15"))
 
 	func _draw_locker_wall() -> void:
-		# 60% 중립 배경: 그라데이션 석고 벽 + 브러시드 메탈 질감 라커 (단색 면 금지)
-		for wy_g in range(32, 92, 4):
-			var wt: float = float(wy_g - 32) / 56.0
-			draw_rect(Rect2(0.0, float(wy_g), 640.0, 4.0), Color("#EAECE6").lerp(Color("#EFE8D8"), wt))
-		# 미세 수직 벽면 패널링 & 석고 질감
+		# 나이트 아레나 전술실 배경: 딥 네이비 벽 + 블루프린트 격자 + 스포트라이트
+		draw_rect(Rect2(0.0, 32.0, 640.0, 60.0), Color("#132038"))
+		draw_rect(Rect2(0.0, 32.0, 640.0, 24.0), Color("#0E1A2F"))
 		for wx in range(0, 640, 32):
-			draw_rect(Rect2(float(wx), 32.0, 1.0, 56.0), Color(0.55, 0.58, 0.60, 0.12))
-			draw_rect(Rect2(float(wx) + 1.0, 32.0, 1.0, 56.0), Color(1.0, 1.0, 1.0, 0.18))
-		for wy in range(38, 88, 6):
-			for wx_d in range((wy * 7) % 24, 640, 24):
-				draw_rect(Rect2(float(wx_d), float(wy), 8.0, 1.0), Color(0.68, 0.64, 0.56, 0.14))
-
-		# 천장 조명 & 은은한 원뿔 빛줄기
-		for lx in [128.0, 304.0]:
+			draw_line(Vector2(float(wx), 32.0), Vector2(float(wx), 92.0), Color(0.22, 0.36, 0.56, 0.14), 1.0)
+		for lx in [120.0, 296.0]:
 			draw_colored_polygon(PackedVector2Array([
-				Vector2(lx - 22.0, 36.0), Vector2(lx + 22.0, 36.0),
-				Vector2(lx + 54.0, 88.0), Vector2(lx - 54.0, 88.0)
-			]), Color(1.0, 0.98, 0.90, 0.14))
-			draw_rect(Rect2(lx - 24.0, 32.0, 48.0, 4.0), Color("#8090A0"))
-			draw_rect(Rect2(lx - 20.0, 34.0, 40.0, 2.0), Color("#FFFDF9"))
-
-		# 좌측 페넌트 + 우측 벽시계
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(4.0, 44.0), Vector2(16.0, 48.0), Vector2(4.0, 52.0)
-		]), Color("#94A3B8"))
-		draw_line(Vector2(4.0, 42.0), Vector2(4.0, 56.0), WOOD_OUTLINE, 1.2)
-		draw_rect(Rect2(6.0, 46.0, 4.0, 4.0), Color("#E2E8F0"))
-
-		draw_rect(Rect2(401.0, 42.0, 16.0, 16.0), Color(0.15, 0.20, 0.28, 0.18))
-		draw_rect(Rect2(400.0, 40.0, 16.0, 16.0), Color("#7B8B9C"))
-		draw_rect(Rect2(401.0, 41.0, 14.0, 14.0), Color("#FAF8F2"))
-		draw_rect(Rect2(407.0, 43.0, 2.0, 5.0), Color("#475569"))
-		draw_rect(Rect2(407.0, 47.0, 4.0, 2.0), Color("#94A3B8"))
-
-		# 브러시드 메탈 질감 미스트 슬레이트 사물함 6칸 + 바닥/우측 그림자
+				Vector2(lx - 26.0, 34.0), Vector2(lx + 26.0, 34.0),
+				Vector2(lx + 68.0, 92.0), Vector2(lx - 68.0, 92.0)
+			]), Color(0.99, 0.94, 0.72, 0.06))
+			draw_rect(Rect2(lx - 22.0, 32.0, 44.0, 3.0), Color("#38BDF8"))
 		var locker_w: float = 60.0
 		var locker_h: float = 48.0
 		var locker_x0: float = 20.0
 		var locker_y0: float = 40.0
-		var hp: Color = _data.get("home_prim", Color("#547D9F")) as Color
-		var soft_jersey: Color = hp.lerp(Color("#CBD5E1"), 0.45)
-		var l_hi: Color = Color("#DFE7ED")
-		var l_sh: Color = Color("#93A3B1")
-
-		draw_rect(Rect2(locker_x0 + 3.0, locker_y0 + 3.0, locker_w * 6.0 + 11.0, locker_h + 2.0), Color(0.16, 0.20, 0.26, 0.20))
-		draw_rect(Rect2(locker_x0 - 1.0, locker_y0 - 1.0, locker_w * 6.0 + 12.0, locker_h + 2.0), Color("#7C8E9F"))
-		draw_rect(Rect2(locker_x0, locker_y0, locker_w * 6.0 + 10.0, locker_h), l_sh)
-
+		var hp: Color = _data.get("home_prim", Color("#2563EB")) as Color
+		draw_rect(Rect2(locker_x0 - 1.0, locker_y0 - 1.0, locker_w * 6.0 + 12.0, locker_h + 2.0), Color("#091122"))
+		draw_rect(Rect2(locker_x0, locker_y0, locker_w * 6.0 + 10.0, locker_h), Color("#1A2D49"))
 		for i in range(6):
 			var lx: float = locker_x0 + 2.0 + float(i) * (locker_w + 1.0)
-			var is_open: bool = (i == 1 or i == 4)
-			if is_open:
-				# 내부 깊이 그라데이션 + 그림자
-				for oy in range(0, int(locker_h) - 2, 4):
-					var ot: float = float(oy) / (locker_h - 2.0)
-					draw_rect(Rect2(lx, locker_y0 + 1.0 + float(oy), locker_w - 2.0, 4.0), Color("#758594").lerp(Color("#8E9EA9"), ot))
-				draw_rect(Rect2(lx, locker_y0 + 1.0, locker_w - 2.0, 4.0), Color(0.10, 0.14, 0.20, 0.26))
-				draw_rect(Rect2(lx + 4.0, locker_y0 + 10.0, locker_w - 10.0, 2.0), Color("#E2E8F0"))
-				var jx: float = lx + 16.0
-				var jy: float = locker_y0 + 13.0
-				draw_rect(Rect2(jx - 3.0, jy, 22.0, 7.0), soft_jersey)
-				draw_rect(Rect2(jx, jy + 2.0, 16.0, 14.0), soft_jersey)
-				draw_rect(Rect2(jx + 4.0, jy + 4.0, 8.0, 3.0), Color("#E2E8F0"))
-				draw_rect(Rect2(lx + 6.0, locker_y0 + 34.0, 18.0, 6.0), Color("#F8FAFC"))
-				draw_rect(Rect2(lx + 6.0, locker_y0 + 36.0, 18.0, 2.0), Color("#CBD5E1"))
-				draw_rect(Rect2(lx + 34.0, locker_y0 + 31.0, 9.0, 9.0), Color("#F8FAFC"))
-				draw_rect(Rect2(lx + 34.0, locker_y0 + 35.0, 9.0, 2.0), Color("#94A3B8"))
-				draw_rect(Rect2(lx + locker_w - 6.0, locker_y0 + 1.0, 4.0, locker_h - 2.0), l_hi)
-			else:
-				# 수직 메탈 광택 그라데이션 + 수평 브러시드 메탈 결
-				for my_s in range(0, int(locker_h) - 2, 4):
-					var mt: float = float(my_s) / (locker_h - 2.0)
-					draw_rect(Rect2(lx, locker_y0 + 1.0 + float(my_s), locker_w - 2.0, 4.0), Color("#D2DCE4").lerp(Color("#B1C0CC"), mt))
-				for g_y in range(4, int(locker_h) - 4, 6):
-					draw_rect(Rect2(lx + 4.0, locker_y0 + float(g_y), locker_w - 10.0, 1.0), Color(1.0, 1.0, 1.0, 0.14))
-					draw_rect(Rect2(lx + 8.0, locker_y0 + float(g_y) + 2.0, locker_w - 18.0, 1.0), Color(0.35, 0.42, 0.50, 0.10))
-				draw_rect(Rect2(lx, locker_y0 + 1.0, locker_w - 2.0, 2.0), l_hi)
-				draw_rect(Rect2(lx, locker_y0 + 1.0, 2.0, locker_h - 2.0), l_hi)
-				draw_rect(Rect2(lx + locker_w - 4.0, locker_y0 + 1.0, 2.0, locker_h - 2.0), l_sh)
-				draw_rect(Rect2(lx, locker_y0 + locker_h - 3.0, locker_w - 2.0, 2.0), Color("#8E9FAE"))
-				for v_i in range(3):
-					var vy: float = locker_y0 + 8.0 + float(v_i) * 4.0
-					draw_rect(Rect2(lx + 10.0, vy, locker_w - 22.0, 2.0), Color("#8B9CAE"))
-					draw_rect(Rect2(lx + 10.0, vy + 2.0, locker_w - 22.0, 1.0), l_hi)
-				draw_rect(Rect2(lx + 20.0, locker_y0 + 22.0, 18.0, 6.0), Color("#F8FAFC"))
-				draw_rect(Rect2(lx + 20.0, locker_y0 + 22.0, 18.0, 6.0), Color("#8C9EAE"), false, 1.0)
-				draw_rect(Rect2(lx + locker_w - 11.0, locker_y0 + 29.0, 4.0, 8.0), Color("#F8FAFC"))
-				draw_rect(Rect2(lx + locker_w - 10.0, locker_y0 + 31.0, 2.0, 4.0), Color("#7F91A3"))
-
-		# 사물함 위 소품
-		draw_rect(Rect2(44.0, 32.0, 28.0, 8.0), Color("#94A3B8"))
-		draw_rect(Rect2(44.0, 32.0, 28.0, 8.0), Color("#64748B"), false, 1.0)
-		draw_rect(Rect2(50.0, 35.0, 16.0, 2.0), Color("#E2E8F0"))
-		draw_rect(Rect2(268.0, 32.0, 6.0, 8.0), Color("#B8C7D4"))
-		draw_rect(Rect2(276.0, 33.0, 6.0, 7.0), Color("#B6CFC4"))
-
-		# 오크 걸레받이 y: 88..92
-		draw_rect(Rect2(0.0, 88.0, 640.0, 4.0), Color("#C2A784"))
-		draw_rect(Rect2(0.0, 88.0, 640.0, 1.0), Color("#DDD0B8"))
-		draw_rect(Rect2(0.0, 91.0, 640.0, 1.0), Color("#927756"))
+			draw_rect(Rect2(lx, locker_y0 + 1.0, locker_w - 2.0, locker_h - 2.0), Color("#203656"))
+			draw_rect(Rect2(lx, locker_y0 + 1.0, locker_w - 2.0, 3.0), hp)
+			for v_i in range(3):
+				draw_rect(Rect2(lx + 10.0, locker_y0 + 10.0 + float(v_i) * 4.0, locker_w - 22.0, 2.0), Color("#132038"))
+			draw_rect(Rect2(lx + 18.0, locker_y0 + 26.0, 22.0, 6.0), Color("#0F1B30"))
+			draw_rect(Rect2(lx + 18.0, locker_y0 + 26.0, 22.0, 6.0), Color("#38BDF8"), false, 0.8)
+			draw_rect(Rect2(lx + locker_w - 11.0, locker_y0 + 30.0, 4.0, 8.0), Color("#64748B"))
+		draw_rect(Rect2(0.0, 88.0, 640.0, 4.0), Color("#0B1528"))
+		draw_rect(Rect2(0.0, 88.0, 640.0, 1.0), Color("#2E4A73"))
 
 	func _draw_wood_court_floor() -> void:
-		# 60% 중립 배경: 입체 나뭇결·판재 톤 변화·광택이 살아있는 페일 오크 나무 바닥 (y: 92..292)
-		var plank_h: float = 16.0
-		var y_cur: float = 92.0
+		# 로열 블루 에이프런 + 따뜻한 골든 우드 포메이션 코트 (타이틀/실경기와 1:1 통일)
+		draw_rect(Rect2(0.0, 92.0, 640.0, 200.0), Color("#1A426B"))
+		draw_rect(Rect2(0.0, 92.0, 640.0, 10.0), Color(0.04, 0.08, 0.16, 0.35))
+		var pitch: Rect2 = Rect2(12.0, 98.0, 404.0, 152.0)
+		draw_rect(Rect2(pitch.position - Vector2(2, 2), pitch.size + Vector2(4, 4)), Color("#0B1528"))
+		var y_cur: float = pitch.position.y
 		var row_i: int = 0
-		while y_cur < 292.0:
-			var c_top: Color = Color("#EFE6D3") if (row_i % 2 == 0) else Color("#E9DEC7")
-			var c_bot: Color = Color("#E1D4BA") if (row_i % 2 == 0) else Color("#DACBA9")
-			if row_i >= 9:
-				c_top = Color("#E1D5BC") if (row_i % 2 == 0) else Color("#DACCB0")
-				c_bot = Color("#D2C2A2") if (row_i % 2 == 0) else Color("#CBB996")
-			# 판재 상하 광택 4단 그라데이션
-			for band in range(4):
-				var bt: float = float(band) / 3.0
-				draw_rect(Rect2(0.0, y_cur + float(band) * 4.0, 640.0, 4.0), c_top.lerp(c_bot, bt))
-			draw_rect(Rect2(0.0, y_cur, 640.0, 1.0), Color(0.99, 0.97, 0.93, 0.62))
-			draw_rect(Rect2(0.0, y_cur + plank_h - 1.0, 640.0, 1.0), Color("#C2B192"))
-			var seam_off: float = float((row_i * 48) % 88)
-			var sx: float = seam_off
-			var seg_i: int = 0
-			while sx < 640.0:
-				# 개별 판재 미세 톤 변주 (단색 느낌 제거)
-				if ((row_i + seg_i) % 3) == 0:
-					draw_rect(Rect2(sx + 1.0, y_cur + 1.0, 86.0, plank_h - 2.0), Color(0.65, 0.54, 0.38, 0.06))
-				elif ((row_i + seg_i) % 3) == 1:
-					draw_rect(Rect2(sx + 1.0, y_cur + 1.0, 86.0, plank_h - 2.0), Color(1.0, 0.98, 0.92, 0.08))
-				# 이음매 & 입체 베벨
-				draw_rect(Rect2(sx, y_cur + 1.0, 1.0, plank_h - 2.0), Color("#C2B192"))
-				draw_rect(Rect2(sx + 1.0, y_cur + 1.0, 1.0, plank_h - 2.0), Color(1.0, 0.98, 0.94, 0.35))
-				# 다층 나뭇결 결선 + 옹이 포인트
-				draw_rect(Rect2(sx + 8.0, y_cur + 4.0, 26.0, 1.0), Color(0.64, 0.54, 0.39, 0.24))
-				draw_rect(Rect2(sx + 20.0, y_cur + 7.0, 34.0, 1.0), Color(0.68, 0.58, 0.42, 0.16))
-				draw_rect(Rect2(sx + 46.0, y_cur + 11.0, 24.0, 1.0), Color(0.99, 0.97, 0.91, 0.42))
-				if ((row_i * 5 + seg_i * 3) % 7) == 0:
-					draw_rect(Rect2(sx + 38.0, y_cur + 6.0, 5.0, 2.0), Color(0.62, 0.51, 0.36, 0.25))
-				sx += 88.0
-				seg_i += 1
-			y_cur += plank_h
+		while y_cur < pitch.end.y:
+			var rh: float = minf(16.0, pitch.end.y - y_cur)
+			var c_row: Color = Color("#E2A45E") if (row_i % 2 == 0) else Color("#DA9952")
+			if row_i >= 5:
+				c_row = Color("#D8944C") if (row_i % 2 == 0) else Color("#CF8B43")
+			draw_rect(Rect2(pitch.position.x, y_cur, pitch.size.x, rh), c_row)
+			draw_rect(Rect2(pitch.position.x, y_cur + rh - 1.0, pitch.size.x, 1.0), Color(0.55, 0.32, 0.12, 0.25))
+			y_cur += 16.0
 			row_i += 1
-
-		# 벽면 아래 바닥 접지 앰비언트 오클루전 그림자 + 중앙 체육관 조명 풀
-		draw_rect(Rect2(0.0, 92.0, 640.0, 4.0), Color(0.32, 0.26, 0.18, 0.16))
-		draw_rect(Rect2(0.0, 96.0, 640.0, 5.0), Color(0.32, 0.26, 0.18, 0.07))
-		_draw_ellipse_fill(Vector2(212.0, 174.0), 185.0, 72.0, Color(1.0, 0.98, 0.91, 0.13))
-
-		# 우리 팀 코트 구역 (x: 8..416 -> 우측 전술 보드 x=432와 정확히 16px 그룹 간격)
-		var paint_c: Color = Color(1.0, 0.995, 0.98, 0.66)
-		draw_rect(Rect2(8.0, 96.0, 408.0, 152.0), paint_c, false, 2.0)
-		draw_rect(Rect2(8.0, 148.0, 408.0, 2.0), paint_c)
-		draw_string(_font_r, Vector2(16.0, 108.0), "후위", HORIZONTAL_ALIGNMENT_LEFT, 36.0, FONT_SUB, Color("#857560"))
-		draw_string(_font_r, Vector2(16.0, 160.0), "전위", HORIZONTAL_ALIGNMENT_LEFT, 36.0, FONT_SUB, Color("#857560"))
+		draw_rect(pitch, Color("#FFFDF7"), false, 2.0)
+		draw_rect(Rect2(pitch.position.x, 150.0, pitch.size.x, 2.0), Color("#FFFDF7"))
+		_draw_round_rect(Rect2(18.0, 104.0, 32.0, 14.0), 3.0, Color(0.04, 0.08, 0.16, 0.58))
+		draw_string(_font_b, Vector2(18.0, 114.0), "후위", HORIZONTAL_ALIGNMENT_CENTER, 32.0, FONT_SUB, Color("#CBD5E1"))
+		_draw_round_rect(Rect2(18.0, 156.0, 32.0, 14.0), 3.0, Color(0.04, 0.08, 0.16, 0.58))
+		draw_string(_font_b, Vector2(18.0, 166.0), "전위", HORIZONTAL_ALIGNMENT_CENTER, 32.0, FONT_SUB, Color("#FACC15"))
 
 	func _draw_tactical_board() -> void:
-		# 30% 구조 패널: 우측 전술 보드 + 2중 소프트 패널 그림자 + 칠판 그라데이션 질감
+		# FM 스타일 다크 글래스 전술 태블릿
 		var bx: float = 432.0
 		var by: float = 40.0
 		var bw: float = 200.0
 		var bh: float = 208.0
-
-		draw_rect(Rect2(bx + 5.0, by + 7.0, bw, bh), Color(0.14, 0.11, 0.08, 0.14))
-		draw_rect(Rect2(bx + 2.0, by + 4.0, bw, bh), Color(0.14, 0.11, 0.08, 0.24))
-		draw_rect(Rect2(bx, by, bw, bh), Color("#6E583E"))
-		draw_rect(Rect2(bx + 1.0, by + 1.0, bw - 2.0, bh - 2.0), Color("#B89A72"))
-		draw_rect(Rect2(bx + 2.0, by + 2.0, bw - 4.0, 2.0), Color("#DFC9A4"))
-		# 칠판 상하 슬레이트 그라데이션 + 분필 얼룩 질감
-		for sby in range(0, int(bh) - 8, 8):
-			var st_g: float = float(sby) / (bh - 8.0)
-			draw_rect(Rect2(bx + 4.0, by + 4.0 + float(sby), bw - 8.0, 8.0), Color("#3B6159").lerp(Color("#2A4842"), st_g))
-		draw_rect(Rect2(bx + 4.0, by + 4.0, bw - 8.0, 3.0), Color(0.05, 0.12, 0.10, 0.24))
-
-		for cy in range(int(by) + 12, int(by + bh) - 8, 12):
-			for cx in range(int(bx) + 12, int(bx + bw) - 8, 16):
-				if ((cx * 3 + cy * 5) % 4) == 0:
-					draw_rect(Rect2(float(cx), float(cy), 4.0, 1.0), Color(0.92, 0.97, 0.95, 0.08))
-
+		_draw_round_rect(Rect2(bx + 2.0, by + 4.0, bw, bh), 6.0, Color(0.02, 0.04, 0.10, 0.45))
+		_draw_round_rect(Rect2(bx, by, bw, bh), 6.0, Color("#0B1528"), Color("#2E4A73"), 1.5)
+		draw_rect(Rect2(bx + 6.0, by, bw - 12.0, 2.0), Color("#38BDF8"))
 		var opp_n: String = str(_data.get("opp_name", "상대 구단"))
-		var opp_p: Color = (_data.get("opp_prim", Color("#9E5D66")) as Color).lerp(Color("#64748B"), 0.25)
-		var opp_s: Color = _data.get("opp_sec", Color("#CBD5E1")) as Color
+		var opp_p: Color = _data.get("opp_prim", Color("#E11D48")) as Color
+		var opp_s: Color = _data.get("opp_sec", Color("#FB7185")) as Color
 		var opp_l: String = str(_data.get("opp_letter", "A"))
+		var o_ovr: int = int(_data.get("opp_avg_ovr", 72))
 		ThemePreset.draw_club_emblem(self, Vector2(bx + 16.0, by + 16.0), 8.0, opp_p, opp_s, opp_l, _font_px)
-		draw_string(_font_b, Vector2(bx + 28.0, by + 20.0), opp_n, HORIZONTAL_ALIGNMENT_LEFT, 160.0, FONT_SUB, Color("#E8F1EE"))
-
+		draw_string(_font_b, Vector2(bx + 28.0, by + 20.0), opp_n, HORIZONTAL_ALIGNMENT_LEFT, 122.0, FONT_SUB, Color("#F8FAFC"))
+		draw_string(_font_b, Vector2(bx + bw - 50.0, by + 20.0), "OVR %d" % o_ovr, HORIZONTAL_ALIGNMENT_RIGHT, 42.0, FONT_SUB, Color("#FB7185"))
 		var cx0: float = bx + 8.0
 		var cy0: float = by + 28.0
 		var cw: float = bw - 16.0
 		var ch: float = 128.0
-		draw_rect(Rect2(cx0, cy0, cw, 2.0), Color("#D6CB8E"))
-		draw_rect(Rect2(cx0, cy0, cw, ch), Color(0.94, 0.97, 0.96, 0.35), false, 1.0)
+		_draw_round_rect(Rect2(cx0, cy0, cw, ch), 4.0, Color("#152D4F"), Color("#2E5587"), 1.0)
+		draw_rect(Rect2(cx0, cy0, cw, 2.0), Color("#FACC15"))
 		var atk_y: float = cy0 + 72.0
 		var dx: float = cx0 + 4.0
 		while dx < cx0 + cw - 4.0:
-			draw_rect(Rect2(dx, atk_y, 6.0, 1.0), Color(0.94, 0.97, 0.96, 0.34))
+			draw_rect(Rect2(dx, atk_y, 6.0, 1.0), Color(0.56, 0.78, 0.98, 0.35))
 			dx += 10.0
-
-		draw_string(_font_r, Vector2(cx0 + 4.0, cy0 + 12.0), "전위", HORIZONTAL_ALIGNMENT_LEFT, cw - 8.0, FONT_SUB, Color("#CBDAD5"))
-		draw_string(_font_r, Vector2(cx0 + 4.0, atk_y + 12.0), "후위", HORIZONTAL_ALIGNMENT_LEFT, cw - 8.0, FONT_SUB, Color("#B4CAC3"))
-
+		draw_string(_font_r, Vector2(cx0 + 4.0, cy0 + 12.0), "전위", HORIZONTAL_ALIGNMENT_LEFT, cw - 8.0, FONT_SUB, Color("#93C5FD"))
+		draw_string(_font_r, Vector2(cx0 + 4.0, atk_y + 12.0), "후위", HORIZONTAL_ALIGNMENT_LEFT, cw - 8.0, FONT_SUB, Color("#64748B"))
 		var opp_items: Array = _data.get("opponents", []) as Array
 		var weak_idx: int = int(_data.get("weak_slot_idx", 1))
 		for spec in OPP_MAGNET_LAYOUT:
@@ -1304,51 +1194,36 @@ class _LockerSceneCanvas extends Control:
 					break
 			if item.is_empty():
 				continue
-
 			var is_front: bool = bool(item.get("is_front", false))
 			var is_weak: bool = (is_front and s_i == weak_idx)
 			var pos_s: String = str(item.get("pos", "OH"))
 			var s_name: String = str(item.get("short_name", ""))
-
 			if is_weak:
 				var pulse: float = 0.72 + 0.24 * sin(_t * 4.5)
-				draw_rect(Rect2(mx - 22.0, my - 12.0, 44.0, 40.0), Color(0.96, 0.62, 0.04, pulse), false, 1.5)
-				draw_string(_font_b, Vector2(mx - 22.0, my - 14.0), "약점", HORIZONTAL_ALIGNMENT_CENTER, 44.0, FONT_SUB, Color("#FBBF24"))
-
-			var m_col: Color = Color("#9F5E68") if is_front else Color("#587896")
-			draw_circle(Vector2(mx + 1.5, my + 2.0), 10.0, Color(0.05, 0.12, 0.10, 0.36))
+				draw_rect(Rect2(mx - 22.0, my - 12.0, 44.0, 40.0), Color(0.98, 0.80, 0.08, pulse), false, 1.5)
+				draw_string(_font_b, Vector2(mx - 22.0, my - 14.0), "약점", HORIZONTAL_ALIGNMENT_CENTER, 44.0, FONT_SUB, Color("#FACC15"))
+			var m_col: Color = Color("#E11D48") if is_front else Color("#3B82F6")
+			draw_circle(Vector2(mx + 1.0, my + 2.0), 10.0, Color(0.02, 0.05, 0.12, 0.50))
 			draw_circle(Vector2(mx, my), 10.0, m_col)
-			draw_circle(Vector2(mx, my - 3.5), 5.0, Color(1.0, 1.0, 1.0, 0.18))
-			draw_arc(Vector2(mx, my), 10.0, 0.0, TAU, 20, Color("#243E38"), 1.0)
-
-			draw_string(_font_b, Vector2(mx - 12.0, my + 4.0), pos_s, HORIZONTAL_ALIGNMENT_CENTER, 24.0, FONT_SUB, Color("#F8FAFC"))
-			draw_string(_font_r, Vector2(mx - 28.0, my + 22.0), s_name, HORIZONTAL_ALIGNMENT_CENTER, 56.0, FONT_SUB, Color("#DDECE8"))
-
-			_opp_hit_rects.append({
-				"rect": Rect2(mx - 24.0, my - 16.0, 48.0, 48.0),
-				"player": item["player"]
-			})
-
-		# 하단 메모 (스탯 숫자 3축 분리 + 그림자)
+			draw_arc(Vector2(mx, my), 10.0, 0.0, TAU, 20, Color("#F8FAFC"), 1.0)
+			draw_string(_font_b, Vector2(mx - 12.0, my + 4.0), pos_s, HORIZONTAL_ALIGNMENT_CENTER, 24.0, FONT_SUB, Color("#FFFFFF"))
+			draw_string(_font_r, Vector2(mx - 28.0, my + 22.0), s_name, HORIZONTAL_ALIGNMENT_CENTER, 56.0, FONT_SUB, Color("#E2E8F0"))
+			_opp_hit_rects.append({"rect": Rect2(mx - 24.0, my - 16.0, 48.0, 48.0), "player": item["player"]})
 		var nx: float = bx + 8.0
-		var ny: float = by + 164.0
+		var ny: float = by + 162.0
 		var nw: float = bw - 16.0
-		var nh: float = 36.0
-		draw_rect(Rect2(nx + 2.0, ny + 3.0, nw, nh), Color(0.05, 0.12, 0.10, 0.28))
-		draw_rect(Rect2(nx, ny, nw, nh), Color("#F6F1DF"))
-		draw_rect(Rect2(nx, ny, nw, 3.0), Color("#E2D6B2"))
-		draw_rect(Rect2(nx + 8.0, ny + 20.0, nw - 16.0, 1.0), Color("#E3D8BC"))
-		draw_rect(Rect2(nx + nw * 0.5 - 3.0, ny - 3.0, 6.0, 6.0), Color("#7F674A"))
-		draw_rect(Rect2(nx + nw * 0.5 - 2.0, ny - 2.0, 4.0, 4.0), Color("#DC2626"))
-
+		var nh: float = 38.0
+		_draw_round_rect(Rect2(nx, ny, nw, nh), 4.0, Color("#13223B"), Color("#2E4A73"), 1.0)
 		var weak_blk: int = int(_data.get("weak_blk", 70))
-		draw_string(_font_r, Vector2(nx + 8.0, ny + 15.0), "약점 %d번 · BLK" % [weak_idx + 1], HORIZONTAL_ALIGNMENT_LEFT, 112.0, FONT_SUB, Color("#786B58"))
-		draw_string(_font_b, Vector2(nx + nw - 48.0, ny + 16.0), "%d" % weak_blk, HORIZONTAL_ALIGNMENT_RIGHT, 40.0, FONT_NAME, Color("#B91C1C"))
-		draw_string(_font_r, Vector2(nx + 8.0, ny + 31.0), "자석 터치=상대 상세", HORIZONTAL_ALIGNMENT_LEFT, nw - 16.0, FONT_SUB, Color("#8A7D6A"))
-
-		draw_rect(Rect2(bx + 8.0, by + bh - 4.0, bw - 16.0, 4.0), Color("#CBD5E1"))
-		draw_rect(Rect2(bx + 8.0, by + bh - 4.0, bw - 16.0, 1.0), Color("#F8FAFC"))
-		draw_rect(Rect2(bx + 8.0, by + bh, bw - 16.0, 1.0), Color("#7F674A"))
+		draw_string(_font_r, Vector2(nx + 7.0, ny + 14.0), "약점 %d번 · BLK" % [weak_idx + 1], HORIZONTAL_ALIGNMENT_LEFT, 112.0, FONT_SUB, Color("#94A3B8"))
+		draw_string(_font_b, Vector2(nx + nw - 46.0, ny + 15.0), "%d" % weak_blk, HORIZONTAL_ALIGNMENT_RIGHT, 39.0, FONT_NAME, Color("#FB7185"))
+		var h_ovr_c: float = float(_data.get("home_avg_ovr", 75))
+		var o_ovr_c: float = float(_data.get("opp_avg_ovr", 72))
+		var bar_w: float = nw - 14.0
+		var h_ratio: float = clampf(h_ovr_c / maxf(1.0, h_ovr_c + o_ovr_c), 0.25, 0.75)
+		draw_rect(Rect2(nx + 7.0, ny + 21.0, bar_w, 4.0), Color("#E11D48"))
+		draw_rect(Rect2(nx + 7.0, ny + 21.0, roundf(bar_w * h_ratio), 4.0), Color("#38BDF8"))
+		draw_string(_font_r, Vector2(nx + 7.0, ny + 34.0), "자석 터치=상대 상세 분석", HORIZONTAL_ALIGNMENT_LEFT, nw - 14.0, FONT_SUB, Color("#94A3B8"))
 
 	func _draw_home_starters() -> void:
 		# 주인공: 우리 팀 선발 6인 (타원 그림자 + 부드러운 1~2px idle 호흡 + 반투명 어두운 유리 이름표 + 흰 글자)
@@ -1437,7 +1312,7 @@ class _LockerSceneCanvas extends Control:
 				draw_arc(badge_c, 14.0, 0.0, TAU, 24, Color("#F59E0B"), 2.0)
 			_draw_round_pos_badge(badge_c, 12.0, p_col, Color("#F97316") if is_sel else Color(1.0, 1.0, 1.0, 0.38), pos_s)
 
-			var name_txt: String = "%s Lv.%d" % [s_name, int(item.get("level", 1))] + ("!" if unavail > 0 else "")
+			var name_txt: String = "%s %d" % [s_name, int(item.get("ovr", 70))] + ("!" if unavail > 0 else "")
 			var name_col: Color = Color("#FCA5A5") if unavail > 0 else Color("#FFFFFF")
 			draw_string(_font_b, Vector2(nx + 4.0, ny + 15.0), name_txt, HORIZONTAL_ALIGNMENT_CENTER, nw - 8.0, FONT_NAME, Color(0.02, 0.04, 0.08, 0.65))
 			draw_string(_font_b, Vector2(nx + 4.0, ny + 14.0), name_txt, HORIZONTAL_ALIGNMENT_CENTER, nw - 8.0, FONT_NAME, name_col)
@@ -1459,33 +1334,13 @@ class _LockerSceneCanvas extends Control:
 			})
 
 	func _draw_wooden_bench_and_players() -> void:
-		# 30% 구조 패널: 월넛 벤치 + 바닥 드롭 그림자 + 타원 착석 그림자 + 반투명 어두운 벤치 명찰
-		draw_rect(Rect2(10.0, 286.0, 620.0, 8.0), Color(0.14, 0.10, 0.06, 0.20))
 		var bench_y: float = 276.0
-		for post_x in [16.0, 212.0, 412.0, 612.0]:
-			draw_rect(Rect2(post_x, 264.0, 4.0, 12.0), Color("#7D8A97"))
-			draw_rect(Rect2(post_x + 1.0, 264.0, 2.0, 12.0), Color("#CBD5E1"))
-		draw_rect(Rect2(8.0, 264.0, 624.0, 6.0), Color("#BFA07A"))
-		draw_rect(Rect2(8.0, 264.0, 624.0, 2.0), Color("#DFC9A6"))
-		draw_rect(Rect2(8.0, 264.0, 624.0, 6.0), Color("#735C41"), false, 1.0)
-
-		for by_s in range(0, 12, 3):
-			var bt: float = float(by_s) / 9.0
-			draw_rect(Rect2(8.0, bench_y + float(by_s), 624.0, 3.0), Color("#D8BC96").lerp(Color("#B29169"), bt))
-		draw_rect(Rect2(8.0, bench_y, 624.0, 2.0), Color("#E8D6B8"))
-		draw_rect(Rect2(8.0, bench_y, 624.0, 12.0), Color("#735C41"), false, 1.0)
-		for bx_g in range(16, 624, 48):
-			draw_rect(Rect2(float(bx_g), bench_y + 4.0, 22.0, 1.0), Color(0.55, 0.42, 0.28, 0.28))
-			draw_rect(Rect2(float(bx_g) + 24.0, bench_y + 7.0, 16.0, 1.0), Color(0.95, 0.89, 0.78, 0.34))
-
-		for ay_s in range(0, 36, 6):
-			var at: float = float(ay_s) / 30.0
-			draw_rect(Rect2(8.0, 288.0 + float(ay_s), 624.0, 6.0), Color("#9E8260").lerp(Color("#876D4D"), at))
-		draw_rect(Rect2(8.0, 288.0, 624.0, 3.0), Color(0.18, 0.13, 0.08, 0.26))
-		for leg_x in [16.0, 212.0, 412.0, 612.0]:
-			draw_rect(Rect2(leg_x, 288.0, 12.0, 36.0), Color("#856B4B"))
-			draw_rect(Rect2(leg_x + 2.0, 288.0, 2.0, 36.0), Color("#AE926C"))
-			draw_rect(Rect2(leg_x, 288.0, 12.0, 36.0), Color("#695238"), false, 1.0)
+		draw_rect(Rect2(0.0, 254.0, 640.0, 70.0), Color("#0F1D33"))
+		draw_rect(Rect2(0.0, 254.0, 640.0, 1.0), Color("#2E4A73"))
+		draw_rect(Rect2(8.0, 266.0, 624.0, 6.0), Color("#243A5E"))
+		draw_rect(Rect2(8.0, bench_y, 624.0, 11.0), Color("#8B5A2B"))
+		draw_rect(Rect2(8.0, bench_y, 624.0, 2.0), Color("#C98E51"))
+		draw_rect(Rect2(8.0, bench_y + 11.0, 624.0, 2.0), Color("#091122"))
 
 		var bench_items: Array = _data.get("bench", []) as Array
 		var sel_slot: int = int(_data.get("selected_slot", -1))
@@ -1576,7 +1431,7 @@ class _LockerSceneCanvas extends Control:
 			var b_badge_c: Vector2 = Vector2(roundf(bx - 28.0), ty + 12.0)
 			_draw_round_pos_badge(b_badge_c, 10.0, pc_soft, Color(1.0, 1.0, 1.0, 0.30), pos_s)
 
-			var b_name: String = "%s Lv.%d" % [s_name, int(item.get("level", 1))] + ("!" if unavail > 0 else "")
+			var b_name: String = "%s %d" % [s_name, int(item.get("ovr", 70))] + ("!" if unavail > 0 else "")
 			var b_col: Color = Color("#FCA5A5") if unavail > 0 else Color("#F8FAFC")
 			draw_string(_font_b, Vector2(tx + 4.0, ty + 13.0), b_name, HORIZONTAL_ALIGNMENT_CENTER, tw - 8.0, FONT_SUB, Color(0.02, 0.04, 0.08, 0.55))
 			draw_string(_font_b, Vector2(tx + 4.0, ty + 12.0), b_name, HORIZONTAL_ALIGNMENT_CENTER, tw - 8.0, FONT_SUB, b_col)
@@ -1618,15 +1473,8 @@ class _LockerSceneCanvas extends Control:
 			draw_rect(Rect2(0.0, 324.0 - float(step + 1) * 6.0, 640.0, 6.0), Color(0.04, 0.07, 0.13, alpha * 0.90))
 
 	func _draw_bottom_arcade_dock() -> void:
-		# 도크 상단 소프트 그림자 + 그라데이션 슬레이트 도크 (y: 324..360)
-		draw_rect(Rect2(0.0, 320.0, 640.0, 4.0), Color(0.05, 0.08, 0.14, 0.22))
-		for dy_g in range(324, 360, 4):
-			var dt_g: float = float(dy_g - 324) / 32.0
-			draw_rect(Rect2(0.0, float(dy_g), 640.0, 4.0), Color("#344F6F").lerp(Color("#22364E"), dt_g))
-		draw_rect(Rect2(0.0, 324.0, 640.0, 2.0), Color("#6C8CAE"))
-		for dy in range(328, 356, 4):
-			for dx in range(8, 632, 8):
-				draw_rect(Rect2(float(dx), float(dy), 2.0, 1.0), Color(1.0, 1.0, 1.0, 0.05))
+		draw_rect(Rect2(0.0, 324.0, 640.0, 36.0), Color("#0B1528"))
+		draw_rect(Rect2(0.0, 324.0, 640.0, 2.0), Color("#38BDF8"))
 
 		# 좌측 차분한 보조 안내 바 (둥근 반투명 다크 바)
 		var mode: String = str(_data.get("status_mode", "idle"))
