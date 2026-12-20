@@ -195,7 +195,7 @@ func _build_ui() -> void:
 	util_row.add_child(_btn_lang)
 
 	var ver_lbl: Label = Label.new()
-	ver_lbl.text = "v1.1.10"
+	ver_lbl.text = "v1.1.11"
 	ver_lbl.position = Vector2(540, 8)
 	ver_lbl.size = Vector2(88, 16)
 	ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -632,6 +632,12 @@ func _build_account_ui(stage: Control) -> void:
 	_account_toast.add_theme_color_override("font_color", Color("#1B2A4A"))
 	stage.add_child(_account_toast)
 	_refresh_account_button()
+	AuthManager.sync_silent_google_session(func(ok: bool, _pid: String) -> void:
+		if not is_inside_tree():
+			return
+		if ok:
+			_refresh_account_button()
+	)
 
 
 func _refresh_account_button() -> void:
@@ -651,7 +657,9 @@ func _on_account_menu_id(id: int) -> void:
 	match id:
 		0:
 			var res: Dictionary = AuthManager.login_google(func(ok: bool, _pid: String) -> void:
-				_account_toast.text = "Google 로그인 완료" if ok else "Google 로그인 실패"
+				if not is_inside_tree():
+					return
+				_account_toast.text = ("Google 로그인 완료 · %s" % AuthManager.display_name()) if ok else "Google 로그인 실패 (Play 게임즈 계정/테스터 확인)"
 				_refresh_account_button()
 			)
 			if not bool(res.get("ok", false)):

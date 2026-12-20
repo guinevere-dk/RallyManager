@@ -1,33 +1,31 @@
 class_name AuthManager
 extends RefCounted
 
-## 로그인/계정 관리 (Google Play Games + 게스트)
+## 로그인/계정 관리 (Google Play Games Services v2 + 게스트)
 ##
 ## 방식 선택:
 ## - 게스트: 기기 로컬 UUID 발급, user://auth.json에 저장. 서버 없이 즉시 동작.
-## - Google: Play Games Services Android 플러그인 싱글톤을 런타임 탐지해 연동.
-##   플러그인이 없으면 "준비 중" 상태로 표시하고 게스트로 폴백한다.
-##   지원 싱글톤: GodotGooglePlayGameServices(Iakobs), GodotPlayGamesServices(PGSGP),
-##   GodotPlayGameServices(공식), GooglePlayGamesServices(구형).
-## - Firebase Auth는 google-services.json + 별도 플러그인이 필요하고, 온라인 배틀
-##   서버가 정해지기 전에는 과해서 보류. 서버 확정 시 이 클래스의 provider만 교체.
+## - Google: Play Games Services Android 플러그인 싱글톤(GodotPlayGameServices v3.4.0 등)을
+##   런타임 탐지해 연동. 플러그인이 없으면 "준비 중" 상태로 표시하고 게스트로 폴백한다.
+##   Play Console / GCP 프로젝트 ID (APP_ID): 1084430605206 (com.dksoft.rallymanager)
 ##
 ## 사용자 ID 체계 (온라인 배틀 전제):
 ## - 내부 user_id는 provider와 무관한 UUID로 고정한다. 게스트로 시작해 나중에
 ##   Google을 연결해도 user_id가 바뀌지 않아 전적/랭킹이 이어진다.
 ## - provider_id: 게스트는 guest:<uuid>, Google은 playgames:<player_id>.
-## - 서버 도입 시: 클라이언트 user_id를 신뢰하지 말고, Play Games server auth code를
-##   서버에서 검증해 user_id에 바인딩할 것. 게스트는 기기 분실 시 복구 불가 안내 필요.
+## - 서버 도입 시: 클라이언트 user_id를 신뢰하지 말고, request_server_auth_code()로 받은
+##   Play Games OAuth server auth code를 서버에서 검증해 user_id에 바인딩할 것.
 
 const SAVE_PATH: String = "user://auth.json"
+const PLAY_GAMES_APP_ID: String = "1084430605206"
 const PROVIDER_NONE: String = "none"
 const PROVIDER_GUEST: String = "guest"
 const PROVIDER_GOOGLE: String = "google"
 
 const _PGS_SINGLETONS: Array[String] = [
+	"GodotPlayGameServices",
 	"GodotGooglePlayGameServices",
 	"GodotPlayGamesServices",
-	"GodotPlayGameServices",
 	"GooglePlayGamesServices",
 ]
 
@@ -35,7 +33,10 @@ static var _state: Dictionary = {}
 static var _loaded: bool = false
 static var _pgs: Object = null
 static var _pgs_checked: bool = false
+static var _pgs_signals_connected: bool = false
 static var _pending_google: bool = false
+static var _awaiting_profile: bool = false
+static var _pending_callback: Callable = Callable()
 
 
 static func _ensure_loaded() -> void:
@@ -48,6 +49,7 @@ static func _ensure_loaded() -> void:
 		"provider_id": "",
 		"display_name": "",
 		"linked_google_id": "",
+		"explicit_logout": false,
 		"created_at": 0,
 		"last_login_at": 0,
 	}
@@ -56,8 +58,9 @@ static func _ensure_loaded() -> void:
 		if f != null:
 			var parsed: Variant = JSON.parse_string(f.get_as_text())
 			if parsed is Dictionary:
-				for k in (parsed as Dictionary).keys():
-					_state[k] = parsed[k]
+				var d: Dictionary = parsed as Dictionary
+				for k in d.keys():
+					_state[k] = d[k]
 
 
 static func _save() -> void:
@@ -100,7 +103,7 @@ static func display_name() -> String:
 		return n
 	match provider():
 		PROVIDER_GOOGLE:
-			return "Google 계정"
+			return "Google 게이머"
 		PROVIDER_GUEST:
 			return "게스트"
 		_:
@@ -123,7 +126,8 @@ static func login_guest() -> Dictionary:
 		_state["created_at"] = int(Time.get_unix_time_from_system())
 	_state["provider"] = PROVIDER_GUEST
 	_state["provider_id"] = "guest:" + str(_state["user_id"])
-	if str(_state.get("display_name", "")) == "":
+	_state["explicit_logout"] = false
+	if str(_state.get("display_name", "")) == "" or str(_state.get("display_name", "")) == "Google 게이머":
 		_state["display_name"] = "게스트 감독"
 	_state["last_login_at"] = int(Time.get_unix_time_from_system())
 	_save()
@@ -134,9 +138,11 @@ static func _find_pgs() -> Object:
 	if _pgs_checked:
 		return _pgs
 	_pgs_checked = true
-	for name in _PGS_SINGLETONS:
-		if Engine.has_singleton(name):
-			_pgs = Engine.get_singleton(name)
+	for sname in _PGS_SINGLETONS:
+		if Engine.has_singleton(sname):
+			_pgs = Engine.get_singleton(sname)
+			if _pgs != null and _pgs.has_method("initialize"):
+				_pgs.call("initialize")
 			break
 	return _pgs
 
@@ -145,73 +151,119 @@ static func google_available() -> bool:
 	return _find_pgs() != null
 
 
-## Google 로그인 시도. 플러그인이 없으면 ok=false, reason="plugin_missing".
-## 플러그인이 있으면 비동기: 결과는 poll_google_login()으로 확인하거나
-## on_google_result 콜백(성공 시 player_id 문자열)을 넘긴다.
+## 앱 시작 시 Play Games Services v2 자동 로그인 세션 동기화.
+## 사용자가 명시적으로 게스트를 선택했거나 로그아웃한 경우에는 자동 덮어쓰지 않는다.
+static func sync_silent_google_session(on_result: Callable = Callable()) -> void:
+	_ensure_loaded()
+	if provider() == PROVIDER_GUEST or bool(_state.get("explicit_logout", false)):
+		return
+	var pgs: Object = _find_pgs()
+	if pgs == null or _pending_google:
+		return
+	if not pgs.has_method("isAuthenticated"):
+		return
+	_pending_google = true
+	_pending_callback = on_result
+	_connect_pgs_signals(pgs)
+	pgs.call("isAuthenticated")
+
+
+## Google 수동 로그인 시도. 플러그인이 없으면 ok=false, reason="plugin_missing".
+## 플러그인이 있으면 비동기로 on_result(ok: bool, player_id: String) 콜백을 호출한다.
 static func login_google(on_result: Callable = Callable()) -> Dictionary:
 	_ensure_loaded()
 	var pgs: Object = _find_pgs()
 	if pgs == null:
 		return {"ok": false, "reason": "plugin_missing"}
 	if _pending_google:
-		return {"ok": false, "reason": "already_pending"}
+		_pending_callback = on_result
+		return {"ok": true, "pending": true}
+	_state["explicit_logout"] = false
 	_pending_google = true
-	_connect_pgs_signals(pgs, on_result)
-	# 플러그인별 메서드명이 달라 존재하는 것만 호출
-	if pgs.has_method("signInShowPopup"):
-		pgs.call("signInShowPopup")
-	elif pgs.has_method("signIn"):
+	_pending_callback = on_result
+	_connect_pgs_signals(pgs)
+	if pgs.has_method("signIn"):
 		pgs.call("signIn")
+	elif pgs.has_method("signInShowPopup"):
+		pgs.call("signInShowPopup")
 	elif pgs.has_method("login"):
 		pgs.call("login")
 	else:
 		_pending_google = false
+		_pending_callback = Callable()
 		return {"ok": false, "reason": "plugin_no_signin_method"}
 	return {"ok": true, "pending": true}
 
 
-static func _connect_pgs_signals(pgs: Object, on_result: Callable) -> void:
-	# Iakobs: signInUserAuthenticated(bool), PGSGP: _on_sign_in_success(player_id)
-	if pgs.has_signal("signInUserAuthenticated") \
-			and not pgs.is_connected("signInUserAuthenticated", _on_pgs_auth):
-		pgs.connect("signInUserAuthenticated", _on_pgs_auth.bind(on_result))
-	if pgs.has_signal("_on_sign_in_success") \
-			and not pgs.is_connected("_on_sign_in_success", _on_pgs_success):
-		pgs.connect("_on_sign_in_success", _on_pgs_success.bind(on_result))
-	if pgs.has_signal("_on_sign_in_failed") \
-			and not pgs.is_connected("_on_sign_in_failed", _on_pgs_failed):
-		pgs.connect("_on_sign_in_failed", _on_pgs_failed.bind(on_result))
+static func _connect_pgs_signals(pgs: Object) -> void:
+	if _pgs_signals_connected:
+		return
+	_pgs_signals_connected = true
+	# GodotPlayGameServices v3.x (Iakobs): userAuthenticated(bool) + currentPlayerLoaded(json_str)
+	if pgs.has_signal("userAuthenticated") and not pgs.is_connected("userAuthenticated", _on_pgs_auth):
+		pgs.connect("userAuthenticated", _on_pgs_auth)
+	if pgs.has_signal("currentPlayerLoaded") and not pgs.is_connected("currentPlayerLoaded", _on_pgs_player_loaded):
+		pgs.connect("currentPlayerLoaded", _on_pgs_player_loaded)
+	# 구형 v2 / PGSGP 호환
+	if pgs.has_signal("signInUserAuthenticated") and not pgs.is_connected("signInUserAuthenticated", _on_pgs_auth):
+		pgs.connect("signInUserAuthenticated", _on_pgs_auth)
+	if pgs.has_signal("_on_sign_in_success") and not pgs.is_connected("_on_sign_in_success", _on_pgs_legacy_success):
+		pgs.connect("_on_sign_in_success", _on_pgs_legacy_success)
+	if pgs.has_signal("_on_sign_in_failed") and not pgs.is_connected("_on_sign_in_failed", _on_pgs_legacy_failed):
+		pgs.connect("_on_sign_in_failed", _on_pgs_legacy_failed)
 
 
-static func _on_pgs_auth(authenticated: bool, on_result: Callable) -> void:
+static func _finish_pending(ok: bool, pid: String) -> void:
 	_pending_google = false
-	if authenticated:
-		# player_id는 플러그인마다 조회법이 달라, 있으면 가져오고 없으면 빈 값 유지
-		var pid: String = ""
-		var pgs: Object = _find_pgs()
-		if pgs != null and pgs.has_method("getPlayerId"):
-			pid = str(pgs.call("getPlayerId"))
-		_apply_google_login(pid)
-		if on_result.is_valid():
-			on_result.call(true, pid)
-	elif on_result.is_valid():
-		on_result.call(false, "")
+	_awaiting_profile = false
+	var cb: Callable = _pending_callback
+	_pending_callback = Callable()
+	if cb.is_valid():
+		cb.call(ok, pid)
 
 
-static func _on_pgs_success(player_id: String, on_result: Callable) -> void:
-	_pending_google = false
-	_apply_google_login(player_id)
-	if on_result.is_valid():
-		on_result.call(true, player_id)
+static func _on_pgs_auth(authenticated: bool) -> void:
+	if not authenticated:
+		_finish_pending(false, "")
+		return
+	var pgs: Object = _find_pgs()
+	if pgs != null and pgs.has_method("loadCurrentPlayer") and pgs.has_signal("currentPlayerLoaded"):
+		_awaiting_profile = true
+		pgs.call("loadCurrentPlayer", false)
+		return
+	var pid: String = str(_state.get("linked_google_id", ""))
+	if pgs != null and pgs.has_method("getPlayerId"):
+		pid = str(pgs.call("getPlayerId"))
+	_apply_google_login(pid, "")
+	_finish_pending(true, pid)
 
 
-static func _on_pgs_failed(on_result: Callable) -> void:
-	_pending_google = false
-	if on_result.is_valid():
-		on_result.call(false, "")
+static func _on_pgs_player_loaded(player_json: String) -> void:
+	var pid: String = str(_state.get("linked_google_id", ""))
+	var dname: String = ""
+	if player_json != "":
+		var parsed: Variant = JSON.parse_string(player_json)
+		if parsed is Dictionary:
+			var d: Dictionary = parsed as Dictionary
+			if d.has("playerId") and str(d["playerId"]) != "":
+				pid = str(d["playerId"])
+			if d.has("displayName") and str(d["displayName"]) != "":
+				dname = str(d["displayName"])
+	_apply_google_login(pid, dname)
+	if _awaiting_profile or _pending_google:
+		_finish_pending(true, pid)
 
 
-static func _apply_google_login(player_id: String) -> void:
+static func _on_pgs_legacy_success(player_id: String) -> void:
+	_apply_google_login(player_id, "")
+	_finish_pending(true, player_id)
+
+
+static func _on_pgs_legacy_failed() -> void:
+	_finish_pending(false, "")
+
+
+static func _apply_google_login(player_id: String, gamer_name: String) -> void:
 	_ensure_loaded()
 	if str(_state.get("user_id", "")) == "":
 		_state["user_id"] = _new_uuid()
@@ -219,11 +271,17 @@ static func _apply_google_login(player_id: String) -> void:
 	_state["provider"] = PROVIDER_GOOGLE
 	_state["provider_id"] = "playgames:" + player_id
 	_state["linked_google_id"] = player_id
+	_state["explicit_logout"] = false
+	if gamer_name != "":
+		_state["display_name"] = gamer_name
+	elif str(_state.get("display_name", "")) == "게스트 감독":
+		_state["display_name"] = ""
 	_state["last_login_at"] = int(Time.get_unix_time_from_system())
 	_save()
 
 
-## 로그아웃: provider만 해제. user_id/연결 정보는 남겨 재로그인 시 계정 유지.
+## 로그아웃: provider만 해제하고 explicit_logout 플래그를 세워 자동 재로그인을 방지.
+## 내부 user_id와 연결 정보는 보존하여 재로그인 시 동일 계정이 이어진다.
 static func logout() -> void:
 	_ensure_loaded()
 	var pgs: Object = _find_pgs()
@@ -234,4 +292,5 @@ static func logout() -> void:
 			pgs.call("logout")
 	_state["provider"] = PROVIDER_NONE
 	_state["provider_id"] = ""
+	_state["explicit_logout"] = true
 	_save()

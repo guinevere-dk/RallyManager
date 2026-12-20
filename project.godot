@@ -31,7 +31,7 @@ UpdateManager="*res://core/UpdateManager.gd"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/GodotGooglePlayBilling/plugin.cfg", "res://addons/RallyInAppUpdate/plugin.cfg")
+enabled=PackedStringArray("res://addons/GodotGooglePlayBilling/plugin.cfg", "res://addons/RallyInAppUpdate/plugin.cfg", "res://addons/GodotPlayGameServices/plugin.cfg")
 
 [display]
 

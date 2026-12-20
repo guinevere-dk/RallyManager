@@ -26,6 +26,7 @@ jobs:
       GODOT_VERSION: ${{ inputs.godot_version || '4.7.2' }}
       PRESET_NAME: Android (Debug APK)
       APK_OUTPUT: build/RallyManager_debug.apk
+      PLAY_GAMES_APP_ID: "1084430605206"
 
     steps:
       - name: Checkout repository
@@ -37,15 +38,21 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Verify Android SDK & build-tools
+      - name: Verify Android SDK (compileSdk 36 & build-tools 36.1.0)
         run: |
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "ANDROID_HOME=${SDK_DIR}" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=${SDK_DIR}" >> "$GITHUB_ENV"
-          if [ ! -d "${SDK_DIR}/build-tools" ] || [ -z "$(ls -A "${SDK_DIR}/build-tools" 2>/dev/null)" ]; then
-            yes | "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0" "platform-tools"
+          SDKMGR="${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "${SDKMGR}" --licenses >/dev/null || true
+          NEED_PKGS=()
+          [ -d "${SDK_DIR}/platforms/android-36" ] || NEED_PKGS+=("platforms;android-36")
+          [ -d "${SDK_DIR}/build-tools/36.1.0" ] || NEED_PKGS+=("build-tools;36.1.0")
+          [ -d "${SDK_DIR}/platform-tools" ] || NEED_PKGS+=("platform-tools")
+          if [ ${#NEED_PKGS[@]} -gt 0 ]; then
+            yes | "${SDKMGR}" "${NEED_PKGS[@]}"
           fi
-          ls -la "${SDK_DIR}/build-tools"
+          ls -la "${SDK_DIR}/platforms" "${SDK_DIR}/build-tools"
 
       - name: Cache Godot ${{ env.GODOT_VERSION }} & Export Templates
         id: cache-godot
@@ -54,7 +61,8 @@ jobs:
           path: |
             /tmp/godot-bin
             ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
-          key: godot-linux-${{ env.GODOT_VERSION }}-stable-v1
+            ~/.gradle/caches
+          key: godot-linux-${{ env.GODOT_VERSION }}-gradle-v2
 
       - name: Download Godot ${{ env.GODOT_VERSION }} Editor & Export Templates
         if: steps.cache-godot.outputs.cache-hit != 'true'
@@ -63,29 +71,61 @@ jobs:
           VER="${GODOT_VERSION}"
           mkdir -p /tmp/godot-bin ~/.local/share/godot/export_templates/"${VER}.stable"
 
-          EDITOR_URL="https://github.com/godotengine/godot/releases/download/${VER}-stable/Godot_v${VER}-stable_linux.x86_64.zip"
-          TMPL_URL="https://github.com/godotengine/godot/releases/download/${VER}-stable/Godot_v${VER}-stable_export_templates.tpz"
+          if [ ! -f "/tmp/godot-bin/Godot_v${VER}-stable_linux.x86_64" ]; then
+            EDITOR_URL="https://github.com/godotengine/godot/releases/download/${VER}-stable/Godot_v${VER}-stable_linux.x86_64.zip"
+            echo "Downloading Godot Editor: ${EDITOR_URL}"
+            curl -fSL "${EDITOR_URL}" -o /tmp/godot_editor.zip
+            unzip -q -o /tmp/godot_editor.zip -d /tmp/godot-bin
+            chmod +x "/tmp/godot-bin/Godot_v${VER}-stable_linux.x86_64"
+            rm -f /tmp/godot_editor.zip
+          fi
 
-          echo "Downloading Godot Editor: ${EDITOR_URL}"
-          curl -fSL "${EDITOR_URL}" -o /tmp/godot_editor.zip
-          unzip -q -o /tmp/godot_editor.zip -d /tmp/godot-bin
-          chmod +x "/tmp/godot-bin/Godot_v${VER}-stable_linux.x86_64"
-          rm -f /tmp/godot_editor.zip
+          if [ ! -f ~/.local/share/godot/export_templates/"${VER}.stable"/android_source.zip ]; then
+            TMPL_URL="https://github.com/godotengine/godot/releases/download/${VER}-stable/Godot_v${VER}-stable_export_templates.tpz"
+            echo "Downloading Export Templates: ${TMPL_URL}"
+            curl -fSL "${TMPL_URL}" -o /tmp/godot_templates.tpz
+            unzip -q -o /tmp/godot_templates.tpz -d /tmp/godot-templates-extract
+            mv /tmp/godot-templates-extract/templates/* ~/.local/share/godot/export_templates/"${VER}.stable"/
+            rm -rf /tmp/godot_templates.tpz /tmp/godot-templates-extract
+          fi
 
-          echo "Downloading Export Templates: ${TMPL_URL}"
-          curl -fSL "${TMPL_URL}" -o /tmp/godot_templates.tpz
-          unzip -q -o /tmp/godot_templates.tpz -d /tmp/godot-templates-extract
-          mv /tmp/godot-templates-extract/templates/* ~/.local/share/godot/export_templates/"${VER}.stable"/
-          rm -rf /tmp/godot_templates.tpz /tmp/godot-templates-extract
+      - name: Install Godot Android Gradle Build Template & Plugin Resources
+        run: |
+          set -euo pipefail
+          TMPL_ZIP="${HOME}/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_source.zip"
+          rm -rf android/build
+          mkdir -p android/build
+          unzip -q -o "${TMPL_ZIP}" -d android/build
+          chmod +x android/build/gradlew
+          printf '%s.stable' "${GODOT_VERSION}" > android/.build_version
+
+          mkdir -p android/build/src/main/java/com/dksoft/rallymanager
+          cp addons/RallyInAppUpdate/RallyInAppUpdatePlugin.java \
+             android/build/src/main/java/com/dksoft/rallymanager/RallyInAppUpdatePlugin.java
+
+          mkdir -p android/build/res/values
+          cat > android/build/res/values/play_games_strings.xml <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string translatable="false" name="game_services_project_id">${PLAY_GAMES_APP_ID}</string>
+          </resources>
+          EOF
 
       - name: Configure Debug Keystore & Godot Android Settings
+        env:
+          DEBUG_KS_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
         run: |
           set -euo pipefail
           KEYSTORE_DIR="${HOME}/.local/share/godot/keystores"
           KEYSTORE_PATH="${KEYSTORE_DIR}/debug.keystore"
           mkdir -p "${KEYSTORE_DIR}" "${HOME}/.config/godot"
 
-          if [ ! -f "${KEYSTORE_PATH}" ]; then
+          if [ -n "${DEBUG_KS_B64}" ]; then
+            printf '%s' "${DEBUG_KS_B64}" | base64 -d > "${KEYSTORE_PATH}"
+            echo "Loaded pinned debug.keystore from ANDROID_DEBUG_KEYSTORE_BASE64 secret:"
+            keytool -list -v -keystore "${KEYSTORE_PATH}" -alias androiddebugkey -storepass android | grep -E "Alias|SHA1:|SHA256:" || true
+          elif [ ! -f "${KEYSTORE_PATH}" ]; then
+            echo "WARNING: ANDROID_DEBUG_KEYSTORE_BASE64 not set; generating ephemeral debug keystore"
             keytool -keyalg RSA -genkeypair \
               -alias androiddebugkey \
               -keypass android \
@@ -123,7 +163,7 @@ jobs:
           GODOT_BIN="/tmp/godot-bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
           "${GODOT_BIN}" --headless --path . --import || true
 
-      - name: Export Android Debug APK
+      - name: Export Android Debug APK (Gradle + Play Games + Play Billing + InAppUpdate)
         run: |
           set -euo pipefail
           mkdir -p build
@@ -145,9 +185,10 @@ jobs:
           tag_name: debug-latest
           name: "RallyManager Debug APK (Latest #${{ github.run_number }})"
           body: |
-            자동 빌드된 RallyManager Android Debug APK입니다.
+            자동 빌드된 RallyManager Android Debug APK입니다 (Gradle + Google Play Games Services v2 포함).
             - Commit: `${{ github.sha }}`
             - Godot: `${{ env.GODOT_VERSION }}-stable`
+            - Play Games APP_ID: `${{ env.PLAY_GAMES_APP_ID }}`
             - 아래 `RallyManager_debug.apk`를 스마트폰에서 바로 다운로드해 설치할 수 있습니다.
           prerelease: true
           make_latest: "false"
