@@ -63,17 +63,15 @@ func _ready() -> void:
 func _build_ui() -> void:
 	var stage: Control = ThemePreset.attach_responsive_stage(self, Color("#132038"))
 
-	# 타이틀 배경 (밝은 스카이 + 코트 + 캐릭터/공). 로딩은 studio_max 아레나 버전으로
-	# 원복됐고, main의 스카이색 페이드를 거쳐 이 배경으로 이어진다.
+	# 풀스크린 AI 라이브 랠리 배경 (16:9 ~ 22:9 엣지-투-엣지 확장)
 	_hero_canvas = TitleBackdrop.new()
-	# carry 메타가 비어 있으면 정착 연출 없이 타이틀 기본 구도로 바로 표시
 	var carry_mode: String = str(Engine.get_meta("rally_carry_mode", ""))
 	var carry_time: float = float(Engine.get_meta("rally_carry_time", 0.0))
 	_hero_canvas.call("begin_title", carry_mode, carry_time)
-	_hero_canvas.position = Vector2(0, 0)
-	_hero_canvas.size = Vector2(640, 360)
+	_hero_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hero_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage.add_child(_hero_canvas)
+	add_child(_hero_canvas)
+	move_child(_hero_canvas, 1)
 
 	# 커스텀 타이틀 로고 슬롯 (assets/ui/title_logo.png 파일 존재 시 자동 표시, 없으면 중앙 로고 자리 비워둠)
 	var has_custom_logo: bool = false
@@ -622,50 +620,11 @@ func _style_button(btn: Button, is_active: bool) -> void:
 
 
 func _build_account_ui(stage: Control) -> void:
-	# 중앙 컬럼(x=214..426)에 제목·버튼과 나란히 배치
-	_btn_account.position = Vector2(226, 134)
-	_btn_account.size = Vector2(188, 24)
-	_btn_account.clip_text = true
-	_btn_account.add_theme_font_size_override("font_size", 8)
-	_btn_account.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ThemePreset.apply_header_button_theme(_btn_account, preset, false)
-	_btn_account.pressed.connect(_open_account_menu)
+	# 3-4/3-5 규칙: 계정 로그인/로그아웃 UI는 설정 모달 내부로 격리하고 타이틀 메인 코트에는 노출하지 않음
+	_btn_account.visible = false
+	_account_toast.visible = false
 	stage.add_child(_btn_account)
-
-	_account_menu.add_item("Google로 로그인", 0)
-	_account_menu.add_item("게스트로 로그인", 1)
-	_account_menu.add_item("로그아웃", 2)
-	var pm_panel: StyleBoxFlat = StyleBoxFlat.new()
-	pm_panel.bg_color = Color("#FFFFFF")
-	pm_panel.border_color = Color("#CBD5E1")
-	pm_panel.set_border_width_all(1)
-	pm_panel.set_corner_radius_all(6)
-	pm_panel.content_margin_left = 8
-	pm_panel.content_margin_right = 8
-	pm_panel.content_margin_top = 4
-	pm_panel.content_margin_bottom = 4
-	pm_panel.shadow_color = Color(0.06, 0.09, 0.16, 0.25)
-	pm_panel.shadow_size = 6
-	var pm_hover: StyleBoxFlat = StyleBoxFlat.new()
-	pm_hover.bg_color = Color("#EFF6FF")
-	pm_hover.set_corner_radius_all(4)
-	_account_menu.add_theme_stylebox_override("panel", pm_panel)
-	_account_menu.add_theme_stylebox_override("hover", pm_hover)
-	_account_menu.add_theme_color_override("font_color", Color("#0F172A"))
-	_account_menu.add_theme_color_override("font_hover_color", Color("#0369A1"))
-	_account_menu.add_theme_color_override("font_disabled_color", Color("#94A3B8"))
-	_account_menu.add_theme_font_size_override("font_size", 8)
-	_account_menu.id_pressed.connect(_on_account_menu_id)
-	stage.add_child(_account_menu)
-
-	_account_toast.position = Vector2(210, 162)
-	_account_toast.size = Vector2(220, 42)
-	_account_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_account_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_account_toast.add_theme_font_size_override("font_size", 7)
-	_account_toast.add_theme_color_override("font_color", Color("#CBD5E1"))
 	stage.add_child(_account_toast)
-	_refresh_account_button()
 	AuthManager.sync_silent_google_session(func(ok: bool, _pid: String) -> void:
 		if not is_inside_tree():
 			return

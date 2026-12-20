@@ -114,9 +114,20 @@ func _build_rally_squads() -> void:
 
 
 func _draw() -> void:
-	# 1. 풀스크린 나이트 아레나 배경 & 관중석
-	draw_rect(Rect2(-24, -24, 688, 408), ARENA_BG)
-	draw_rect(Rect2(-24, -24, 688, 128), ARENA_DEEP)
+	# 0. 20:9 / 22:9 와이드 대응 중앙 오프셋 + 엣지-투-엣지 풀블리드 배경
+	var vw: float = maxf(640.0, size.x)
+	var vh: float = maxf(360.0, size.y)
+	var ox: float = floorf((vw - 640.0) * 0.5)
+	var oy: float = floorf((vh - 360.0) * 0.5)
+	draw_rect(Rect2(0, 0, vw, vh), ARENA_BG)
+	draw_rect(Rect2(0, 0, vw, oy + 128.0), ARENA_DEEP)
+	draw_rect(Rect2(0, oy + 54.0, vw, 62.0), Color("#15243D"))
+	draw_rect(Rect2(0, oy + 82.0, vw, 34.0), Color("#1B2D4B"))
+	draw_rect(Rect2(0, oy + 116.0, vw, 14.0), Color("#091122"))
+	draw_line(Vector2(0, oy + 116.0), Vector2(vw, oy + 116.0), CYAN, 2.0)
+	draw_rect(Rect2(0, oy + 130.0, vw, vh - (oy + 130.0)), APRON_BLUE)
+
+	draw_set_transform(Vector2(ox, oy), 0.0, Vector2.ONE)
 
 	# 천장 스포트라이트 빔 (계단식 아레나 조명)
 	_draw_spotlight_beam(Vector2(140, 0), Vector2(30, 340), Vector2(250, 340), Color(0.99, 0.94, 0.72, 0.055))
@@ -248,11 +259,11 @@ func _draw() -> void:
 	draw_rect(Rect2(ball_pos.x - 5.0, b_shadow_y, 10.0, 3.0), Color(0.06, 0.09, 0.16, 0.28))
 	_draw_mini_ball(ball_pos, 5.8, _t * 7.0)
 
-	# 5. 35% 어두운 비네팅 오버레이 (중앙 로고 & 버튼 3개 시인성 극대화)
-	draw_rect(Rect2(-24, -24, 688, 408), Color(0.06, 0.09, 0.15, 0.35))
-	# 가장자리 계단식 비네팅 밴드
-	draw_rect(Rect2(0, 0, 640, 22), Color(0.04, 0.06, 0.11, 0.25))
-	draw_rect(Rect2(0, 338, 640, 22), Color(0.04, 0.06, 0.11, 0.30))
+	# 5. 35% 어두운 비네팅 오버레이 (중앙 로고 & 버튼 3개 시인성 극대화, 풀블리드)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	draw_rect(Rect2(0, 0, vw, vh), Color(0.06, 0.09, 0.15, 0.35))
+	draw_rect(Rect2(0, 0, vw, 22), Color(0.04, 0.06, 0.11, 0.25))
+	draw_rect(Rect2(0, vh - 22, vw, 22), Color(0.04, 0.06, 0.11, 0.30))
 
 
 func _draw_rally_player(pl: Dictionary, pose_str: String, jump_h: float) -> void:

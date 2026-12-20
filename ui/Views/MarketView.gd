@@ -151,14 +151,15 @@ func _build_ui() -> void:
 	_left_head_lbl.clip_text = true
 	left_hdr_r.add_child(_left_head_lbl)
 
-	# 4열 고정 그리드 컬럼 헤더 (FA 탭 전용)
+	# 4열 고정 그리드 컬럼 헤더 (FA 탭 전용 — 스크롤바+우측12px 여백 정렬 보정)
 	_col_header_row.add_theme_constant_override("separation", 4)
 	left_v.add_child(_col_header_row)
 	for col_spec in [
 		{"t": "포지션", "w": 46.0, "a": HORIZONTAL_ALIGNMENT_CENTER, "exp": false},
 		{"t": "선수 / 계약", "w": 0.0, "a": HORIZONTAL_ALIGNMENT_LEFT, "exp": true},
 		{"t": "잠재 · OVR", "w": 56.0, "a": HORIZONTAL_ALIGNMENT_CENTER, "exp": false},
-		{"t": "영입", "w": 58.0, "a": HORIZONTAL_ALIGNMENT_CENTER, "exp": false}
+		{"t": "영입", "w": 58.0, "a": HORIZONTAL_ALIGNMENT_CENTER, "exp": false},
+		{"t": "", "w": 17.0, "a": HORIZONTAL_ALIGNMENT_CENTER, "exp": false}
 	]:
 		var cl: Label = Label.new()
 		cl.text = str(col_spec["t"])
@@ -374,7 +375,6 @@ func _build_filter_bar(parent_v: VBoxContainer) -> void:
 		btn.text = str(ts["label"])
 		InputHandler.ensure_touch_target(btn, float(ts["w"]), 22.0)
 		btn.add_theme_font_size_override("font_size", 7)
-		_apply_compact_button_margins(btn, "SubtleButton", 4.0, 2.0)
 		var tk: String = str(ts["key"])
 		btn.pressed.connect(func() -> void:
 			_play_click()

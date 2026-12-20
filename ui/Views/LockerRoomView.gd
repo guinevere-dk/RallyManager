@@ -1335,8 +1335,8 @@ class _LockerSceneCanvas extends Control:
 			var p_col: Color = POS_COLORS.get(pos_s, Color("#547D9F")) as Color
 			var badge_c: Vector2 = Vector2(roundf(fx - 48.0), ny + 14.0)
 			if is_sel:
-				draw_arc(badge_c, 14.0, 0.0, TAU, 24, Color("#F59E0B"), 2.0)
-			_draw_round_pos_badge(badge_c, 12.0, p_col, Color("#F97316") if is_sel else Color(1.0, 1.0, 1.0, 0.38), pos_s)
+				draw_arc(badge_c, 14.0, 0.0, TAU, 24, Color("#22B8CF"), 2.0)
+			_draw_round_pos_badge(badge_c, 12.0, p_col, Color("#4DE2F7") if is_sel else Color(1.0, 1.0, 1.0, 0.38), pos_s)
 
 			var name_txt: String = "%s %d" % [s_name, int(item.get("ovr", 70))] + ("!" if unavail > 0 else "")
 			var name_col: Color = Color("#FCA5A5") if unavail > 0 else Color("#FFFFFF")
