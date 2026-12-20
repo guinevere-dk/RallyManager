@@ -636,7 +636,7 @@ func _build_prospect_or_fa(pid: String, num: int, pname: String, pos: String, ag
 		"clutch_plays_accum": 0,
 		"traits": p_traits,
 		"stats": st,
-		"appearance": {"body": "avg", "hair": hair_idx, "skin": (num % 4) + 1}
+		"appearance": {"body": "avg", "hair": hair_idx, "skin": (num % 3), "hair_color": (num % 5), "accessory": 0}
 	}
 
 

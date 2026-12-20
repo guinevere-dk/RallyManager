@@ -301,6 +301,12 @@ func _normalize_roster_block(roster: Dictionary) -> void:
 		if p.has("appearance") and typeof(p["appearance"]) == TYPE_DICTIONARY:
 			var app: Dictionary = p["appearance"] as Dictionary
 			if app.has("hair"):
-				app["hair"] = int(app["hair"])
+				app["hair"] = clampi(int(app["hair"]), 0, 13)
 			if app.has("skin"):
-				app["skin"] = int(app["skin"])
+				app["skin"] = clampi(int(app["skin"]), 0, 3)
+			if app.has("hair_color"):
+				app["hair_color"] = clampi(int(app["hair_color"]), 0, 9)
+			if app.has("accessory"):
+				app["accessory"] = clampi(int(app["accessory"]), 0, 2)
+			if app.has("face_type"):
+				app["face_type"] = clampi(int(app["face_type"]), 0, 3)

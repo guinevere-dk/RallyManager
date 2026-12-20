@@ -18,17 +18,18 @@ const NAVY: Color = Color("#1B2A4A")
 const CORAL: Color = Color("#FF6B5E")
 
 const NET_X: float = 320.0
-const NET_TOP: float = 126.0
-const FLOOR_Y: float = 254.0
+const NET_TOP: float = 112.0
+const FLOOR_Y: float = 232.0
 
 # 선수 배치: 팀당 6명 (뒷줄 3 + 앞줄 3), 인덱스 0..5 = 왼쪽, 6..11 = 오른쪽
+# 메뉴 도크(y=264..356)와 절대 겹치지 않도록 앞줄 발밑을 y<=236에 배치
 const HOME_POS: Array[Vector2] = [
-	Vector2(58, 216), Vector2(128, 210), Vector2(198, 216),   # 뒷줄
-	Vector2(88, 252), Vector2(170, 258), Vector2(250, 252),   # 앞줄
+	Vector2(64, 198), Vector2(134, 193), Vector2(204, 198),   # 뒷줄
+	Vector2(90, 232), Vector2(168, 236), Vector2(246, 230),   # 앞줄
 ]
 const AWAY_POS: Array[Vector2] = [
-	Vector2(582, 216), Vector2(512, 210), Vector2(442, 216),
-	Vector2(552, 252), Vector2(470, 258), Vector2(390, 252),
+	Vector2(576, 198), Vector2(506, 193), Vector2(436, 198),
+	Vector2(550, 232), Vector2(472, 236), Vector2(394, 230),
 ]
 
 const HAIR_COLS: Array[Color] = [
@@ -104,11 +105,18 @@ func _build_players() -> void:
 	var nums_b: Array[int] = nums_a.duplicate()
 	nums_b.shuffle()
 	var roles: Array[String] = ["OH", "MB", "OP", "L", "S", "OH"]
+	var lib_a: int = (pal_a + 3) % TEAM_PALETTES.size()
+	if lib_a == pal_b:
+		lib_a = (lib_a + 1) % TEAM_PALETTES.size()
+	var lib_b: int = (pal_b + 3) % TEAM_PALETTES.size()
+	if lib_b == pal_a:
+		lib_b = (lib_b + 1) % TEAM_PALETTES.size()
 	for team in range(2):
 		var pal: Array = TEAM_PALETTES[pal_a if team == 0 else pal_b]
+		var lib_pal: Array = TEAM_PALETTES[lib_a if team == 0 else lib_b]
 		var positions: Array = HOME_POS if team == 0 else AWAY_POS
 		for i in range(6):
-			# 경기 화면과 동일한 외형 결정 경로: resolve_player_visual
+			# 경기 화면과 동일한 외형 결정 경로: resolve_player_visual (14프레임 헤어 풀 사용)
 			var fake: Dictionary = {
 				"name": "title_%d_%d_%d" % [team, i, _rng.randi_range(0, 99999)],
 				"id": "t%d_%d" % [team, i],
@@ -118,20 +126,21 @@ func _build_players() -> void:
 			}
 			var vis: Dictionary = CourtRendererScript.resolve_player_visual(fake)
 			var hair_style: int = int(vis.get("hair_style", 3))
+			var is_lib: bool = (roles[i] == "L")
+			var use_pal: Array = lib_pal if is_lib else pal
 			_players.append({
 				"pos": positions[i],
 				"dir": 1.0 if team == 0 else -1.0,
 				"team": team,
 				"role": roles[i],
-				"jersey": pal[0], "shadow": pal[1], "trim": pal[2],
+				"jersey": use_pal[0], "shadow": use_pal[1], "trim": use_pal[2],
 				"skin": vis.get("skin_col", Color("#F4C49B")),
 				"hair": vis.get("hair_col", Color("#4B3022")),
 				"hair_style": hair_style,
 				"accessory": int(vis.get("accessory", 0)),
 				"num": (nums_a if team == 0 else nums_b)[i],
-				# 모듈 스프라이트 실내용 높이 = 셀의 약 33/48, draw_size=24*s
-				# 앞줄 약 53px, 뒷줄 약 43px가 되도록 (경기 캐릭터 비율 유지)
-				"scale": (2.6 if i < 3 else 3.2) * float(vis.get("height_scale", 1.0)),
+				# 뒷줄 2.0x(48px 셀, 실높이 ~33px), 앞줄 2.4x(실높이 ~40px) — 메뉴 버튼/타이틀과 깔끔한 여백
+				"scale": (2.0 if i < 3 else 2.4) * float(vis.get("height_scale", 1.0)),
 				"phase": _rng.randf() * TAU,
 				"vis": vis,
 			})
@@ -182,21 +191,22 @@ func _contact_point(actor: int, pose: String) -> Vector2:
 		return _events[_events.size() - 1].get("floor", Vector2(320, FLOOR_Y))
 	var p: Dictionary = _players[actor]
 	var pos: Vector2 = p["pos"]
-	var dir_x: float = p["dir"]
-	var top: float = 16.5 * float(p["scale"])  # 머리 꼭대기 높이
+	var dir_x: float = float(p["dir"])
+	var s: float = float(p["scale"])
+	# bald_mannequin_sheet_48px.png 실측 손/팔 타점(draw_size=24*s)과 점프 높이에 1:1 정합
 	match pose:
 		"spike":
-			return pos + Vector2(dir_x * 16.0, -(top + 36.0))  # 점프 32 포함 손끝
+			return pos + Vector2(dir_x * 6.2 * s, -(13.2 * s + 26.0))
 		"block":
-			return pos + Vector2(dir_x * 14.0, -(top + 30.0))
+			return pos + Vector2(dir_x * 5.6 * s, -(12.6 * s + 22.0))
 		"set":
-			return pos + Vector2(dir_x * 8.0, -(top + 14.0))
+			return pos + Vector2(dir_x * 5.0 * s, -(11.8 * s))
 		"dig":
-			return pos + Vector2(dir_x * 24.0, -18.0)
+			return pos + Vector2(dir_x * 6.5 * s, -(4.8 * s))
 		"receive":
-			return pos + Vector2(dir_x * 16.0, -30.0)
+			return pos + Vector2(dir_x * 5.6 * s, -(5.6 * s))
 		_:
-			return pos + Vector2(0, -top)
+			return pos + Vector2(0.0, -(12.0 * s))
 
 func _start_next_rally() -> void:
 	var pats: Array = _patterns()
@@ -304,19 +314,26 @@ func _actor_pose(idx: int) -> String:
 func _actor_jump(idx: int) -> float:
 	if _phase == "cheer":
 		if int(_players[idx]["team"]) == _winner:
-			return absf(sin(_t * 6.0 + float(_players[idx]["phase"]))) * 9.0
+			return absf(sin(_t * 6.0 + float(_players[idx]["phase"]))) * 8.0
 		return 0.0
 	if _phase != "rally":
 		return 0.0
 	var ev: Dictionary = _events[_event_idx]
-	if int(ev["actor"]) != idx:
-		return 0.0
-	var pose: String = str(ev["pose"])
-	if pose != "spike" and pose != "block":
-		return 0.0
-	var u: float = clampf(_event_t / float(ev["dur"]), 0.0, 1.0)
-	# 도착 순간(u=1)에 최고점
-	return sin(clampf((u - 0.35) / 0.65, 0.0, 1.0) * PI * 0.5) * 32.0 if u > 0.35 else 0.0
+	var u: float = clampf(_event_t / maxf(0.01, float(ev["dur"])), 0.0, 1.0)
+	if int(ev["actor"]) == idx:
+		var pose: String = str(ev["pose"])
+		if pose == "spike" or pose == "block":
+			var peak_h: float = 26.0 if pose == "spike" else 22.0
+			return sin(clampf((u - 0.35) / 0.65, 0.0, 1.0) * PI * 0.5) * peak_h if u > 0.35 else 0.0
+	# 직전 타구 선수가 공중에서 바닥으로 자연스럽게 착지 (순간이동 방지)
+	if _event_idx > 0 and u < 0.32:
+		var prev_ev: Dictionary = _events[_event_idx - 1]
+		if int(prev_ev["actor"]) == idx:
+			var prev_pose: String = str(prev_ev["pose"])
+			if prev_pose == "spike" or prev_pose == "block":
+				var prev_peak: float = 26.0 if prev_pose == "spike" else 22.0
+				return cos((u / 0.32) * PI * 0.5) * prev_peak
+	return 0.0
 
 
 func _draw() -> void:
@@ -343,45 +360,45 @@ func _draw_arena() -> void:
 		var cc: Color = [Color("#FFFFFF"), Color("#FFD166"), Color("#FF8FA3"), Color("#A5D8FF")][i % 4]
 		cc.a = 0.55
 		draw_rect(Rect2(cx, cy, 5.0, 5.0), cc)
-	# 코트 바닥 (원근 사다리꼴)
+	# 코트 바닥 (원근 사다리꼴 — 하단 y=246으로 메뉴 버튼 영역 y>=264와 완전 분리)
 	var court_pts: PackedVector2Array = PackedVector2Array([
-		Vector2(56, 196), Vector2(584, 196), Vector2(624, 272), Vector2(16, 272),
+		Vector2(52, 176), Vector2(588, 176), Vector2(622, 246), Vector2(18, 246),
 	])
 	draw_colored_polygon(court_pts, COURT)
-	draw_line(Vector2(56, 196), Vector2(584, 196), COURT_DARK, 4.0)
+	draw_line(Vector2(52, 176), Vector2(588, 176), COURT_DARK, 4.0)
 	# 우드 결
 	for i in range(22):
 		var gx: float = 40.0 + float((i * 83) % 560)
-		var gy: float = 206.0 + float((i * 31) % 58)
+		var gy: float = 184.0 + float((i * 31) % 54)
 		draw_rect(Rect2(gx, gy, 26.0, 1.8), Color(0.72, 0.46, 0.18, 0.35))
 	# 코트 라인: 센터/어택 라인/사이드
-	draw_line(Vector2(320, 196), Vector2(320, 272), Color.WHITE, 3.0)
-	draw_line(Vector2(218, 196), Vector2(202, 272), Color(1, 1, 1, 0.75), 2.5)
-	draw_line(Vector2(422, 196), Vector2(438, 272), Color(1, 1, 1, 0.75), 2.5)
-	draw_line(Vector2(56, 196), Vector2(16, 272), Color.WHITE, 3.0)
-	draw_line(Vector2(584, 196), Vector2(624, 272), Color.WHITE, 3.0)
-	draw_line(Vector2(16, 272), Vector2(624, 272), Color.WHITE, 3.0)
+	draw_line(Vector2(320, 176), Vector2(320, 246), Color.WHITE, 3.0)
+	draw_line(Vector2(218, 176), Vector2(204, 246), Color(1, 1, 1, 0.75), 2.5)
+	draw_line(Vector2(422, 176), Vector2(436, 246), Color(1, 1, 1, 0.75), 2.5)
+	draw_line(Vector2(52, 176), Vector2(18, 246), Color.WHITE, 3.0)
+	draw_line(Vector2(588, 176), Vector2(622, 246), Color.WHITE, 3.0)
+	draw_line(Vector2(18, 246), Vector2(622, 246), Color.WHITE, 3.0)
 	# 네트 뒷면 (선수 뒤에 깔리는 부분)
 	_draw_net_mesh(0.35)
 
 
 func _draw_net_mesh(alpha: float) -> void:
 	var top_y: float = NET_TOP
-	var bot_y: float = 196.0
+	var bot_y: float = 176.0
 	# 네트 상단 흰 테이프
 	draw_rect(Rect2(NET_X - 3.0, top_y, 6.0, 7.0), Color(1, 1, 1, alpha + 0.35))
 	# 격자
 	for i in range(7):
-		var gy: float = top_y + 10.0 + float(i) * 9.0
+		var gy: float = top_y + 9.0 + float(i) * 8.0
 		draw_line(Vector2(NET_X - 3.0, gy), Vector2(NET_X + 3.0, gy), Color(1, 1, 1, alpha), 1.4)
 	draw_line(Vector2(NET_X, top_y), Vector2(NET_X, bot_y), Color(1, 1, 1, alpha), 1.4)
 
 
 func _draw_net_front() -> void:
 	# 네트 기둥 + 안테나 (선수 앞)
-	draw_rect(Rect2(NET_X - 2.5, NET_TOP - 4.0, 5.0, FLOOR_Y - NET_TOP + 14.0), NAVY)
-	draw_rect(Rect2(NET_X - 1.5, NET_TOP - 22.0, 3.0, 20.0), Color("#FF3B30"))
-	draw_rect(Rect2(NET_X - 1.5, NET_TOP - 14.0, 3.0, 5.0), Color.WHITE)
+	draw_rect(Rect2(NET_X - 2.5, NET_TOP - 4.0, 5.0, FLOOR_Y - NET_TOP + 12.0), NAVY)
+	draw_rect(Rect2(NET_X - 1.5, NET_TOP - 20.0, 3.0, 18.0), Color("#FF3B30"))
+	draw_rect(Rect2(NET_X - 1.5, NET_TOP - 13.0, 3.0, 5.0), Color.WHITE)
 	_draw_net_mesh(0.85)
 
 
@@ -419,13 +436,21 @@ func _draw_player(idx: int) -> void:
 		float(p["scale"]), int(p["hair_style"]), int(p["accessory"]),
 		_t + float(p["phase"]), false, sprite_frame, 1.0, p["vis"]
 	)
-	# 등번호 (가슴 위치: 실내용 높이 기준)
+	# 등번호 (유니폼 가슴 중앙 정밀 정렬: 1자리/2자리 모두 중앙 + 4방향 아웃라인)
 	if _font == null:
 		_font = get_theme_default_font()
+	var s_val: float = float(p["scale"])
 	var num_txt: String = str(int(p["num"]))
-	var num_pos: Vector2 = draw_pos + Vector2(-4.0, -6.0 * float(p["scale"]))
-	draw_string(_font, num_pos + Vector2(1, 1), num_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0, 0, 0, 0.45))
-	draw_string(_font, num_pos, num_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE)
+	var fsz: int = clampi(int(roundf(3.5 * s_val)), 7, 9)
+	var tw: float = _font.get_string_size(num_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
+	var chest_lift: float = (6.0 if pose == "spike" else 4.0) * s_val
+	var num_pos: Vector2 = Vector2(
+		roundf(draw_pos.x - tw * 0.5 + float(p["dir"]) * 0.6 * s_val),
+		roundf(draw_pos.y - chest_lift + float(fsz) * 0.36)
+	)
+	for off_o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
+		draw_string(_font, num_pos + off_o, num_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, Color(0.07, 0.10, 0.18, 0.85))
+	draw_string(_font, num_pos, num_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, Color.WHITE)
 
 func _draw_scoreboard() -> void:
 	if _font == null:
@@ -457,7 +482,7 @@ func _draw_ball_with_trail() -> void:
 			for i in range(3):
 				var off: Vector2 = Vector2(-dir_v.y, dir_v.x) * (float(i) - 1.0) * 7.0
 				draw_line(_ball_pos + off - dir_v * 30.0, _ball_pos + off - dir_v * 13.0, Color(1, 1, 1, 0.55), 2.4)
-	_draw_pixel_volleyball(_ball_pos, 13.5, _t * 5.0)
+	_draw_pixel_volleyball(_ball_pos, 10.5, _t * 5.0)
 
 
 func _draw_impact_text() -> void:
@@ -484,8 +509,11 @@ func _draw_impact_text() -> void:
 
 
 func _draw_pixel_volleyball(center: Vector2, r: float, spin: float) -> void:
-	var step: float = 1.4
-	var ri: int = int(ceilf(r + step))
+	# 정수 2px 격자 도트 배구공 (빈틈/서브픽셀 깨짐 방지)
+	var step: float = 2.0
+	var cx: float = floorf(center.x)
+	var cy: float = floorf(center.y)
+	var ri: int = int(ceilf(r))
 	var cs: float = cos(spin)
 	var sn: float = sin(spin)
 	var y: float = -float(ri)
@@ -495,15 +523,15 @@ func _draw_pixel_volleyball(center: Vector2, r: float, spin: float) -> void:
 			var px_c: float = x + step * 0.5
 			var py_c: float = y + step * 0.5
 			var dist: float = sqrt(px_c * px_c + py_c * py_c)
-			if dist <= r + 0.8:
+			if dist <= r + 0.6:
 				var col: Color
-				if dist > r - 1.6:
+				if dist > r - 1.9:
 					col = NAVY
 				else:
 					var rx: float = (px_c * cs - py_c * sn) / maxf(1.0, r)
 					var ry: float = (px_c * sn + py_c * cs) / maxf(1.0, r)
 					var band: float = ry + rx * 0.45 + sin(rx * 2.6) * 0.16
-					if absf(band + 0.30) < 0.06 or absf(band - 0.32) < 0.06:
+					if absf(band + 0.30) < 0.08 or absf(band - 0.32) < 0.08:
 						col = NAVY
 					elif band < -0.30:
 						col = Color("#2B4C9B")
@@ -511,6 +539,6 @@ func _draw_pixel_volleyball(center: Vector2, r: float, spin: float) -> void:
 						col = CORAL
 					else:
 						col = Color.WHITE
-				draw_rect(Rect2(roundf(center.x + x), roundf(center.y + y), step, step), col)
+				draw_rect(Rect2(cx + x, cy + y, step, step), col)
 			x += step
 		y += step

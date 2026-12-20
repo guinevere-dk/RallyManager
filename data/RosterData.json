@@ -46,12 +46,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 3,
-            "hair": 3,
+            "hair": 8,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": true
+            "arm_sleeve": true,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -91,9 +95,13 @@
             "body": "avg",
             "skin": 2,
             "hair": 3,
-            "hair_color": 0,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -133,9 +141,13 @@
             "body": "avg",
             "skin": 0,
             "hair": 3,
-            "hair_color": 0,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -172,12 +184,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "compact",
+            "skin": 0,
+            "hair": 11,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": true,
+            "face_type": 0,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -216,10 +232,14 @@
           "appearance": {
             "body": "avg",
             "skin": 1,
-            "hair": 3,
+            "hair": 11,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": false,
+            "curated": true
           }
         },
         {
@@ -257,12 +277,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 1,
-            "hair_color": 1,
+            "body": "tall",
+            "skin": 0,
+            "hair": 6,
+            "hair_color": 3,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -299,12 +323,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 1,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 2,
+            "hair": 6,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -342,12 +370,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "compact",
             "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "hair": 7,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -381,12 +413,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
-            "hair": 2,
-            "hair_color": 0,
+            "hair": 9,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": true,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -423,12 +459,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 10,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -466,11 +506,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 3,
+            "skin": 0,
+            "hair": 12,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -504,12 +548,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
-            "hair": 3,
+            "hair": 13,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -545,12 +593,16 @@
             "set": 0
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
+            "body": "tall",
+            "skin": 0,
             "hair": 3,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -585,12 +637,16 @@
             "set": 0
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
+            "body": "tall",
+            "skin": 0,
+            "hair": 7,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -628,12 +684,16 @@
             "set": 0
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "compact",
+            "skin": 0,
+            "hair": 7,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         }
       ]
@@ -680,12 +740,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "hair": 9,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -723,12 +787,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 2,
-            "hair": 3,
+            "hair": 12,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -767,12 +835,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 12,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": true,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -811,12 +883,16 @@
             "set": 4
           },
           "appearance": {
-            "body": "avg",
+            "body": "compact",
             "skin": 1,
-            "hair": 3,
+            "hair": 11,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": false,
+            "curated": true
           }
         },
         {
@@ -854,12 +930,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
             "hair": 3,
-            "hair_color": 0,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -896,12 +976,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "compact",
             "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "hair": 7,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -939,11 +1023,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
+            "skin": 0,
             "hair": 3,
-            "hair_color": 0,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -981,12 +1069,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "slim",
             "skin": 1,
-            "hair": 2,
-            "hair_color": 0,
+            "hair": 9,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -1024,12 +1116,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 7,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -1066,12 +1162,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
+            "body": "tall",
+            "skin": 0,
+            "hair": 6,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -1108,12 +1208,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 10,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -1147,12 +1251,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "compact",
             "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "hair": 13,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -1188,12 +1296,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
+            "body": "compact",
+            "skin": 0,
+            "hair": 7,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": false,
+            "curated": true
           }
         },
         {
@@ -1231,12 +1343,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 8,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -1273,12 +1389,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
+            "body": "tall",
+            "skin": 2,
             "hair": 3,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         }
       ]
@@ -1327,12 +1447,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "hair": 12,
+            "hair_color": 4,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -1369,12 +1493,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "hair": 11,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -1414,11 +1542,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 3,
+            "skin": 0,
+            "hair": 12,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": true,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -1457,12 +1589,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
             "hair": 3,
-            "hair_color": 0,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": true,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -1499,12 +1635,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 11,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -1541,12 +1681,16 @@
             "set": 4
           },
           "appearance": {
-            "body": "avg",
+            "body": "compact",
             "skin": 1,
-            "hair": 3,
+            "hair": 7,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": false,
+            "curated": true
           }
         },
         {
@@ -1585,12 +1729,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 9,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -1627,12 +1775,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "slim",
             "skin": 1,
             "hair": 3,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -1669,12 +1821,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 2,
+            "hair": 6,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -1709,12 +1865,16 @@
             "set": 4
           },
           "appearance": {
-            "body": "avg",
+            "body": "compact",
             "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "hair": 10,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -1749,12 +1909,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "compact",
+            "skin": 0,
+            "hair": 13,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -1790,12 +1954,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
+            "body": "compact",
+            "skin": 0,
             "hair": 3,
-            "hair_color": 0,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -1833,12 +2001,16 @@
             "set": 3
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 12,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -1876,12 +2048,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 2,
+            "hair": 7,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -1918,12 +2094,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "hair": 7,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         }
       ]
@@ -1973,12 +2153,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 0,
             "hair": 3,
-            "hair_color": 0,
+            "hair_color": 6,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2017,12 +2201,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "hair": 12,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": true,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2060,12 +2248,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
+            "body": "tall",
+            "skin": 2,
             "hair": 3,
-            "hair_color": 0,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2102,12 +2294,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
+            "body": "tall",
+            "skin": 0,
+            "hair": 12,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2147,10 +2343,14 @@
           "appearance": {
             "body": "avg",
             "skin": 1,
-            "hair": 3,
+            "hair": 11,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": false,
+            "curated": true
           }
         },
         {
@@ -2187,12 +2387,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 7,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2227,12 +2431,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "compact",
+            "skin": 2,
+            "hair": 11,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2269,12 +2477,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 2,
+            "hair": 6,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2312,12 +2524,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
+            "body": "tall",
+            "skin": 0,
+            "hair": 7,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": true,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2354,12 +2570,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
+            "body": "tall",
+            "skin": 0,
+            "hair": 9,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2394,12 +2614,16 @@
             "set": 4
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
+            "body": "compact",
+            "skin": 2,
+            "hair": 10,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2436,12 +2660,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "compact",
             "skin": 1,
-            "hair": 3,
+            "hair": 13,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2476,12 +2704,16 @@
             "set": 0
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
+            "body": "tall",
+            "skin": 0,
+            "hair": 8,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2519,9 +2751,13 @@
             "body": "avg",
             "skin": 1,
             "hair": 3,
-            "hair_color": 0,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2561,10 +2797,14 @@
           "appearance": {
             "body": "avg",
             "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "hair": 11,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": false,
+            "curated": true
           }
         }
       ]
@@ -2614,12 +2854,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 0,
-            "hair": 3,
-            "hair_color": 0,
+            "hair": 11,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2657,11 +2901,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 3,
+            "skin": 0,
+            "hair": 12,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2699,12 +2947,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 12,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2741,12 +2993,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
             "hair": 3,
-            "hair_color": 0,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2783,12 +3039,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "compact",
             "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "hair": 7,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2827,11 +3087,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
+            "skin": 0,
             "hair": 3,
-            "hair_color": 0,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2867,12 +3131,16 @@
             "set": 4
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 9,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2909,12 +3177,16 @@
             "set": 4
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
+            "body": "compact",
+            "skin": 2,
+            "hair": 7,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": false,
+            "curated": true
           }
         },
         {
@@ -2952,12 +3224,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 6,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": true,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -2996,11 +3272,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 3,
+            "skin": 2,
+            "hair": 8,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -3036,12 +3316,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
-            "hair": 3,
+            "hair": 11,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -3075,12 +3359,16 @@
             "set": 3
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "compact",
+            "skin": 2,
+            "hair": 10,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": false,
+            "curated": true
           }
         },
         {
@@ -3117,11 +3405,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "skin": 0,
+            "hair": 13,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -3155,12 +3447,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
+            "body": "compact",
+            "skin": 0,
             "hair": 3,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -3195,12 +3491,16 @@
             "set": 0
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
             "hair": 3,
-            "hair_color": 0,
+            "hair_color": 3,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         }
       ]
@@ -3250,12 +3550,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 3,
-            "hair": 3,
-            "hair_color": 0,
+            "hair": 7,
+            "hair_color": 4,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -3294,12 +3598,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
+            "body": "compact",
+            "skin": 0,
             "hair": 3,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -3338,12 +3646,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 2,
+            "hair": 11,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -3378,12 +3690,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "compact",
             "skin": 1,
             "hair": 3,
-            "hair_color": 0,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": true,
+            "face_type": 1,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -3421,12 +3737,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
+            "body": "tall",
+            "skin": 0,
+            "hair": 12,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -3463,12 +3783,16 @@
             "set": 5
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
+            "body": "compact",
+            "skin": 2,
+            "hair": 11,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": false,
+            "curated": true
           }
         },
         {
@@ -3505,12 +3829,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "hair": 12,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -3548,11 +3876,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "skin": 0,
+            "hair": 9,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -3590,12 +3922,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "compact",
+            "skin": 0,
+            "hair": 6,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -3630,12 +3966,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 2,
+            "hair": 10,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -3670,12 +4010,16 @@
             "set": 3
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 13,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": false,
+            "curated": true
           }
         },
         {
@@ -3712,10 +4056,14 @@
           "appearance": {
             "body": "avg",
             "skin": 1,
-            "hair": 3,
+            "hair": 8,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -3751,11 +4099,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
+            "skin": 0,
             "hair": 3,
-            "hair_color": 0,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -3792,12 +4144,16 @@
             "set": 3
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "hair": 11,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": false,
+            "curated": true
           }
         },
         {
@@ -3834,12 +4190,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "compact",
+            "skin": 0,
+            "hair": 11,
+            "hair_color": 3,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         }
       ]
@@ -3888,12 +4248,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
+            "body": "compact",
+            "skin": 0,
+            "hair": 12,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -3931,12 +4295,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
+            "body": "tall",
+            "skin": 0,
             "hair": 3,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -3974,12 +4342,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 11,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -4020,9 +4392,13 @@
             "body": "avg",
             "skin": 1,
             "hair": 3,
-            "hair_color": 0,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -4060,11 +4436,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "skin": 2,
+            "hair": 12,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -4103,11 +4483,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "skin": 0,
+            "hair": 6,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -4147,10 +4531,14 @@
           "appearance": {
             "body": "avg",
             "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "hair": 7,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -4188,12 +4576,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 9,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -4232,11 +4624,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 3,
+            "skin": 2,
+            "hair": 7,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -4275,10 +4671,14 @@
           "appearance": {
             "body": "avg",
             "skin": 1,
-            "hair": 3,
+            "hair": 11,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": false,
+            "curated": true
           }
         },
         {
@@ -4317,10 +4717,14 @@
           "appearance": {
             "body": "avg",
             "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "hair": 8,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -4358,11 +4762,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "skin": 2,
+            "hair": 10,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -4398,11 +4806,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 3,
+            "skin": 0,
+            "hair": 13,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -4440,11 +4852,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
+            "skin": 0,
             "hair": 3,
-            "hair_color": 0,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": true,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -4481,12 +4897,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "compact",
             "skin": 1,
-            "hair": 3,
-            "hair_color": 0,
+            "hair": 12,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         }
       ]
@@ -4537,11 +4957,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 0,
+            "skin": 2,
+            "hair": 13,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -4580,12 +5004,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 2,
+            "hair_color": 8,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": true,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -4625,10 +5053,14 @@
           "appearance": {
             "body": "avg",
             "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 13,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": false,
+            "curated": true
           }
         },
         {
@@ -4665,12 +5097,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 1,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": true,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -4710,10 +5146,14 @@
           "appearance": {
             "body": "avg",
             "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 10,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": true,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -4752,10 +5192,14 @@
           "appearance": {
             "body": "avg",
             "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 2,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -4793,12 +5237,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
             "hair": 0,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -4835,12 +5283,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 2,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -4878,12 +5330,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 3,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -4918,12 +5374,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "compact",
+            "skin": 0,
+            "hair": 13,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -4962,10 +5422,14 @@
           "appearance": {
             "body": "avg",
             "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 2,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -5003,12 +5467,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 2,
+            "hair": 13,
+            "hair_color": 3,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -5043,11 +5511,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "skin": 0,
+            "hair": 13,
+            "hair_color": 4,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -5084,9 +5556,13 @@
             "body": "avg",
             "skin": 1,
             "hair": 0,
-            "hair_color": 0,
+            "hair_color": 4,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -5124,11 +5600,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "skin": 0,
+            "hair": 10,
+            "hair_color": 3,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         }
       ]
@@ -5178,11 +5658,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "skin": 0,
+            "hair": 1,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -5220,12 +5704,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 3,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 13,
+            "hair_color": 5,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -5260,12 +5748,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
             "hair": 0,
-            "hair_color": 0,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -5303,12 +5795,16 @@
             "set": 5
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
+            "body": "compact",
+            "skin": 0,
+            "hair": 13,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": false,
+            "curated": true
           }
         },
         {
@@ -5345,12 +5841,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
             "hair": 0,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -5385,12 +5885,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "compact",
             "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 2,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -5428,12 +5932,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 10,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -5471,11 +5979,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 0,
+            "skin": 0,
+            "hair": 10,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -5513,12 +6025,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 10,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -5552,12 +6068,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 2,
+            "hair": 10,
+            "hair_color": 3,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -5591,12 +6111,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
+            "body": "tall",
+            "skin": 2,
+            "hair": 2,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -5630,12 +6154,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
-            "accessory": 0,
-            "arm_sleeve": false
+            "body": "compact",
+            "skin": 0,
+            "hair": 13,
+            "hair_color": 2,
+            "accessory": 1,
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -5671,10 +6199,14 @@
           "appearance": {
             "body": "avg",
             "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 1,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -5711,9 +6243,13 @@
             "body": "avg",
             "skin": 1,
             "hair": 0,
-            "hair_color": 0,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": true,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -5747,12 +6283,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 1,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         }
       ]
@@ -5801,12 +6341,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 0,
-            "hair": 0,
-            "hair_color": 1,
-            "accessory": 0,
-            "arm_sleeve": false
+            "hair": 1,
+            "hair_color": 5,
+            "accessory": 1,
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -5841,12 +6385,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "compact",
             "skin": 3,
-            "hair": 0,
+            "hair": 3,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": true,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -5884,12 +6432,16 @@
             "set": 5
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 1,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": false,
+            "curated": true
           }
         },
         {
@@ -5926,12 +6478,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
+            "body": "tall",
+            "skin": 0,
             "hair": 0,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -5967,11 +6523,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
+            "skin": 0,
             "hair": 0,
-            "hair_color": 0,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": true,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6006,12 +6566,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "compact",
             "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 2,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6047,11 +6611,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 0,
+            "skin": 0,
+            "hair": 13,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": true,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6087,10 +6655,14 @@
           "appearance": {
             "body": "avg",
             "skin": 1,
-            "hair": 0,
+            "hair": 2,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6127,12 +6699,16 @@
             "set": 4
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 10,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6169,11 +6745,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
-            "accessory": 0,
-            "arm_sleeve": false
+            "skin": 0,
+            "hair": 3,
+            "hair_color": 2,
+            "accessory": 2,
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6210,12 +6790,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
+            "body": "tall",
+            "skin": 0,
             "hair": 0,
-            "hair_color": 0,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6249,12 +6833,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 13,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6291,12 +6879,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 2,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6332,12 +6924,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 2,
+            "hair": 13,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6371,12 +6967,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
+            "body": "compact",
+            "skin": 0,
+            "hair": 1,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         }
       ]
@@ -6424,12 +7024,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 0,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 1,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6469,10 +7073,14 @@
           "appearance": {
             "body": "avg",
             "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 2,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6509,12 +7117,16 @@
             "set": 5
           },
           "appearance": {
-            "body": "avg",
+            "body": "compact",
             "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 2,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6552,12 +7164,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
+            "body": "tall",
+            "skin": 2,
             "hair": 0,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6594,12 +7210,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 3,
             "hair": 0,
-            "hair_color": 0,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6638,11 +7258,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "skin": 2,
+            "hair": 13,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6677,11 +7301,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "skin": 2,
+            "hair": 10,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6717,12 +7345,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
+            "body": "compact",
+            "skin": 2,
             "hair": 0,
-            "hair_color": 0,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6756,12 +7388,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "compact",
             "skin": 1,
             "hair": 0,
-            "hair_color": 0,
+            "hair_color": 3,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6795,12 +7431,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
+            "body": "compact",
+            "skin": 2,
+            "hair": 10,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6838,10 +7478,14 @@
           "appearance": {
             "body": "avg",
             "skin": 1,
-            "hair": 0,
+            "hair": 2,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": true,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6876,12 +7520,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 10,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6917,12 +7565,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 2,
+            "hair_color": 3,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -6958,12 +7610,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 10,
+            "hair_color": 3,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -7000,11 +7656,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "skin": 0,
+            "hair": 13,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": false,
+            "curated": true
           }
         }
       ]
@@ -7053,12 +7713,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 3,
-            "hair": 0,
+            "hair": 3,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -7093,12 +7757,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "compact",
             "skin": 3,
-            "hair": 0,
+            "hair": 1,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -7135,12 +7803,16 @@
             "set": 5
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 2,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -7177,12 +7849,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 1,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -7220,12 +7896,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 10,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -7261,10 +7941,14 @@
           "appearance": {
             "body": "avg",
             "skin": 1,
-            "hair": 0,
+            "hair": 10,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": true,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -7301,12 +7985,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "compact",
             "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 2,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -7345,11 +8033,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
+            "skin": 2,
             "hair": 0,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -7388,10 +8080,14 @@
           "appearance": {
             "body": "avg",
             "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 13,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -7426,12 +8122,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
+            "body": "tall",
+            "skin": 0,
             "hair": 0,
-            "hair_color": 0,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -7468,11 +8168,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "skin": 0,
+            "hair": 3,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": false,
+            "curated": true
           }
         },
         {
@@ -7508,12 +8212,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 1,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -7549,12 +8257,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 3,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -7588,12 +8300,16 @@
             "set": 3
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "compact",
+            "skin": 0,
+            "hair": 1,
+            "hair_color": 3,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": false,
+            "curated": true
           }
         },
         {
@@ -7627,12 +8343,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
+            "body": "compact",
+            "skin": 0,
+            "hair": 2,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         }
       ]
@@ -7681,12 +8401,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 0,
-            "hair": 0,
-            "hair_color": 1,
+            "hair": 13,
+            "hair_color": 5,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": true,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -7724,12 +8448,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 3,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 2,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -7769,10 +8497,14 @@
           "appearance": {
             "body": "avg",
             "skin": 1,
-            "hair": 0,
+            "hair": 1,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -7806,12 +8538,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "compact",
+            "skin": 0,
+            "hair": 3,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -7848,11 +8584,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 0,
+            "skin": 0,
+            "hair": 2,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -7888,12 +8628,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 10,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -7927,12 +8671,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "compact",
             "skin": 1,
             "hair": 0,
             "hair_color": 0,
-            "accessory": 0,
-            "arm_sleeve": false
+            "accessory": 1,
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -7968,12 +8716,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
+            "body": "tall",
+            "skin": 0,
             "hair": 0,
-            "hair_color": 0,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -8010,11 +8762,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "skin": 0,
+            "hair": 2,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -8050,12 +8806,16 @@
             "set": 4
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 1,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": false,
+            "curated": true
           }
         },
         {
@@ -8091,12 +8851,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
+            "body": "tall",
+            "skin": 0,
+            "hair": 1,
             "hair_color": 0,
-            "accessory": 0,
-            "arm_sleeve": false
+            "accessory": 2,
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -8130,12 +8894,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
+            "body": "compact",
+            "skin": 0,
             "hair": 0,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -8170,11 +8938,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 0,
+            "skin": 0,
+            "hair": 3,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -8208,12 +8980,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 3,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -8249,12 +9025,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
-            "hair": 0,
+            "hair": 10,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         }
       ]
@@ -8300,12 +9080,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
+            "body": "tall",
+            "skin": 0,
             "hair": 0,
-            "hair_color": 1,
+            "hair_color": 3,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -8345,10 +9129,14 @@
           "appearance": {
             "body": "avg",
             "skin": 0,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 13,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -8384,11 +9172,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 0,
+            "skin": 0,
+            "hair": 10,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -8424,12 +9216,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
+            "body": "tall",
+            "skin": 2,
             "hair": 0,
-            "hair_color": 0,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -8463,12 +9259,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
+            "body": "compact",
+            "skin": 0,
+            "hair": 1,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -8506,11 +9306,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "skin": 2,
+            "hair": 1,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -8546,12 +9350,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
+            "body": "compact",
+            "skin": 2,
+            "hair": 2,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -8587,12 +9395,16 @@
             "set": 2
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 13,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -8630,10 +9442,14 @@
           "appearance": {
             "body": "avg",
             "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 2,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -8669,10 +9485,14 @@
           "appearance": {
             "body": "avg",
             "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "hair": 1,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": true,
+            "face_type": 3,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -8707,12 +9527,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
+            "body": "tall",
+            "skin": 2,
             "hair": 0,
             "hair_color": 0,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -8747,11 +9571,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "skin": 0,
+            "hair": 2,
+            "hair_color": 1,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 1,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -8786,12 +9614,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
+            "body": "tall",
+            "skin": 2,
+            "hair": 10,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 0,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -8825,11 +9657,15 @@
           },
           "appearance": {
             "body": "avg",
-            "skin": 1,
-            "hair": 0,
-            "hair_color": 0,
-            "accessory": 0,
-            "arm_sleeve": false
+            "skin": 2,
+            "hair": 10,
+            "hair_color": 1,
+            "accessory": 1,
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         },
         {
@@ -8864,12 +9700,16 @@
             "set": 1
           },
           "appearance": {
-            "body": "avg",
+            "body": "tall",
             "skin": 1,
-            "hair": 2,
-            "hair_color": 0,
+            "hair": 0,
+            "hair_color": 2,
             "accessory": 0,
-            "arm_sleeve": false
+            "arm_sleeve": false,
+            "face_type": 2,
+            "hair_pin": false,
+            "knee_pad": true,
+            "curated": true
           }
         }
       ]
@@ -8908,12 +9748,16 @@
         "set": 5
       },
       "appearance": {
-        "body": "avg",
-        "skin": 1,
-        "hair": 3,
+        "body": "tall",
+        "skin": 0,
+        "hair": 7,
         "hair_color": 0,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 1,
+        "hair_pin": false,
+        "knee_pad": false,
+        "curated": true
       }
     },
     {
@@ -8950,11 +9794,15 @@
       },
       "appearance": {
         "body": "avg",
-        "skin": 1,
-        "hair": 3,
-        "hair_color": 0,
+        "skin": 2,
+        "hair": 8,
+        "hair_color": 1,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 3,
+        "hair_pin": false,
+        "knee_pad": false,
+        "curated": true
       }
     },
     {
@@ -8991,11 +9839,15 @@
       },
       "appearance": {
         "body": "avg",
-        "skin": 1,
-        "hair": 3,
-        "hair_color": 0,
+        "skin": 2,
+        "hair": 7,
+        "hair_color": 1,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 0,
+        "hair_pin": true,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9030,11 +9882,15 @@
       },
       "appearance": {
         "body": "avg",
-        "skin": 1,
-        "hair": 3,
-        "hair_color": 0,
+        "skin": 0,
+        "hair": 13,
+        "hair_color": 2,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 2,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9068,12 +9924,16 @@
         "set": 2
       },
       "appearance": {
-        "body": "avg",
-        "skin": 1,
-        "hair": 3,
-        "hair_color": 0,
+        "body": "compact",
+        "skin": 0,
+        "hair": 10,
+        "hair_color": 1,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 3,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9106,12 +9966,16 @@
         "set": 1
       },
       "appearance": {
-        "body": "avg",
+        "body": "tall",
         "skin": 1,
         "hair": 3,
         "hair_color": 0,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 2,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9146,12 +10010,16 @@
         "set": 1
       },
       "appearance": {
-        "body": "avg",
-        "skin": 1,
-        "hair": 3,
-        "hair_color": 0,
+        "body": "tall",
+        "skin": 0,
+        "hair": 9,
+        "hair_color": 1,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 0,
+        "hair_pin": true,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9187,9 +10055,13 @@
         "body": "avg",
         "skin": 1,
         "hair": 3,
-        "hair_color": 0,
+        "hair_color": 1,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 2,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9224,12 +10096,16 @@
         "set": 1
       },
       "appearance": {
-        "body": "avg",
-        "skin": 1,
-        "hair": 3,
+        "body": "compact",
+        "skin": 0,
+        "hair": 6,
         "hair_color": 0,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": true,
+        "face_type": 1,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9262,12 +10138,16 @@
         "set": 3
       },
       "appearance": {
-        "body": "avg",
+        "body": "compact",
         "skin": 1,
-        "hair": 3,
+        "hair": 11,
         "hair_color": 0,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 0,
+        "hair_pin": true,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9302,10 +10182,14 @@
       "appearance": {
         "body": "avg",
         "skin": 1,
-        "hair": 3,
+        "hair": 12,
         "hair_color": 0,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 0,
+        "hair_pin": true,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9338,12 +10222,16 @@
         "set": 1
       },
       "appearance": {
-        "body": "avg",
+        "body": "compact",
         "skin": 1,
-        "hair": 3,
+        "hair": 13,
         "hair_color": 0,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 3,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9378,12 +10266,16 @@
         "set": 1
       },
       "appearance": {
-        "body": "avg",
+        "body": "tall",
         "skin": 1,
-        "hair": 3,
-        "hair_color": 0,
+        "hair": 11,
+        "hair_color": 2,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": true,
+        "face_type": 1,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9419,12 +10311,16 @@
         "set": 1
       },
       "appearance": {
-        "body": "avg",
+        "body": "compact",
         "skin": 1,
-        "hair": 3,
-        "hair_color": 0,
+        "hair": 12,
+        "hair_color": 4,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 0,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9457,12 +10353,16 @@
         "set": 1
       },
       "appearance": {
-        "body": "avg",
+        "body": "compact",
         "skin": 1,
-        "hair": 3,
-        "hair_color": 0,
+        "hair": 6,
+        "hair_color": 1,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 2,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9495,12 +10395,16 @@
         "set": 1
       },
       "appearance": {
-        "body": "avg",
-        "skin": 1,
-        "hair": 3,
+        "body": "compact",
+        "skin": 2,
+        "hair": 9,
         "hair_color": 0,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 3,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     }
   ],
@@ -9540,11 +10444,15 @@
       },
       "appearance": {
         "body": "avg",
-        "skin": 1,
-        "hair": 0,
-        "hair_color": 0,
+        "skin": 0,
+        "hair": 3,
+        "hair_color": 1,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": true,
+        "face_type": 2,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9580,12 +10488,16 @@
         "set": 1
       },
       "appearance": {
-        "body": "avg",
+        "body": "tall",
         "skin": 1,
-        "hair": 0,
+        "hair": 10,
         "hair_color": 0,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 2,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9619,12 +10531,16 @@
         "set": 2
       },
       "appearance": {
-        "body": "avg",
-        "skin": 1,
+        "body": "tall",
+        "skin": 0,
         "hair": 0,
-        "hair_color": 0,
+        "hair_color": 2,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 0,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9658,12 +10574,16 @@
         "set": 1
       },
       "appearance": {
-        "body": "avg",
+        "body": "tall",
         "skin": 1,
-        "hair": 0,
-        "hair_color": 0,
+        "hair": 13,
+        "hair_color": 2,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": true,
+        "face_type": 1,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9697,12 +10617,16 @@
         "set": 2
       },
       "appearance": {
-        "body": "avg",
+        "body": "compact",
         "skin": 1,
-        "hair": 0,
+        "hair": 3,
         "hair_color": 0,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 3,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9736,11 +10660,15 @@
       },
       "appearance": {
         "body": "avg",
-        "skin": 1,
-        "hair": 0,
-        "hair_color": 0,
+        "skin": 2,
+        "hair": 1,
+        "hair_color": 2,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 3,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9774,12 +10702,16 @@
         "set": 1
       },
       "appearance": {
-        "body": "avg",
-        "skin": 1,
-        "hair": 0,
-        "hair_color": 0,
+        "body": "tall",
+        "skin": 2,
+        "hair": 10,
+        "hair_color": 1,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 2,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9812,12 +10744,16 @@
         "set": 1
       },
       "appearance": {
-        "body": "avg",
-        "skin": 1,
-        "hair": 0,
-        "hair_color": 0,
+        "body": "tall",
+        "skin": 2,
+        "hair": 1,
+        "hair_color": 1,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 1,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9851,11 +10787,15 @@
       },
       "appearance": {
         "body": "avg",
-        "skin": 1,
-        "hair": 0,
-        "hair_color": 0,
+        "skin": 2,
+        "hair": 2,
+        "hair_color": 2,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 3,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9890,12 +10830,16 @@
         "set": 1
       },
       "appearance": {
-        "body": "avg",
-        "skin": 1,
-        "hair": 0,
+        "body": "tall",
+        "skin": 0,
+        "hair": 1,
         "hair_color": 0,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 3,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9928,12 +10872,16 @@
         "set": 1
       },
       "appearance": {
-        "body": "avg",
+        "body": "tall",
         "skin": 1,
         "hair": 0,
         "hair_color": 0,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 2,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -9967,12 +10915,16 @@
         "set": 3
       },
       "appearance": {
-        "body": "avg",
-        "skin": 1,
-        "hair": 0,
-        "hair_color": 0,
+        "body": "tall",
+        "skin": 0,
+        "hair": 2,
+        "hair_color": 1,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 0,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -10006,12 +10958,16 @@
         "set": 1
       },
       "appearance": {
-        "body": "avg",
+        "body": "tall",
         "skin": 1,
         "hair": 0,
-        "hair_color": 0,
+        "hair_color": 1,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 2,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -10044,12 +11000,16 @@
         "set": 1
       },
       "appearance": {
-        "body": "avg",
-        "skin": 1,
-        "hair": 0,
-        "hair_color": 0,
+        "body": "compact",
+        "skin": 2,
+        "hair": 3,
+        "hair_color": 2,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 3,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -10082,12 +11042,16 @@
         "set": 3
       },
       "appearance": {
-        "body": "avg",
+        "body": "compact",
         "skin": 1,
-        "hair": 0,
-        "hair_color": 0,
+        "hair": 1,
+        "hair_color": 3,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 3,
+        "hair_pin": false,
+        "knee_pad": false,
+        "curated": true
       }
     },
     {
@@ -10120,12 +11084,16 @@
         "set": 1
       },
       "appearance": {
-        "body": "avg",
+        "body": "tall",
         "skin": 1,
-        "hair": 0,
-        "hair_color": 0,
+        "hair": 3,
+        "hair_color": 3,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 3,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -10158,12 +11126,16 @@
         "set": 1
       },
       "appearance": {
-        "body": "avg",
+        "body": "compact",
         "skin": 1,
-        "hair": 0,
-        "hair_color": 0,
+        "hair": 1,
+        "hair_color": 4,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 1,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     },
     {
@@ -10196,12 +11168,16 @@
         "set": 1
       },
       "appearance": {
-        "body": "avg",
-        "skin": 1,
+        "body": "tall",
+        "skin": 0,
         "hair": 0,
-        "hair_color": 0,
+        "hair_color": 3,
         "accessory": 0,
-        "arm_sleeve": false
+        "arm_sleeve": false,
+        "face_type": 1,
+        "hair_pin": false,
+        "knee_pad": true,
+        "curated": true
       }
     }
   ]

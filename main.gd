@@ -201,7 +201,7 @@ func _build_splash_ui() -> void:
 	_hud_layer.add_child(_skip_lbl)
 
 	var ver_lbl: Label = Label.new()
-	ver_lbl.text = "v1.1.11"
+	ver_lbl.text = "v1.1.12"
 	ver_lbl.position = Vector2(540, 336)
 	ver_lbl.size = Vector2(88, 16)
 	ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
