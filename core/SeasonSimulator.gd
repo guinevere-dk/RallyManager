@@ -375,11 +375,27 @@ func run_player_match_headless(state: Dictionary) -> Dictionary:
 			"home"
 		)
 
+	# P1 #5: 플레이북·수석코치 등급을 헤드리스 엔진에도 동일 반영
+	var club_s: Dictionary = state.get("club_status", {}) as Dictionary
+	var coaches_hl: Dictionary = club_s.get("coaches", {}) as Dictionary
+	var tac_cfg: Dictionary = state.get("tactics_and_playbook", {}) as Dictionary
+	var ul_pbs: Array = (tac_cfg.get("unlocked_playbooks", ["pb_quick_a", "pb_open_basic"]) as Array).duplicate()
+	var hc_obj: Variant = coaches_hl.get("head", null)
+	var hc_grade: String = str((hc_obj as Dictionary).get("grade", "")) if hc_obj is Dictionary else ""
+	var oc_obj: Variant = coaches_hl.get("offense", null)
+	if oc_obj is Dictionary:
+		var oc_pb: String = str((oc_obj as Dictionary).get("unlock_playbook_id", ""))
+		if oc_pb != "" and not ul_pbs.has(oc_pb):
+			ul_pbs.append(oc_pb)
+	var side_key_p: String = "home" if h_id == "home" else "away"
+	eng.unlocked_playbooks[side_key_p] = ul_pbs
+	eng.head_coach_grade[side_key_p] = hc_grade
+
 	var sim_res: Dictionary = eng.simulate_full_match_headless()
 	var h_sets: int = int(sim_res.get("home_sets", 0))
 	var a_sets: int = int(sim_res.get("away_sets", 0))
 	var winner_side: String = str(sim_res.get("winner", "home"))
-	# 경기 후 선수 체력(stamina)을 로스터에 반영 (소프트락 방지: 최저 55.0)
+	# 경기 후 선수 체력(stamina)·특성 진화(traits/clutch_plays_accum)를 로스터에 반영 (소프트락 방지: 최저 55.0)
 	for pid_st_var in p_players.keys():
 		var pid_st: String = str(pid_st_var)
 		if eng.players_db.has(pid_st):
@@ -387,7 +403,11 @@ func run_player_match_headless(state: Dictionary) -> Dictionary:
 			var p_src: Dictionary = eng.players_db[pid_st] as Dictionary
 			if p_src.has("stamina"):
 				p_dst["stamina"] = clampf(float(p_src.get("stamina", p_dst.get("stamina", 100.0))), 55.0, 100.0)
-				p_players[pid_st_var] = p_dst
+			if p_src.has("traits"):
+				p_dst["traits"] = (p_src.get("traits", []) as Array).duplicate()
+			if p_src.has("clutch_plays_accum"):
+				p_dst["clutch_plays_accum"] = int(p_src.get("clutch_plays_accum", 0))
+			p_players[pid_st_var] = p_dst
 	var winner_club_id: String = h_id if winner_side == "home" else a_id
 	var player_is_home: bool = (h_id == "home")
 	var player_sets_v: int = h_sets if player_is_home else a_sets

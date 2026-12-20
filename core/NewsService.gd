@@ -280,7 +280,8 @@ static func generate_weekly_issue(state: Dictionary) -> Dictionary:
 			"name": s_name, "pos": s_pos, "ovr": s_ovr, "club": club_name, "opp": opp_name
 		})
 		var init_ovr: int = int(star_p.get("initial_ovr", s_ovr))
-		var reason_tag: String = ("초기 OVR 대비 +%d 성장 돌파!" % (s_ovr - init_ovr)) if s_ovr > init_ovr else ("만 %d세 영건의 패기!" % int(star_p.get("age", 21)))
+		var ovr_gain: int = s_ovr - init_ovr
+		var reason_tag: String = ("초기 OVR 대비 +%d 성장 돌파!" % ovr_gain) if (week > 1 and ovr_gain > 0 and ovr_gain <= 12) else ("만 %d세 영건의 패기!" % int(star_p.get("age", 21)))
 		art_interview = {
 			"tag": "선수 인터뷰",
 			"title": it_title,

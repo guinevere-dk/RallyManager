@@ -258,7 +258,7 @@ func _start_training_animation(focus_key: String) -> void:
 		var state: Dictionary = gs.get("current_state") as Dictionary
 		var roster: Dictionary = state.get("roster_management", {}) as Dictionary
 		var players: Dictionary = roster.get("players", {}) as Dictionary
-		var lineup: Array = roster.get("starting_lineup", []) as Array
+		var lineup: Array = roster.get("starter_ids", []) as Array
 		for pid_var in lineup:
 			if players.has(pid_var):
 				squad_list.append(players[pid_var] as Dictionary)

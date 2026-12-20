@@ -686,7 +686,7 @@ func _build_draft_tab(gs: Object, state: Dictionary, ai: AiDirector) -> void:
 
 	if phase != "offseason":
 		_draft_action_btn.disabled = true
-		_draft_action_btn.text = "정규시즌 진행 중 (7R 종료 후 비시즌 개방)"
+		_draft_action_btn.text = "정규시즌 진행 중 (14R 종료 후 비시즌 개방)"
 		ThemePreset.apply_button_theme(_draft_action_btn, preset, false)
 	else:
 		var has_pick: bool = (_selected_prospect_id != "")

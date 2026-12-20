@@ -167,7 +167,7 @@ func _build_ui() -> void:
 	stage.add_child(util_row)
 
 	_btn_settings.text = "환경 설정"
-	InputHandler.ensure_touch_target(_btn_settings, 92.0, 24.0)
+	InputHandler.ensure_touch_target(_btn_settings, 144.0, 24.0)
 	_btn_settings.add_theme_font_size_override("font_size", 8)
 	ThemePreset.apply_ghost_button_theme(_btn_settings, preset)
 	_btn_settings.pressed.connect(func() -> void:
@@ -196,7 +196,7 @@ func _build_ui() -> void:
 	util_row.add_child(_btn_lang)
 
 	var ver_lbl: Label = Label.new()
-	ver_lbl.text = "v1.1.15"
+	ver_lbl.text = "v1.1.16"
 	ver_lbl.position = Vector2(540, 8)
 	ver_lbl.size = Vector2(88, 16)
 	ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -628,6 +628,26 @@ func _build_account_ui(stage: Control) -> void:
 	_account_menu.add_item("Google로 로그인", 0)
 	_account_menu.add_item("게스트로 로그인", 1)
 	_account_menu.add_item("로그아웃", 2)
+	var pm_panel: StyleBoxFlat = StyleBoxFlat.new()
+	pm_panel.bg_color = Color("#FFFFFF")
+	pm_panel.border_color = Color("#CBD5E1")
+	pm_panel.set_border_width_all(1)
+	pm_panel.set_corner_radius_all(6)
+	pm_panel.content_margin_left = 8
+	pm_panel.content_margin_right = 8
+	pm_panel.content_margin_top = 4
+	pm_panel.content_margin_bottom = 4
+	pm_panel.shadow_color = Color(0.06, 0.09, 0.16, 0.18)
+	pm_panel.shadow_size = 6
+	var pm_hover: StyleBoxFlat = StyleBoxFlat.new()
+	pm_hover.bg_color = Color("#EFF6FF")
+	pm_hover.set_corner_radius_all(4)
+	_account_menu.add_theme_stylebox_override("panel", pm_panel)
+	_account_menu.add_theme_stylebox_override("hover", pm_hover)
+	_account_menu.add_theme_color_override("font_color", Color("#0F172A"))
+	_account_menu.add_theme_color_override("font_hover_color", Color("#0369A1"))
+	_account_menu.add_theme_color_override("font_disabled_color", Color("#94A3B8"))
+	_account_menu.add_theme_font_size_override("font_size", 8)
 	_account_menu.id_pressed.connect(_on_account_menu_id)
 	stage.add_child(_account_menu)
 

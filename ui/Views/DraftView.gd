@@ -163,7 +163,7 @@ func _refresh_draft() -> void:
 			lbl.text = "%d순위 [%s] %s (%s) 지명 — 공개평균 %.1f (AI 오차 %+.1f%% | 실제 잠재 %s)" % [
 				int(l.get("pick_num", 1)),
 				str(l.get("team_name", "")),
-				str(l.get("prospect_id", "")),
+				str(l.get("prospect_name", l.get("name", l.get("prospect_id", "")))),
 				str(l.get("pos", "")),
 				float(l.get("public_avg", 60.0)),
 				float(l.get("noise", 0.0)) * 100.0,

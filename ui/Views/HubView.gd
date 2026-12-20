@@ -173,6 +173,26 @@ func _build_ui() -> void:
 	_account_menu.add_item("Google로 로그인", 0)
 	_account_menu.add_item("게스트로 로그인", 1)
 	_account_menu.add_item("로그아웃", 2)
+	var hpm_panel: StyleBoxFlat = StyleBoxFlat.new()
+	hpm_panel.bg_color = Color("#FFFFFF")
+	hpm_panel.border_color = Color("#CBD5E1")
+	hpm_panel.set_border_width_all(1)
+	hpm_panel.set_corner_radius_all(6)
+	hpm_panel.content_margin_left = 8
+	hpm_panel.content_margin_right = 8
+	hpm_panel.content_margin_top = 4
+	hpm_panel.content_margin_bottom = 4
+	hpm_panel.shadow_color = Color(0.06, 0.09, 0.16, 0.18)
+	hpm_panel.shadow_size = 6
+	var hpm_hover: StyleBoxFlat = StyleBoxFlat.new()
+	hpm_hover.bg_color = Color("#EFF6FF")
+	hpm_hover.set_corner_radius_all(4)
+	_account_menu.add_theme_stylebox_override("panel", hpm_panel)
+	_account_menu.add_theme_stylebox_override("hover", hpm_hover)
+	_account_menu.add_theme_color_override("font_color", Color("#0F172A"))
+	_account_menu.add_theme_color_override("font_hover_color", Color("#0369A1"))
+	_account_menu.add_theme_color_override("font_disabled_color", Color("#94A3B8"))
+	_account_menu.add_theme_font_size_override("font_size", 8)
 	_account_menu.id_pressed.connect(_on_account_menu_id)
 	add_child(_account_menu)
 	_btn_account.pressed.connect(func() -> void:
@@ -950,7 +970,12 @@ class _HubGymDiorama extends Control:
 
 
 func _refresh_account_button() -> void:
-	_btn_account.text = AuthManager.account_summary()
+	if not AuthManager.is_logged_in():
+		_btn_account.text = "로그인"
+	elif AuthManager.provider() == AuthManager.PROVIDER_GOOGLE:
+		_btn_account.text = "Google"
+	else:
+		_btn_account.text = "게스트"
 	_btn_account.tooltip_text = AuthManager.account_summary()
 	_account_menu.set_item_disabled(0, AuthManager.provider() == AuthManager.PROVIDER_GOOGLE)
 	_account_menu.set_item_disabled(1, AuthManager.provider() == AuthManager.PROVIDER_GUEST)

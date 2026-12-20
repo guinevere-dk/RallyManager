@@ -135,6 +135,14 @@ static func login_guest() -> Dictionary:
 	return {"ok": true, "provider": PROVIDER_GUEST, "user_id": _state["user_id"]}
 
 
+static func _pgs_has_method(pgs: Object, method_name: String) -> bool:
+	if pgs == null:
+		return false
+	if pgs.has_method("has_java_method") and bool(pgs.call("has_java_method", method_name)):
+		return true
+	return pgs.has_method(method_name)
+
+
 static func _find_pgs() -> Object:
 	if _pgs != null:
 		return _pgs
@@ -144,7 +152,7 @@ static func _find_pgs() -> Object:
 			if _pgs != null:
 				_pgs_singleton_name = sname
 				_last_error = ""
-				if _pgs.has_method("initialize"):
+				if _pgs_has_method(_pgs, "initialize"):
 					_pgs.call("initialize")
 				break
 	if _pgs == null:
@@ -155,7 +163,7 @@ static func _find_pgs() -> Object:
 static func last_debug_info() -> String:
 	var has_pgs: bool = (_find_pgs() != null)
 	if has_pgs:
-		var has_signin: bool = _pgs.has_method("signIn")
+		var has_signin: bool = _pgs_has_method(_pgs, "signIn")
 		var has_auth: bool = _pgs.has_signal("userAuthenticated")
 		return "pgs=%s signin=%s sig=%s err=%s" % [_pgs_singleton_name, str(has_signin), str(has_auth), _last_error]
 	return "pgs=none os=%s err=%s" % [OS.get_name(), _last_error]
@@ -174,7 +182,7 @@ static func sync_silent_google_session(on_result: Callable = Callable()) -> void
 	var pgs: Object = _find_pgs()
 	if pgs == null or _pending_google:
 		return
-	if not pgs.has_method("isAuthenticated"):
+	if not _pgs_has_method(pgs, "isAuthenticated"):
 		return
 	_pending_google = true
 	_pending_callback = on_result
@@ -197,11 +205,11 @@ static func login_google(on_result: Callable = Callable()) -> Dictionary:
 	_pending_google = true
 	_pending_callback = on_result
 	_connect_pgs_signals(pgs)
-	if pgs.has_method("signIn"):
+	if _pgs_has_method(pgs, "signIn"):
 		pgs.call("signIn")
-	elif pgs.has_method("signInShowPopup"):
+	elif _pgs_has_method(pgs, "signInShowPopup"):
 		pgs.call("signInShowPopup")
-	elif pgs.has_method("login"):
+	elif _pgs_has_method(pgs, "login"):
 		pgs.call("login")
 	else:
 		_pending_google = false
@@ -244,12 +252,12 @@ static func _on_pgs_auth(authenticated: bool) -> void:
 		_finish_pending(false, "")
 		return
 	var pgs: Object = _find_pgs()
-	if pgs != null and pgs.has_method("loadCurrentPlayer") and pgs.has_signal("currentPlayerLoaded"):
+	if pgs != null and _pgs_has_method(pgs, "loadCurrentPlayer") and pgs.has_signal("currentPlayerLoaded"):
 		_awaiting_profile = true
 		pgs.call("loadCurrentPlayer", false)
 		return
 	var pid: String = str(_state.get("linked_google_id", ""))
-	if pgs != null and pgs.has_method("getPlayerId"):
+	if pgs != null and _pgs_has_method(pgs, "getPlayerId"):
 		pid = str(pgs.call("getPlayerId"))
 	_apply_google_login(pid, "")
 	_finish_pending(true, pid)
@@ -303,9 +311,9 @@ static func logout() -> void:
 	_ensure_loaded()
 	var pgs: Object = _find_pgs()
 	if provider() == PROVIDER_GOOGLE and pgs != null:
-		if pgs.has_method("signOut"):
+		if _pgs_has_method(pgs, "signOut"):
 			pgs.call("signOut")
-		elif pgs.has_method("logout"):
+		elif _pgs_has_method(pgs, "logout"):
 			pgs.call("logout")
 	_state["provider"] = PROVIDER_NONE
 	_state["provider_id"] = ""

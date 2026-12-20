@@ -21,6 +21,8 @@ var _home_name_lbl: Label = Label.new()
 var _away_name_lbl: Label = Label.new()
 var _home_sets_lbl: Label = Label.new()
 var _away_sets_lbl: Label = Label.new()
+var _home_meta_lbl: Label = Label.new()
+var _away_meta_lbl: Label = Label.new()
 var _home_score_lbl: Label = Label.new()
 var _away_score_lbl: Label = Label.new()
 var _home_serve_dot: Label = Label.new()
@@ -284,6 +286,12 @@ func _build_ui_layout() -> void:
 	_home_sets_lbl.add_theme_color_override("font_color", Color("#38BDF8"))
 	h_row.add_child(_home_sets_lbl)
 
+	_home_meta_lbl.text = "TO●● S6"
+	_home_meta_lbl.add_theme_font_override("font", _font_reg)
+	_home_meta_lbl.add_theme_font_size_override("font_size", 6)
+	_home_meta_lbl.add_theme_color_override("font_color", Color("#94A3B8"))
+	h_row.add_child(_home_meta_lbl)
+
 	_home_serve_dot.text = "●"
 	_home_serve_dot.custom_minimum_size = Vector2(8, 0)
 	_home_serve_dot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -325,6 +333,12 @@ func _build_ui_layout() -> void:
 	_away_sets_lbl.add_theme_font_size_override("font_size", 7)
 	_away_sets_lbl.add_theme_color_override("font_color", Color("#FB7185"))
 	a_row.add_child(_away_sets_lbl)
+
+	_away_meta_lbl.text = "TO●● S6"
+	_away_meta_lbl.add_theme_font_override("font", _font_reg)
+	_away_meta_lbl.add_theme_font_size_override("font_size", 6)
+	_away_meta_lbl.add_theme_color_override("font_color", Color("#94A3B8"))
+	a_row.add_child(_away_meta_lbl)
 
 	_away_serve_dot.text = " "
 	_away_serve_dot.custom_minimum_size = Vector2(8, 0)
@@ -1913,9 +1927,21 @@ func _refresh_scoreboard(use_renderer_display: bool = false) -> void:
 	_serve_label.text = "◀ 서브" if e.serving_team == "home" else "서브 ▶"
 	_score_label.text = "%02d : %02d" % [h_sc, a_sc]
 	var r_left: int = int(e.home_timeout_buff.get("rallies_left", 0))
+	var a_r_left: int = int(e.away_timeout_buff.get("rallies_left", 0))
+	var h_used: int = 6 - e.home_rot.get_remaining_subs()
+	var a_used: int = 6 - e.away_rot.get_remaining_subs()
+	_home_meta_lbl.text = "T%s %d/6" % [_make_to_dots(e.home_timeouts), h_used]
+	_away_meta_lbl.text = "T%s %d/6%s" % [_make_to_dots(e.away_timeouts), a_used, " ★" if a_r_left > 0 else ""]
 	_buff_badge_lbl.visible = r_left > 0
 	if r_left > 0:
 		_buff_badge_lbl.text = "버프 %dR" % r_left
+
+
+func _make_to_dots(left: int) -> String:
+	var out: String = ""
+	for i in range(2):
+		out += "●" if i < left else "○"
+	return out
 
 
 func _make_set_dots(won: int) -> String:
@@ -1989,11 +2015,27 @@ func _start_career_match(gs: Object) -> void:
 			elif buff_id == "buff_serve_target":
 				st["srv"] = int(st.get("srv", 70)) + 2
 
+	# P1 #5: 해금 플레이북 및 수석코치 등급을 MatchEngine에 전달
+	var tactics_cfg: Dictionary = state.get("tactics_and_playbook", {}) as Dictionary
+	var unlocked_pbs: Array = (tactics_cfg.get("unlocked_playbooks", ["pb_quick_a", "pb_open_basic"]) as Array).duplicate()
+	var coaches_d: Dictionary = state.get("coaches", (state.get("club_status", {}) as Dictionary).get("coaches", {})) as Dictionary
+	if coaches_d.is_empty():
+		coaches_d = (roster.get("coaches", {}) as Dictionary)
+	var head_coach_obj: Variant = coaches_d.get("head", null)
+	var head_grade: String = str((head_coach_obj as Dictionary).get("grade", "")) if head_coach_obj is Dictionary else ""
+	var off_coach_obj: Variant = coaches_d.get("offense", null)
+	if off_coach_obj is Dictionary:
+		var ul_pb: String = str((off_coach_obj as Dictionary).get("unlock_playbook_id", ""))
+		if ul_pb != "" and not unlocked_pbs.has(ul_pb):
+			unlocked_pbs.append(ul_pb)
+	director.engine.unlocked_playbooks["home"] = unlocked_pbs
+	director.engine.head_coach_grade["home"] = head_grade
+
 	director.engine.setup_match(
 		combined_db,
 		starters, libero_id, bench,
 		opp.get("starter_ids", []), str(opp.get("libero_id", "")), opp.get("bench_ids", []),
-		"home"
+		"random"
 	)
 	var us_spd: float = clampf(float((gs.get("user_settings") as Dictionary).get("match_speed", 1.0)), 0.5, 4.0)
 	_last_speed = us_spd
@@ -2112,7 +2154,11 @@ func _record_career_match_result_and_exit(player_sets: int, opp_sets: int, playe
 			var p_src: Dictionary = director.engine.players_db[pid_st] as Dictionary
 			if p_src.has("stamina"):
 				p_dst["stamina"] = clampf(float(p_src.get("stamina", p_dst.get("stamina", 100.0))), 55.0, 100.0)
-				p_cur[pid_st_var] = p_dst
+			if p_src.has("traits"):
+				p_dst["traits"] = (p_src.get("traits", []) as Array).duplicate()
+			if p_src.has("clutch_plays_accum"):
+				p_dst["clutch_plays_accum"] = int(p_src.get("clutch_plays_accum", 0))
+			p_cur[pid_st_var] = p_dst
 
 	gs.set("last_match_result", {
 		"ok": true,
