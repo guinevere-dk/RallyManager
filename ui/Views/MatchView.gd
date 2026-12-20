@@ -1049,6 +1049,15 @@ func _connect_signals() -> void:
 	director.coach_advice_triggered.connect(func(badge: String, msg: String, action_id: String) -> void:
 		_show_coach_advice(badge, msg, action_id, director.last_advice_meta.duplicate(true))
 	)
+	if director.engine.has_signal("ai_tactical_event"):
+		director.engine.ai_tactical_event.connect(func(team: String, action: String, message: String) -> void:
+			if team == "away":
+				_ticker_label.text = message
+				if action == "timeout":
+					_play_sfx("play_whistle")
+				_refresh_scoreboard()
+				_refresh_tactic_buttons()
+		)
 
 	input_handler.toggle_pause_requested.connect(_toggle_pause)
 	input_handler.speed_selected.connect(func(spd: float) -> void:
@@ -1536,7 +1545,13 @@ func _refresh_sub_drawer() -> void:
 		var b_stam: float = float(bp.get("stamina", 100.0))
 		var b_traits: Array = bp.get("traits", []) as Array
 		var has_op: bool = ("onepoint_server" in b_traits) or ("trait_onepoint_server" in b_traits)
-		var blocked: bool = lib_front_blocked or (not is_lib and rot.subs_used_this_set >= rot.max_subs_per_set)
+		var reentry_check: Dictionary = {"ok": true, "reason": "", "tag": "", "is_reentry": false}
+		if not _return_to_intermission:
+			reentry_check = rot.can_substitute_one_to_one(e.players_db, _selected_sub_slot, bid)
+		var reentry_blocked: bool = not bool(reentry_check.get("ok", true))
+		var reentry_tag: String = str(reentry_check.get("tag", ""))
+		var is_reentry_ok: bool = bool(reentry_check.get("is_reentry", false))
+		var blocked: bool = lib_front_blocked or reentry_blocked or (not _return_to_intermission and not is_lib and rot.subs_used_this_set >= rot.max_subs_per_set)
 
 		var card: PanelContainer = PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1601,6 +1616,20 @@ func _refresh_sub_drawer() -> void:
 			op_lbl.add_theme_font_size_override("font_size", 7)
 			op_lbl.add_theme_color_override("font_color", Color("#D97706"))
 			top_r.add_child(op_lbl)
+		if is_reentry_ok:
+			var re_ok_lbl: Label = Label.new()
+			re_ok_lbl.text = "↩복귀"
+			re_ok_lbl.add_theme_font_override("font", _font_bold)
+			re_ok_lbl.add_theme_font_size_override("font_size", 7)
+			re_ok_lbl.add_theme_color_override("font_color", Color("#0284C7"))
+			top_r.add_child(re_ok_lbl)
+		elif reentry_blocked and reentry_tag != "" and reentry_tag != "한도초과":
+			var re_blk_lbl: Label = Label.new()
+			re_blk_lbl.text = "⛔%s" % reentry_tag
+			re_blk_lbl.add_theme_font_override("font", _font_bold)
+			re_blk_lbl.add_theme_font_size_override("font_size", 7)
+			re_blk_lbl.add_theme_color_override("font_color", Color("#DC2626"))
+			top_r.add_child(re_blk_lbl)
 
 		var d_stam: int = roundi(b_stam - sel_stam)
 		var key_lbl: String = "공격"
@@ -1640,7 +1669,9 @@ func _refresh_sub_drawer() -> void:
 		mid_v.add_child(_make_stamina_bar(b_stam))
 
 		var in_btn: Button = Button.new()
-		in_btn.text = "투입"
+		in_btn.text = "복귀" if is_reentry_ok else "투입"
+		if reentry_blocked:
+			in_btn.tooltip_text = str(reentry_check.get("reason", ""))
 		InputHandler.ensure_touch_target(in_btn, 44.0, 26.0)
 		in_btn.add_theme_font_override("font", _font_bold)
 		in_btn.add_theme_font_size_override("font_size", 8)
@@ -1650,13 +1681,15 @@ func _refresh_sub_drawer() -> void:
 		var bench_is_designated_libero: bool = is_lib
 		in_btn.pressed.connect(func() -> void:
 			var subs_before: int = rot.subs_used_this_set
-			var res: Dictionary = rot.substitute_one_to_one(e.players_db, _selected_sub_slot, bench_pid)
+			var res: Dictionary = (
+				rot.swap_intermission_lineup(e.players_db, _selected_sub_slot, bench_pid)
+				if _return_to_intermission
+				else rot.substitute_one_to_one(e.players_db, _selected_sub_slot, bench_pid)
+			)
 			var msg_txt: String = str(res.get("message", ""))
 			_ticker_label.text = msg_txt
 			if bool(res.get("ok", false)):
-				if _return_to_intermission:
-					rot.subs_used_this_set = subs_before  # 세트 사이 라인업 변경은 교체 횟수 미차감
-				elif not bench_is_designated_libero and rot.subs_used_this_set == subs_before:
+				if not _return_to_intermission and not bench_is_designated_libero and rot.subs_used_this_set == subs_before:
 					rot.subs_used_this_set = subs_before + 1  # 벤치 L 등 미차감된 일반 교체 보정
 				_play_sfx("play_click")
 				court_renderer.trigger_cutin("SUBSTITUTION!", msg_txt, Color("#10B981"), 0.85)

@@ -529,6 +529,8 @@ func bind_engine(p_engine: MatchEngine) -> void:
 		engine.rally_scored.connect(_on_rally_scored)
 	if engine.has_signal("rally_choreography_ready") and not engine.rally_choreography_ready.is_connected(_on_rally_choreography_ready):
 		engine.rally_choreography_ready.connect(_on_rally_choreography_ready)
+	if engine.has_signal("ai_tactical_event") and not engine.ai_tactical_event.is_connected(_on_ai_tactical_event):
+		engine.ai_tactical_event.connect(_on_ai_tactical_event)
 	_player_norm_pos.clear()
 	_rally_queue.clear()
 	_active_beat = {}
@@ -795,23 +797,38 @@ func _process(delta: float) -> void:
 				_ball_t = clampf((elapsed_beat - _beat_launch_delay) / flight_dur, 0.0, 1.0)
 				if str(_active_beat.get("type", "")) == "set" and not _beat_prejump_triggered and _beat_timer <= 0.26:
 					_trigger_set_prejump()
-				elif str(_active_beat.get("type", "")) == "spike" and str(_active_beat.get("outcome", "")) == "blocked" and _ball_t >= 0.35 and not _beat_mid_triggered:
+				elif str(_active_beat.get("type", "")) == "spike" and (str(_active_beat.get("outcome", "")) == "blocked" or str(_active_beat.get("outcome", "")) == "block_covered") and _ball_t >= 0.35 and not _beat_mid_triggered:
 					_beat_mid_triggered = true
 					var atk_team: String = str(_active_beat.get("team", "home"))
 					var blocker_id: String = str(_active_beat.get("lead_blocker", ""))
 					var def_team: String = str(_active_beat.get("target_team", "away"))
+					var is_covered: bool = (str(_active_beat.get("outcome", "")) == "block_covered")
 					var blk_foot: Vector2 = _find_player_screen_pos(def_team, blocker_id) if blocker_id != "" else _court_point(0.075 if def_team == "away" else -0.075, 0.5)
 					var blk_contact: Dictionary = _player_ball_contact(def_team, blocker_id, blk_foot, "block")
 					_ball_start = blk_contact["ground"] as Vector2
 					_ball_start_z = float(blk_contact["z"])
-					_ball_target_norm = Vector2(-0.28 if atk_team == "home" else 0.28, clampf(_ball_start_norm.y + randf_range(-0.12, 0.12), 0.2, 0.8))
-					_ball_target = _court_point(_ball_target_norm.x, _ball_target_norm.y)
-					_ball_end_z = 0.0
-					_ball_peak = 8.0
-					_ball_fast = true
-					trigger_court_shake(0.15, 3.6)
-					trigger_hitstop(0.07)
-					spawn_burst(_ball_start + Vector2(0.0, -_ball_start_z), Color("#EF4444") if def_team == "away" else Color("#06B6D4"), 14)
+					if is_covered:
+						var cov_pid: String = str(_active_beat.get("cover_actor", ""))
+						var cov_norm: Vector2 = _get_player_norm_or_base(atk_team, cov_pid) if cov_pid != "" else Vector2(-0.42 if atk_team == "home" else 0.42, 0.50)
+						_ball_target_norm = Vector2(clampf(cov_norm.x, -0.78, -0.26) if atk_team == "home" else clampf(cov_norm.x, 0.26, 0.78), clampf(cov_norm.y, 0.16, 0.84))
+						var cov_c: Dictionary = _player_ball_contact(atk_team, cov_pid, _court_point(_ball_target_norm.x, _ball_target_norm.y), "dig")
+						_ball_target = cov_c["ground"] as Vector2
+						_ball_end_z = float(cov_c["z"])
+						_ball_peak = 16.0
+						_ball_fast = false
+						_impact_pos = _ball_start
+						_impact_timer = 0.45
+						_impact_text = "COVER!"
+						spawn_burst(_ball_start + Vector2(0.0, -_ball_start_z), Color("#38BDF8"), 10)
+					else:
+						_ball_target_norm = Vector2(-0.28 if atk_team == "home" else 0.28, clampf(_ball_start_norm.y + randf_range(-0.12, 0.12), 0.2, 0.8))
+						_ball_target = _court_point(_ball_target_norm.x, _ball_target_norm.y)
+						_ball_end_z = 0.0
+						_ball_peak = 8.0
+						_ball_fast = true
+						trigger_court_shake(0.15, 3.6)
+						trigger_hitstop(0.07)
+						spawn_burst(_ball_start + Vector2(0.0, -_ball_start_z), Color("#EF4444") if def_team == "away" else Color("#06B6D4"), 14)
 					choreography_beat.emit("block", def_team, "")
 		else:
 			_ball_t = minf(1.0, _ball_t + delta * _ball_speed * maxf(1.0, playback_speed * 0.7))
@@ -1118,6 +1135,43 @@ func _on_rally_scored(winner_team: String, h: int, a: int, reason: String) -> vo
 				trigger_cutin("SET POINT!", "%d : %d 승부처!" % [h, a], Color("#F59E0B"), 0.90)
 
 
+func _on_ai_tactical_event(team: String, action: String, message: String) -> void:
+	if _showcase_frozen:
+		return
+	if team == "away":
+		_away_coach_pose = "shout"
+		_away_coach_pose_timer = 2.0
+		if action == "timeout":
+			_away_coach_callout_text = "작전타임! 흐름 끊자!"
+		elif action == "double_switch":
+			_away_coach_callout_text = "더블 스위치 투입!"
+		else:
+			_away_coach_callout_text = "선수 교체! 집중해!"
+		_away_coach_callout_timer = 2.2
+		if playback_speed < 2.9:
+			var banner_title: String = "AWAY TIME OUT!" if action == "timeout" else ("DOUBLE SWITCH!" if action == "double_switch" else "AWAY SUB!")
+			trigger_cutin(banner_title, message, Color("#F43F5E"), 0.85)
+		queue_redraw()
+
+
+func _defense_zone_norm(def_team: String, defense_zone: String) -> Vector2:
+	var sx: float = -1.0 if def_team == "home" else 1.0
+	var is_home: bool = (def_team == "home")
+	match defense_zone:
+		"zone_1":
+			return Vector2(0.76 * sx, 0.80 if is_home else 0.20)
+		"zone_5":
+			return Vector2(0.76 * sx, 0.20 if is_home else 0.80)
+		"zone_6":
+			return Vector2(0.80 * sx, 0.50)
+		"zone_2_tip":
+			return Vector2(0.28 * sx, 0.72 if is_home else 0.28)
+		"zone_4_tip":
+			return Vector2(0.28 * sx, 0.28 if is_home else 0.72)
+		_:
+			return Vector2(0.68 * sx, 0.50)
+
+
 func _on_rally_choreography_ready(steps: Array) -> void:
 	if _showcase_frozen or playback_speed <= 0.0:
 		return
@@ -1163,9 +1217,11 @@ func _trigger_set_prejump() -> void:
 	var team: String = str(next_beat.get("team", "home"))
 	var target_team: String = str(next_beat.get("target_team", "away" if team == "home" else "home"))
 	var actor: String = str(next_beat.get("actor", ""))
+	var is_back_atk: bool = bool(next_beat.get("is_back_attack", false))
+	var pre_atk_x: float = (-0.38 if team == "home" else 0.38) if is_back_atk else (-0.15 if team == "home" else 0.15)
 	if actor != "":
-		var spk_norm: Vector2 = Vector2(-0.15 if team == "home" else 0.15, clampf(_get_player_norm_or_base(team, actor).y, 0.18, 0.82))
-		_start_player_jump_motion(actor, 16.0, "spike", _court_point(spk_norm.x, spk_norm.y))
+		var spk_norm: Vector2 = Vector2(pre_atk_x, clampf(_get_player_norm_or_base(team, actor).y, 0.18, 0.82))
+		_start_player_jump_motion(actor, 16.5 if is_back_atk else 16.0, "spike", _court_point(spk_norm.x, spk_norm.y))
 	var blockers: Array = next_beat.get("blockers", []) as Array
 	# 페이크 유혹 성공 시 중앙 블로커는 이미 페이크에 떠 있어 사이드 블로커만 뜬다(원블로킹)
 	var jump_blockers: Array = []
@@ -1519,7 +1575,8 @@ func _play_beat(beat: Dictionary) -> void:
 			_penetration_pid = ""
 			_penetration_timer = 0.0
 		var spk_base: Vector2 = _get_player_norm_or_base(team, target_actor)
-		var atk_x: float = -0.15 if team == "home" else 0.15
+		var is_back_set: bool = bool(beat.get("is_back_attack", false))
+		var atk_x: float = (-0.38 if team == "home" else 0.38) if is_back_set else (-0.15 if team == "home" else 0.15)
 		var atk_y: float = clampf(spk_base.y, 0.16, 0.84)
 		# 공격 타점이 세터 자리와 겹치면 자연스럽게 가장 가까운 오픈/속공 타점으로 분산
 		if absf(atk_y - set_norm.y) < 0.14 and absf(atk_x - set_norm.x) < 0.18:
@@ -1559,12 +1616,16 @@ func _play_beat(beat: Dictionary) -> void:
 
 	elif b_type == "spike":
 		_last_was_rcv_err = false
-		var spk_norm: Vector2 = Vector2(-0.15 if team == "home" else 0.15, clampf(_get_player_norm_or_base(team, actor).y, 0.16, 0.84))
+		var is_back_spk: bool = bool(beat.get("is_back_attack", false))
+		var is_dump_spk: bool = bool(beat.get("is_setter_dump", false))
+		var spk_x_norm: float = (-0.11 if team == "home" else 0.11) if is_dump_spk else ((-0.38 if team == "home" else 0.38) if is_back_spk else (-0.15 if team == "home" else 0.15))
+		var spk_norm: Vector2 = Vector2(spk_x_norm, clampf(_get_player_norm_or_base(team, actor).y, 0.16, 0.84))
 		_player_norm_pos[actor] = _player_norm_pos.get(actor, spk_norm)
 		var spk_pt: Vector2 = _court_point(spk_norm.x, spk_norm.y)
 		var already_airborne: bool = (_player_motion.has(actor) or float(_player_jumps.get(actor, 0.0)) >= 8.0)
 
 		var outcome: String = str(beat.get("outcome", "kill"))
+		var def_zone: String = str(beat.get("defense_zone", ""))
 		_ball_start_norm = spk_norm
 		var c_spk_s: Dictionary = _player_ball_contact(team, actor, spk_pt, "spike")
 		_ball_start = c_spk_s["ground"] as Vector2
@@ -1573,18 +1634,19 @@ func _play_beat(beat: Dictionary) -> void:
 			_ball_target_norm = Vector2(1.12 if team == "home" else -1.12, clampf(spk_norm.y + randf_range(-0.22, 0.22), 0.10, 0.90))
 			_ball_target = _court_point(_ball_target_norm.x, _ball_target_norm.y)
 			_ball_end_z = 0.0
-		elif outcome == "blocked":
+		elif outcome == "blocked" or outcome == "block_covered":
 			var lb: String = str(beat.get("lead_blocker", ""))
 			_ball_target_norm = Vector2(0.075 if team == "home" else -0.075, spk_norm.y)
 			var c_blk_d: Dictionary = _player_ball_contact(target_team, lb, _court_point(_ball_target_norm.x, _ball_target_norm.y), "block")
 			_ball_target = c_blk_d["ground"] as Vector2
 			_ball_end_z = float(c_blk_d["z"])
 		elif outcome == "dug":
-			# 디그 상황: 수비수 정면이 아닌 옆 코스로 떨어지게 하여 수비수가 횡이동 슬라이딩하며 걷어내도록 연출
-			var def_base: Vector2 = _get_player_norm_or_base(target_team, target_actor) if target_actor != "" else Vector2(0.66 if team == "home" else -0.66, 0.50)
+			# 디그 상황: 판정된 수비 구역(defense_zone) 주변으로 공이 떨어져 수비수가 슬라이딩 걷어내기 연출
+			var def_base: Vector2 = _defense_zone_norm(target_team, def_zone) if def_zone != "" else (_get_player_norm_or_base(target_team, target_actor) if target_actor != "" else Vector2(0.66 if team == "home" else -0.66, 0.50))
 			var lat_sign: float = -1.0 if def_base.y > 0.56 else (1.0 if def_base.y < 0.44 else (1.0 if randf() < 0.5 else -1.0))
-			var dig_x: float = clampf(def_base.x + randf_range(-0.07, 0.07), 0.34, 0.88) if target_team == "away" else clampf(def_base.x + randf_range(-0.07, 0.07), -0.88, -0.34)
-			var dig_y: float = clampf(def_base.y + lat_sign * randf_range(0.14, 0.22), 0.14, 0.86)
+			var dig_x_min: float = 0.22 if is_dump_spk else 0.34
+			var dig_x: float = clampf(def_base.x + randf_range(-0.06, 0.06), dig_x_min, 0.88) if target_team == "away" else clampf(def_base.x + randf_range(-0.06, 0.06), -0.88, -dig_x_min)
+			var dig_y: float = clampf(def_base.y + lat_sign * (0.08 if is_dump_spk else randf_range(0.12, 0.19)), 0.14, 0.86)
 			_ball_target_norm = Vector2(dig_x, dig_y)
 			var c_dig_d: Dictionary = _player_ball_contact(target_team, target_actor, _court_point(_ball_target_norm.x, _ball_target_norm.y), "dig")
 			_ball_target = c_dig_d["ground"] as Vector2
@@ -1592,8 +1654,11 @@ func _play_beat(beat: Dictionary) -> void:
 			if target_actor != "":
 				_start_player_dig_slide(target_actor, target_team, _ball_target_norm)
 		else:
-			# 스파이크 득점(Kill): 상대 수비수들 사이의 가장 넓은 코트 빈 공간을 우선 공략
-			if randf() < 0.82 or target_actor == "":
+			# 스파이크/덤프 득점(Kill): 판정된 수비 구역(defense_zone) 또는 빈 공간 공략
+			if def_zone != "":
+				var zn: Vector2 = _defense_zone_norm(target_team, def_zone)
+				_ball_target_norm = Vector2(clampf(zn.x + randf_range(-0.06, 0.06), -0.90, 0.90), clampf(zn.y + randf_range(-0.08, 0.08), 0.12, 0.88))
+			elif randf() < 0.82 or target_actor == "":
 				_ball_target_norm = _pick_open_court_space(target_team, spk_norm.y)
 			else:
 				var d_pos: Vector2 = _get_player_norm_or_base(target_team, target_actor)
@@ -1602,9 +1667,9 @@ func _play_beat(beat: Dictionary) -> void:
 			_ball_target = _court_point(_ball_target_norm.x, _ball_target_norm.y)
 			_ball_end_z = 0.0
 		_ball_t = 0.0
-		_ball_peak = 8.0
+		_ball_peak = 16.0 if is_dump_spk else (11.0 if is_back_spk else 8.0)
 		_ball_active = true
-		_ball_fast = true
+		_ball_fast = not is_dump_spk
 		_bounce_active = false
 		_bounce_stage = 0
 
@@ -1620,10 +1685,10 @@ func _play_beat(beat: Dictionary) -> void:
 			_beat_launch_delay = 0.0
 			_trigger_beat_launch()
 		else:
-			_beat_duration = 0.74
-			_beat_launch_delay = 0.24
+			_beat_duration = 0.68 if is_dump_spk else 0.74
+			_beat_launch_delay = 0.18 if is_dump_spk else 0.24
 			_beat_launched = false
-			_start_player_jump_motion(actor, 16.0, "spike", spk_pt)
+			_start_player_jump_motion(actor, 10.5 if is_dump_spk else (16.5 if is_back_spk else 16.0), "spike", spk_pt)
 			var blockers: Array = beat.get("blockers", []) as Array
 			var decoy_lured2: bool = bool(beat.get("decoy_lured", false)) and str(beat.get("decoy_id", "")) != ""
 			var central_id2: String = str(beat.get("central_blocker", ""))
@@ -1641,6 +1706,9 @@ func _play_beat(beat: Dictionary) -> void:
 		if outcome == "blocked" and playback_speed < 2.9:
 			var p_info: Dictionary = (engine.players_db.get(c_actor_real, {}) as Dictionary) if engine != null else {}
 			trigger_cutin("SHUT OUT BLOCK!!", "철벽 블로킹 득점!", Color("#EF4444") if c_team_real == "away" else Color("#06B6D4"), 0.85, p_info, c_team_real == "away")
+		elif is_dump_spk and outcome == "kill" and playback_speed < 2.9:
+			var p_info_d: Dictionary = (engine.players_db.get(actor, {}) as Dictionary) if engine != null else {}
+			trigger_cutin("SETTER DUMP!!", "기습 2단 패스 페인트 득점!", Color("#F59E0B"), 0.85, p_info_d, team == "away")
 
 	elif b_type == "dig":
 		_last_was_rcv_err = false
@@ -1673,7 +1741,7 @@ func _play_beat(beat: Dictionary) -> void:
 		spawn_burst(_ball_start + Vector2(0.0, -8.0), Color("#34D399"), 10)
 		_impact_pos = _ball_start
 		_impact_timer = 0.55
-		_impact_text = "DIG!"
+		_impact_text = "COVER!" if bool(beat.get("is_block_cover", false)) else "DIG!"
 		if playback_speed < 2.9:
 			trigger_hitstop(0.035)
 		if c_sty == "super" and playback_speed < 2.9:
@@ -1945,7 +2013,9 @@ func _update_all_player_targets(delta: float) -> void:
 						ty = cur_set_spot.y
 						cur_lerp = minf(1.0, lerp_w * 1.45)
 					elif b_type == "spike":
-						tx = 0.15 * sign_x
+						var is_back_act: bool = bool(_active_beat.get("is_back_attack", false))
+						var is_dump_act: bool = bool(_active_beat.get("is_setter_dump", false))
+						tx = (0.11 if is_dump_act else (0.38 if is_back_act else 0.15)) * sign_x
 						ty = clampf(ty, 0.16, 0.84)
 				elif pid == b_target:
 					if b_type == "serve":
@@ -1956,11 +2026,12 @@ func _update_all_player_targets(delta: float) -> void:
 						ty = cur_set_spot.y
 						cur_lerp = minf(1.0, lerp_w * (1.60 if b_emg else 1.35))
 					elif b_type == "set":
-						# 공격수는 3m 어프로치 라인에서 출발해 세트 후반부 타점으로 진입
+						# 공격수는 어프로치 라인에서 출발해 세트 후반부 타점으로 진입 (백어택은 3m 라인 뒤 유지!)
 						var approach_u: float = clampf((_ball_t - 0.35) / 0.65, 0.0, 1.0)
-						tx = lerpf(0.35, 0.17, approach_u) * sign_x
+						var is_back_tgt: bool = bool(_active_beat.get("is_back_attack", false))
+						tx = lerpf(0.56 if is_back_tgt else 0.35, 0.38 if is_back_tgt else 0.17, approach_u) * sign_x
 						ty = clampf(lerpf(ty, spiker_ny, 0.75), 0.16, 0.84)
-						if absf(ty - cur_set_spot.y) < 0.14 and absf(tx - cur_set_spot.x) < 0.16:
+						if not is_back_tgt and absf(ty - cur_set_spot.y) < 0.14 and absf(tx - cur_set_spot.x) < 0.16:
 							ty = 0.44 if cur_set_spot.y > 0.5 else 0.56
 						cur_lerp = minf(1.0, lerp_w * 1.45)
 					elif b_type == "spike" and b_outcome == "dug":
@@ -1969,12 +2040,18 @@ func _update_all_player_targets(delta: float) -> void:
 						ty = clampf(_ball_target_norm.y, 0.14, 0.86)
 						cur_lerp = minf(1.0, lerp_w * 2.3)
 				elif b_type == "serve" and team != b_team:
-					# 서브 리시브 W 포메이션 시프트 (후위 3인 리시브 라인 전진, 전위 네트 대기)
-					if slot_idx in [0, 4, 5]:
-						tx = 0.70 * sign_x
+					# 3인 리시브 포메이션 시프트 (지정 리시버 3인 후방 리시브 라인 형성, 세터 은폐)
+					var rcv_form: Array = _active_beat.get("receive_formation", []) as Array
+					var in_rcv_form: bool = rcv_form.has(pid) if not rcv_form.is_empty() else (slot_idx in [0, 4, 5])
+					var is_setter_role: bool = (str(pdata.get("pos", "")) == "S")
+					if in_rcv_form:
+						tx = 0.72 * sign_x
 						ty = clampf(lerpf(ty, _ball_target_norm.y, 0.18), 0.16, 0.84)
+					elif is_setter_role:
+						tx = 0.18 * sign_x
+						ty = 0.74 if team == "home" else 0.26
 					else:
-						tx = 0.22 * sign_x
+						tx = 0.24 * sign_x
 						ty = clampf(ty, 0.16, 0.84)
 				elif team == b_team and (b_type == "receive" or b_type == "dig" or b_type == "set") and slot_idx in [1, 2, 3]:
 					# 공격 팀 전위: 어프로치 레인으로 일제히 물러나며 공간 확보

@@ -120,6 +120,7 @@ func start_demo_match(speed: float = 1.0) -> void:
 	randomize()
 	var w_clubs: Array[Dictionary] = LeagueRosterDB.get_clubs_for_division("women")
 	var demo_db: Dictionary = {}
+	var a_bench_ids: Array[String] = []
 	if w_clubs.size() >= 2:
 		var h_list: Array = (w_clubs[0] as Dictionary).get("players", []) as Array
 		var a_list: Array = (w_clubs[1] as Dictionary).get("players", []) as Array
@@ -129,7 +130,7 @@ func start_demo_match(speed: float = 1.0) -> void:
 			var idx: int = int(h_map[k_var])
 			if idx < h_list.size():
 				demo_db[str(k_var)] = LeagueRosterDB.build_player_from_entry(str(k_var), idx + 1, h_list[idx] as Dictionary, "women", 76)
-		# 수원 스카이라인즈 (0:테일러OH, 1:사리나OP, 2:채수아OH, 3:윤다인S, 4:유나린MB, 5:연견아L, 8:윤희수MB)
+		# 수원 스카이라인즈 (0:테일러OH, 1:사리나OP, 2:채수아OH, 3:윤다인S, 4:유나린MB, 5:연견아L, 6:벤치, 7:벤치, 8:윤희수MB)
 		var a_map: Dictionary = {"a1": 3, "a4": 1, "a3": 4, "a2": 0, "a5": 2, "a6": 8, "aL": 5}
 		for ak_var in a_map.keys():
 			var a_idx: int = int(a_map[ak_var])
@@ -138,6 +139,29 @@ func start_demo_match(speed: float = 1.0) -> void:
 				if str(ak_var) == "a1":
 					(ap["stats"] as Dictionary)["blk"] = 44
 				demo_db[str(ak_var)] = ap
+		# 어웨이 벤치(aBS: 백업 세터, aBOP: 백업 공격수) 구성 -> AI 교체/더블스위치 활성화
+		var a_used: Array[int] = [0, 1, 2, 3, 4, 5, 8]
+		for idx_b in range(a_list.size()):
+			if a_used.has(idx_b):
+				continue
+			var entry_b: Dictionary = a_list[idx_b] as Dictionary
+			var b_pos: String = str(entry_b.get("pos", "OH"))
+			if b_pos == "S" and not demo_db.has("aBS"):
+				demo_db["aBS"] = LeagueRosterDB.build_player_from_entry("aBS", idx_b + 1, entry_b, "women", 72)
+				a_bench_ids.append("aBS")
+				a_used.append(idx_b)
+			elif (b_pos == "OP" or b_pos == "OH") and not demo_db.has("aBOP"):
+				demo_db["aBOP"] = LeagueRosterDB.build_player_from_entry("aBOP", idx_b + 1, entry_b, "women", 73)
+				a_bench_ids.append("aBOP")
+				a_used.append(idx_b)
+			if demo_db.has("aBS") and demo_db.has("aBOP"):
+				break
+		if not demo_db.has("aBS"):
+			demo_db["aBS"] = {"name": "김예린", "nickname": "수원백업", "pos": "S", "stamina": 100.0, "shake_gauge": 0, "traits": [], "appearance": {"skin": 1, "hair": 3, "hair_color": 0, "accessory": 0}, "stats": {"srv": 74, "pwr": 58, "tec": 74, "set": 78, "rcv": 60, "blk": 60, "dig": 68, "jmp": 66, "spd": 76, "sta": 86, "vis": 78, "foc": 76, "clt": 72, "cmp": 76}}
+			a_bench_ids.append("aBS")
+		if not demo_db.has("aBOP"):
+			demo_db["aBOP"] = {"name": "박서연", "nickname": "원포인트", "pos": "OP", "stamina": 100.0, "shake_gauge": 0, "traits": ["onepoint_server"], "appearance": {"skin": 1, "hair": 2, "hair_color": 1, "accessory": 0}, "stats": {"srv": 84, "pwr": 80, "tec": 75, "set": 52, "rcv": 60, "blk": 74, "dig": 64, "jmp": 82, "spd": 78, "sta": 88, "vis": 72, "foc": 76, "clt": 78, "cmp": 76}}
+			a_bench_ids.append("aBOP")
 	else:
 		demo_db = {
 			"h1": {"name": "지원아", "nickname": "안정야전", "pos": "S", "stamina": 100.0, "shake_gauge": 0, "traits": [], "appearance": {"skin": 1, "hair": 3, "hair_color": 0, "accessory": 0}, "stats": {"srv": 74, "pwr": 58, "tec": 78, "set": 88, "rcv": 60, "blk": 56, "dig": 70, "jmp": 65, "spd": 76, "sta": 80, "vis": 87, "foc": 80, "clt": 78, "cmp": 82}},
@@ -155,10 +179,13 @@ func start_demo_match(speed: float = 1.0) -> void:
 			"a4": {"name": "사리나", "nickname": "인니특급", "pos": "OP", "stamina": 100.0, "shake_gauge": 0, "traits": ["clutch_heart"], "appearance": {"skin": 2, "hair": 3, "hair_color": 0, "accessory": 1}, "stats": {"srv": 85, "pwr": 89, "tec": 77, "set": 52, "rcv": 54, "blk": 80, "dig": 60, "jmp": 88, "spd": 78, "sta": 80, "vis": 74, "foc": 76, "clt": 86, "cmp": 78}},
 			"a5": {"name": "채수아", "nickname": "고공폭격", "pos": "OH", "stamina": 100.0, "shake_gauge": 0, "traits": [], "appearance": {"skin": 1, "hair": 3, "hair_color": 1, "accessory": 0}, "stats": {"srv": 76, "pwr": 84, "tec": 78, "set": 58, "rcv": 72, "blk": 74, "dig": 72, "jmp": 84, "spd": 80, "sta": 82, "vis": 74, "foc": 74, "clt": 78, "cmp": 72}},
 			"a6": {"name": "윤희수", "nickname": "올라운드포", "pos": "MB", "stamina": 100.0, "shake_gauge": 0, "traits": [], "appearance": {"skin": 1, "hair": 1, "hair_color": 0, "accessory": 0}, "stats": {"srv": 72, "pwr": 78, "tec": 74, "set": 52, "rcv": 52, "blk": 80, "dig": 56, "jmp": 80, "spd": 74, "sta": 78, "vis": 72, "foc": 76, "clt": 74, "cmp": 76}},
-			"aL": {"name": "연견아", "nickname": "거미줄디그", "pos": "L", "stamina": 100.0, "shake_gauge": 0, "traits": ["mood_maker"], "appearance": {"skin": 1, "hair": 3, "hair_color": 0, "accessory": 0}, "stats": {"srv": 40, "pwr": 42, "tec": 80, "set": 74, "rcv": 86, "blk": 30, "dig": 90, "jmp": 56, "spd": 86, "sta": 86, "vis": 82, "foc": 86, "clt": 80, "cmp": 84}}
+			"aL": {"name": "연견아", "nickname": "거미줄디그", "pos": "L", "stamina": 100.0, "shake_gauge": 0, "traits": ["mood_maker"], "appearance": {"skin": 1, "hair": 3, "hair_color": 0, "accessory": 0}, "stats": {"srv": 40, "pwr": 42, "tec": 80, "set": 74, "rcv": 86, "blk": 30, "dig": 90, "jmp": 56, "spd": 86, "sta": 86, "vis": 82, "foc": 86, "clt": 80, "cmp": 84}},
+			"aBS": {"name": "김예린", "nickname": "수원백업", "pos": "S", "stamina": 100.0, "shake_gauge": 0, "traits": [], "appearance": {"skin": 1, "hair": 3, "hair_color": 0, "accessory": 0}, "stats": {"srv": 74, "pwr": 58, "tec": 74, "set": 78, "rcv": 60, "blk": 60, "dig": 68, "jmp": 66, "spd": 76, "sta": 86, "vis": 78, "foc": 76, "clt": 72, "cmp": 76}},
+			"aBOP": {"name": "박서연", "nickname": "원포인트", "pos": "OP", "stamina": 100.0, "shake_gauge": 0, "traits": ["onepoint_server"], "appearance": {"skin": 1, "hair": 2, "hair_color": 1, "accessory": 0}, "stats": {"srv": 84, "pwr": 80, "tec": 75, "set": 52, "rcv": 60, "blk": 74, "dig": 64, "jmp": 82, "spd": 78, "sta": 88, "vis": 72, "foc": 76, "clt": 78, "cmp": 76}}
 		}
+		a_bench_ids = ["aBS", "aBOP"]
 
-	engine.setup_match(demo_db, ["h1", "h4", "h3", "h2", "h5", "h6"], "hL", ["hBS", "hBOP"], ["a1", "a4", "a3", "a2", "a5", "a6"], "aL")
+	engine.setup_match(demo_db, ["h1", "h4", "h3", "h2", "h5", "h6"], "hL", ["hBS", "hBOP"], ["a1", "a4", "a3", "a2", "a5", "a6"], "aL", a_bench_ids)
 	print("\n🏐 [MatchDirector] Godot 4 실전 매치 엔진 가동! (배속: %.1fx)\n" % speed)
 
 	engine.callout_emitted.connect(func(team: String, ch: String, pid: String, txt: String, _sty: String) -> void:

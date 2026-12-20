@@ -11,6 +11,7 @@ signal callout_emitted(team: String, channel: String, player_id: String, text: S
 signal shake_triggered(team: String, player_id: String, shake_gauge: int)
 signal set_finished(set_num: int, winner_team: String, home_sets: int, away_sets: int)
 signal match_finished(winner_team: String, home_sets: int, away_sets: int)
+signal ai_tactical_event(team: String, action: String, message: String)
 
 var regular_set_points: int = 25
 var final_set_points: int = 15
@@ -60,6 +61,20 @@ var growth_signals: Dictionary = {
 var _set_start_stats: Dictionary = {}
 ## 속공 위협 누적(심리전): 진짜 속공을 쓸수록 상대 중앙 블로커가 페이크에 잘 속는다
 var decoy_threat: Dictionary = {"home": 0.0, "away": 0.0}
+## AI 자동 작전타임/선수교체 관리 대상 팀 (실전 매치 기본: away=true, home=false / 헤드리스 AI전은 양 팀)
+var ai_managed_teams: Dictionary = {"home": false, "away": true}
+var _rally_counter: int = 0
+var _ai_last_sub_rally: Dictionary = {"home": -10, "away": -10}
+var _ai_last_timeout_rally: Dictionary = {"home": -10, "away": -10}
+## 규칙 중 난이도 발동 통계 (검증 및 경기 리포트용)
+var rule_event_counts: Dictionary = {
+	"back_attack": 0,
+	"setter_dump": 0,
+	"block_cover": 0,
+	"ai_timeout": 0,
+	"ai_sub": 0,
+	"ai_double_switch": 0
+}
 var _data_manager: Object = null
 
 
@@ -127,6 +142,17 @@ func setup_match(
 		"away": {"tactic_hits": 0, "weakness_sets": {}}
 	}
 	decoy_threat = {"home": 0.0, "away": 0.0}
+	_rally_counter = 0
+	_ai_last_sub_rally = {"home": -10, "away": -10}
+	_ai_last_timeout_rally = {"home": -10, "away": -10}
+	rule_event_counts = {
+		"back_attack": 0,
+		"setter_dump": 0,
+		"block_cover": 0,
+		"ai_timeout": 0,
+		"ai_sub": 0,
+		"ai_double_switch": 0
+	}
 	for pid_var in players_db.keys():
 		var pid: String = str(pid_var)
 		player_match_stats[pid] = _new_stat_row()
@@ -236,10 +262,13 @@ func get_effective_stat(pid: String, stat_key: String) -> float:
 
 ## AI 구단 간 리그 경기용 고속 일괄 시뮬레이션 (렌더링 없이 즉시 최종 결과 반환)
 func simulate_full_match_headless() -> Dictionary:
+	var prev_home_ai: bool = bool(ai_managed_teams.get("home", false))
+	ai_managed_teams["home"] = true
 	var safety: int = 0
 	while not is_match_over and safety < 1200:
 		safety += 1
 		simulate_single_rally()
+	ai_managed_teams["home"] = prev_home_ai
 	return {
 		"growth_signals": get_growth_signals(),
 		"winner": "home" if home_sets == 3 else "away",
@@ -247,7 +276,8 @@ func simulate_full_match_headless() -> Dictionary:
 		"away_sets": away_sets,
 		"rallies_played": safety,
 		"set_history": set_history.duplicate(true),
-		"total_shake_events": total_shake_events
+		"total_shake_events": total_shake_events,
+		"rule_event_counts": rule_event_counts.duplicate(true)
 	}
 
 
@@ -315,17 +345,15 @@ func simulate_single_rally() -> Dictionary:
 		_emit_callout(atk_team, "offense", server_id, "서브 범실!", "bad")
 		return _finish_rally(def_team, "%s 서브 범실" % str(server.get("name", server_id)), action_counts, shaken_this_rally)
 
-	# --- [2단계: 리시브 (Receive)] ---
-	var back_indices: Array[int] = [0, 4, 5]
-	var receiver_id: String = def_court[back_indices[randi() % back_indices.size()]]
-	if atk_team == "home" and str(tactics.get("serve", "auto")) == "target":
-		var min_rcv: float = 999.0
-		for b_idx in back_indices:
-			var cand_id: String = def_court[b_idx]
-			var rcv_val: float = get_effective_stat(cand_id, "rcv")
-			if rcv_val < min_rcv:
-				min_rcv = rcv_val
-				receiver_id = cand_id
+	# --- [2단계: 리시브 포메이션 및 리시브 판정 (Receive)] ---
+	var def_setter_id: String = _find_setter_on_court(def_court)
+	var serve_tac: String = str(tactics.get("serve", "auto")) if atk_team == "home" else "auto"
+	var formation: Dictionary = _build_receive_formation(def_court, def_setter_id)
+	var rcv_pick: Dictionary = _select_serve_receiver(def_court, formation, def_setter_id, serve_tac)
+	var receiver_id: String = str(rcv_pick.get("receiver_id", def_court[4]))
+	var rcv_formation_ids: Array[String] = formation.get("receivers", []) as Array[String]
+	var formation_bonus: float = float(formation.get("formation_bonus", 0.0))
+	var seam_pen: float = float(rcv_pick.get("seam_penalty", 0.0))
 
 	_record_action(action_counts, receiver_id)
 	_stat_inc(receiver_id, "rcv_att")
@@ -333,9 +361,10 @@ func simulate_single_rally() -> Dictionary:
 		get_effective_stat(receiver_id, "rcv") * 0.75
 		+ get_effective_stat(receiver_id, "spd") * 0.15
 		+ get_effective_stat(receiver_id, "cmp") * 0.10
+		+ formation_bonus
+		+ seam_pen
 	) - eff_srv
 	var r_val: float = raw_r_diff * 0.65 + _rand_norm(11.5)
-	var def_setter_id: String = _find_setter_on_court(def_court)
 
 	_pending_choreography.append({
 		"type": "serve",
@@ -344,6 +373,7 @@ func simulate_single_rally() -> Dictionary:
 		"actor": server_id,
 		"target_team": def_team,
 		"target_actor": receiver_id,
+		"receive_formation": rcv_formation_ids,
 		"outcome": "ace" if r_val <= -24.0 else "ok",
 		"callout_text": "",
 		"callout_style": ""
@@ -372,22 +402,20 @@ func simulate_single_rally() -> Dictionary:
 		_add_shake(def_team, receiver_id, 38, shaken_this_rally)
 		return _finish_rally(atk_team, "%s 서브 에이스!!" % str(server.get("name", server_id)), action_counts, shaken_this_rally)
 
-	var pass_grade: String = "A"
+	var pass_grade: String = _classify_receive_grade(r_val)
 	var rcv_is_emergency: bool = (receiver_id == def_setter_id)
 	var next_setter_id: String = _pick_emergency_setter(def_court, receiver_id) if rcv_is_emergency else def_setter_id
 	var rcv_txt: String = "세터 1구 리시브!" if rcv_is_emergency else "완벽 A패스!"
 	var rcv_sty: String = "good"
-	if r_val <= 2.0 or randf() < 0.14:
-		pass_grade = "C"
-		if atk_team == "home" and str(tactics.get("serve", "auto")) == "target" and r_val <= 2.0:
+	if pass_grade == "C":
+		if atk_team == "home" and str(tactics.get("serve", "auto")) == "target" and r_val <= 2.5:
 			_growth_weakness_hit("home")
-		rcv_txt = "세터 리시브 흔들림!" if rcv_is_emergency else "리시브 흔들림!"
+		rcv_txt = "세터 리시브 흔들림!" if rcv_is_emergency else "C패스 · 리시브 흔들림!"
 		rcv_sty = "warn"
 		_emit_callout(def_team, "defense", receiver_id, rcv_txt, rcv_sty)
 		_add_shake(def_team, receiver_id, 14, shaken_this_rally)
-	elif r_val <= 15.0:
-		pass_grade = "B"
-		rcv_txt = "세터 1구 연결!" if rcv_is_emergency else "리시브 연결"
+	elif pass_grade == "B":
+		rcv_txt = "세터 1구 연결!" if rcv_is_emergency else "B패스 · 안정 연결"
 		rcv_sty = "routine"
 		_stat_inc(receiver_id, "rcv_good")
 		_emit_callout(def_team, "defense", receiver_id, rcv_txt, rcv_sty)
@@ -420,12 +448,141 @@ func simulate_single_rally() -> Dictionary:
 		var off_court: Array[String] = _get_court(cur_off_team)
 		var def_court_now: Array[String] = _get_court(cur_def_team)
 
-		# --- [3단계: 토스 및 작전 이행 (Set)] ---
+		# --- [3단계: 토스, 세터 덤프 & 작전 이행 (Set / Setter Dump)] ---
 		var is_oos_set: bool = pending_is_emergency_set
 		var setter_id: String = pending_setter_id if (pending_setter_id != "" and off_court.has(pending_setter_id)) else _find_setter_on_court(off_court)
 		pending_setter_id = ""
 		pending_is_emergency_set = false
 		_record_action(action_counts, setter_id)
+
+		var setter_slot: int = off_court.find(setter_id)
+		var setter_is_front: bool = setter_slot in [1, 2, 3]
+		var setter_data: Dictionary = players_db.get(setter_id, {}) as Dictionary
+		var setter_pos: String = str(setter_data.get("pos", ""))
+
+		# --- 세터 덤프 (2단 페인트): 전위 세터 + A패스 + 정상 세팅 시에만 합법 (FIVB 13.2.2/13.2.3) ---
+		if not is_oos_set and pass_grade == "A" and setter_is_front and setter_pos == "S":
+			var dump_prob: float = clampf(
+				0.11 + (get_effective_stat(setter_id, "vis") + get_effective_stat(setter_id, "tec") - 150.0) * 0.0025,
+				0.06,
+				0.22
+			)
+			if randf() < dump_prob:
+				rule_event_counts["setter_dump"] = int(rule_event_counts.get("setter_dump", 0)) + 1
+				_stat_inc(setter_id, "atk_att")
+				var dump_err_prob: float = clampf(0.055 - get_effective_stat(setter_id, "tec") * 0.0003, 0.02, 0.06)
+				var dump_tip_zone: String = "zone_2_tip" if randf() < 0.5 else "zone_4_tip"
+				var dump_def_info: Dictionary = _resolve_defense_position(
+					def_court_now, "setter_dump", false, false, false, 12.0, cur_def_team, dump_tip_zone
+				)
+				var tip_defender_id: String = str(dump_def_info.get("defender_id", def_court_now[1]))
+				var tip_cov: String = str(dump_def_info.get("coverage_state", "open"))
+
+				if randf() < dump_err_prob:
+					_stat_inc(setter_id, "atk_err")
+					_pending_choreography.append({
+						"type": "spike",
+						"team": cur_off_team,
+						"channel": "offense",
+						"actor": setter_id,
+						"target_team": cur_def_team,
+						"target_actor": "",
+						"is_setter_dump": true,
+						"attack_zone": "setter_dump",
+						"defense_zone": dump_tip_zone,
+						"coverage_state": tip_cov,
+						"blockers": [],
+						"outcome": "out",
+						"callout_text": "세터 덤프 라인 아웃!",
+						"callout_style": "bad"
+					})
+					_emit_callout(cur_off_team, "offense", setter_id, "세터 덤프 라인 아웃!", "bad")
+					_add_shake(cur_off_team, setter_id, 24, shaken_this_rally)
+					return _finish_rally(cur_def_team, "%s 세터 덤프 범실" % str(setter_data.get("name", setter_id)), action_counts, shaken_this_rally)
+
+				_record_action(action_counts, tip_defender_id)
+				var dump_atk: float = (
+					get_effective_stat(setter_id, "tec") * 0.45
+					+ get_effective_stat(setter_id, "vis") * 0.35
+					+ get_effective_stat(setter_id, "spd") * 0.20
+				) + 7.5 + _rand_norm(7.5)
+				var read_blk_bonus: float = 11.0 if (cur_def_team == "home" and str(tactics.get("block", "auto")) == "delay") else 0.0
+				var tip_dig_pwr: float = (
+					get_effective_stat(tip_defender_id, "vis") * 0.40
+					+ get_effective_stat(tip_defender_id, "spd") * 0.35
+					+ get_effective_stat(tip_defender_id, "dig") * 0.25
+				) + read_blk_bonus + float(dump_def_info.get("dig_bonus", 0.0))
+				var dump_kill_prob: float = clampf(
+					0.54 + (dump_atk - tip_dig_pwr) * 0.0065 + float(dump_def_info.get("kill_delta", 0.0)),
+					0.32,
+					0.78
+				)
+				var dump_d_val: float = tip_dig_pwr - dump_atk + _rand_norm(6.0)
+				if randf() < dump_kill_prob:
+					_growth_tactic_hit(cur_off_team)
+					_stat_inc(setter_id, "atk_kill")
+					_stat_inc(setter_id, "pts")
+					_pending_choreography.append({
+						"type": "spike",
+						"team": cur_off_team,
+						"channel": "offense",
+						"actor": setter_id,
+						"target_team": cur_def_team,
+						"target_actor": tip_defender_id,
+						"is_setter_dump": true,
+						"attack_zone": "setter_dump",
+						"defense_zone": dump_tip_zone,
+						"coverage_state": tip_cov,
+						"blockers": [],
+						"outcome": "kill",
+						"callout_text": "기습 세터 덤프!!",
+						"callout_style": "super"
+					})
+					_emit_callout(cur_off_team, "offense", setter_id, "기습 세터 덤프!!", "super")
+					return _finish_rally(cur_off_team, "%s 기습 세터 덤프 득점!!" % str(setter_data.get("name", setter_id)), action_counts, shaken_this_rally)
+
+				# 팁 커버 성공 -> 수비 팀 반격 전환
+				_stat_inc(tip_defender_id, "dig_ok")
+				var dump_next_setter_raw: String = _find_setter_on_court(def_court_now)
+				var dump_dig_emg: bool = (tip_defender_id == dump_next_setter_raw)
+				var dump_next_setter: String = _pick_emergency_setter(def_court_now, tip_defender_id) if dump_dig_emg else dump_next_setter_raw
+				var tip_dig_txt: String = "세터 덤프 간파! 디그!"
+				_pending_choreography.append({
+					"type": "spike",
+					"team": cur_off_team,
+					"channel": "offense",
+					"actor": setter_id,
+					"target_team": cur_def_team,
+					"target_actor": tip_defender_id,
+					"is_setter_dump": true,
+					"attack_zone": "setter_dump",
+					"defense_zone": dump_tip_zone,
+					"coverage_state": tip_cov,
+					"blockers": [],
+					"outcome": "dug",
+					"callout_text": "기습 세터 덤프!",
+					"callout_style": "good"
+				})
+				_pending_choreography.append({
+					"type": "dig",
+					"team": cur_def_team,
+					"channel": "defense",
+					"actor": tip_defender_id,
+					"target_team": cur_def_team,
+					"target_actor": dump_next_setter,
+					"is_emergency_set": dump_dig_emg,
+					"defense_zone": dump_tip_zone,
+					"callout_text": tip_dig_txt,
+					"callout_style": "good"
+				})
+				_emit_callout(cur_def_team, "defense", tip_defender_id, tip_dig_txt, "good")
+				pass_grade = _classify_dig_grade(dump_d_val)
+				pending_setter_id = dump_next_setter
+				pending_is_emergency_set = dump_dig_emg
+				var tmp_dump: String = cur_off_team
+				cur_off_team = cur_def_team
+				cur_def_team = tmp_dump
+				continue
 
 		var front_attackers: Array[String] = []
 		for f_idx in [1, 2, 3]:
@@ -433,6 +590,16 @@ func simulate_single_rally() -> Dictionary:
 			var f_pos: String = str((players_db.get(f_pid, {}) as Dictionary).get("pos", "OH"))
 			if f_pid != setter_id and f_pos != "L":
 				front_attackers.append(f_pid)
+
+		# --- 백어택 후보 탐색 (후위 1·5·6번 자리 OH/OP, 리베로·MB·세터 제외, A/B패스 정상 토스 시) ---
+		var back_attackers: Array[String] = []
+		if not is_oos_set and (pass_grade == "A" or pass_grade == "B"):
+			for b_idx in [0, 5, 4]:
+				var b_pid: String = off_court[b_idx]
+				var b_pos: String = str((players_db.get(b_pid, {}) as Dictionary).get("pos", "OH"))
+				if b_pid != setter_id and (b_pos == "OH" or b_pos == "OP"):
+					back_attackers.append(b_pid)
+
 		if front_attackers.is_empty():
 			for cand_pid in off_court:
 				var cand_pos: String = str((players_db.get(cand_pid, {}) as Dictionary).get("pos", "OH"))
@@ -442,16 +609,36 @@ func simulate_single_rally() -> Dictionary:
 		if front_attackers.is_empty():
 			front_attackers.append(off_court[1] if off_court[1] != setter_id else off_court[2])
 
-		var spiker_id: String = front_attackers[randi() % front_attackers.size()]
+		# C패스 / 이단 연결에서는 속공(MB) 제외하고 사이드 하이볼 오픈 우선
+		var selectable_front: Array[String] = front_attackers
+		if is_oos_set or pass_grade == "C":
+			var wing_front: Array[String] = []
+			for fa in front_attackers:
+				if str((players_db.get(fa, {}) as Dictionary).get("pos", "OH")) != "MB":
+					wing_front.append(fa)
+			if not wing_front.is_empty():
+				selectable_front = wing_front
+
+		var is_back_attack: bool = false
+		var spiker_id: String = ""
+		var back_atk_chance: float = 0.34 if setter_is_front else 0.16
+		if not back_attackers.is_empty() and randf() < back_atk_chance:
+			is_back_attack = true
+			spiker_id = back_attackers[randi() % back_attackers.size()]
+			rule_event_counts["back_attack"] = int(rule_event_counts.get("back_attack", 0)) + 1
+		else:
+			spiker_id = selectable_front[randi() % selectable_front.size()]
+
 		var spiker: Dictionary = players_db[spiker_id] as Dictionary
 		var spiker_pos: String = str(spiker.get("pos", "OH"))
+		var is_quick_attack: bool = (not is_oos_set and not is_back_attack and spiker_pos == "MB" and pass_grade == "A")
 
-		var pb_id: String = "pb_open_basic" if (is_oos_set or spiker_pos != "MB") else "pb_quick_a"
+		var pb_id: String = "pb_quick_a" if is_quick_attack else "pb_open_basic"
 		var pb: Dictionary = _get_playbook_data(pb_id)
-		var default_diff: float = 26.0 if (not is_oos_set and spiker_pos == "MB") else 16.0
-		var d_play: float = float(pb.get("difficulty", default_diff))
-		var pb_atk_bonus: float = float(pb.get("attack_bonus", 10.0 if (not is_oos_set and spiker_pos == "MB") else 0.0))
-		var pb_blk_factor: float = float(pb.get("block_split_factor", 0.95 if (not is_oos_set and spiker_pos == "MB") else 1.12))
+		var default_diff: float = 26.0 if is_quick_attack else (22.0 if is_back_attack else 16.0)
+		var d_play: float = float(pb.get("difficulty", default_diff)) if not is_back_attack else 22.0
+		var pb_atk_bonus: float = float(pb.get("attack_bonus", 10.0 if is_quick_attack else 0.0)) if not is_back_attack else 6.0
+		var pb_blk_factor: float = float(pb.get("block_split_factor", 0.95 if is_quick_attack else 1.12)) if not is_back_attack else 0.98
 
 		var pass_pen: float = 0.0 if pass_grade == "A" else (-12.0 if pass_grade == "B" else -32.0)
 		var oos_pen: float = -10.0 if is_oos_set else 0.0
@@ -464,15 +651,21 @@ func simulate_single_rally() -> Dictionary:
 		var set_txt: String = ""
 		if is_oos_set:
 			set_txt = "이단 연결 토스!" if tactic_ok else "긴급 이단 연결!"
+		elif not tactic_ok:
+			set_txt = "작전 불발 → 2단 연결!"
+		elif is_back_attack:
+			set_txt = "파이프 백어택 토스!" if spiker_pos == "OH" else "라이트 백어택 토스!"
+		elif is_quick_attack:
+			set_txt = "A속공 토스!"
 		else:
-			set_txt = "작전 불발 → 2단 연결!" if not tactic_ok else ("A속공 토스!" if spiker_pos == "MB" else "오픈 토스!")
+			set_txt = "오픈 토스!"
 		var set_sty: String = "warn" if not tactic_ok else ("routine" if is_oos_set else "good")
 
-		# --- 속공 페이크: 사이드 공격 시 MB가 페이크 점프로 중앙 블로커 유혹 ---
+		# --- 속공 페이크: 사이드/백어택 공격 시 전위 MB가 페이크 점프로 중앙 블로커 유혹 ---
 		var decoy_id: String = ""
 		var decoy_lured: bool = false
 		var central_blocker_id: String = def_court_now[2]
-		if tactic_ok and not is_oos_set and spiker_pos != "MB" and str((players_db.get(central_blocker_id, {}) as Dictionary).get("pos", "")) != "L":
+		if tactic_ok and not is_oos_set and not is_quick_attack and str((players_db.get(central_blocker_id, {}) as Dictionary).get("pos", "")) != "L":
 			for fa_id in front_attackers:
 				if fa_id != spiker_id and str((players_db.get(fa_id, {}) as Dictionary).get("pos", "")) == "MB":
 					decoy_id = fa_id
@@ -485,7 +678,7 @@ func simulate_single_rally() -> Dictionary:
 			if decoy_lured:
 				_growth_tactic_hit(cur_off_team)  # 페이크 성공 = 전술 성공
 			decoy_threat[cur_off_team] = maxf(0.0, float(decoy_threat.get(cur_off_team, 0.0)) - 0.15)
-		if spiker_pos == "MB" and tactic_ok and not is_oos_set:
+		if is_quick_attack and tactic_ok:
 			# 진짜 속공: 다음 페이크 유혹 확률 누적 상승
 			decoy_threat[cur_off_team] = minf(2.4, float(decoy_threat.get(cur_off_team, 0.0)) + 0.6)
 
@@ -498,6 +691,8 @@ func simulate_single_rally() -> Dictionary:
 			"target_team": cur_off_team,
 			"target_actor": spiker_id,
 			"is_emergency_set": is_oos_set,
+			"is_back_attack": is_back_attack,
+			"pass_grade": pass_grade,
 			"tactic_ok": tactic_ok,
 			"decoy_id": decoy_id,
 			"decoy_lured": decoy_lured,
@@ -506,7 +701,7 @@ func simulate_single_rally() -> Dictionary:
 			"callout_style": set_sty
 		})
 
-		# --- [4단계: 스파이크 vs 블로킹 (Attack & Block)] ---
+		# --- [4단계: 스파이크 vs 블로킹 + 블록 커버 (Attack & Block & Cover)] ---
 		_record_action(action_counts, spiker_id)
 		_stat_inc(spiker_id, "atk_att")
 		var trait_atk_bonus: float = 0.0
@@ -525,12 +720,16 @@ func simulate_single_rally() -> Dictionary:
 			var b_cand: String = def_court_now[b_idx]
 			if str((players_db.get(b_cand, {}) as Dictionary).get("pos", "")) != "L":
 				blockers_list.append(b_cand)
-		var is_straight: bool = (cur_off_team == "home" and str(tactics.get("attack", "auto")) == "straight" and spiker_pos != "MB")
-		var err_angle: float = 0.030 if is_straight else 0.0
+		var atk_tac: String = str(tactics.get("attack", "auto")) if cur_off_team == "home" else "auto"
+		var is_straight: bool = (atk_tac == "straight" and not is_quick_attack and not is_back_attack)
+		var is_cross: bool = (atk_tac == "cross" and not is_quick_attack and not is_back_attack)
+		var attack_zone: String = _resolve_attack_zone(off_court, spiker_id, spiker_pos, is_back_attack, is_quick_attack, is_straight, is_cross)
+
+		var err_angle: float = (0.030 if is_straight else 0.0) + (0.014 if is_back_attack else 0.0)
 		var atk_err_prob: float = clampf(
 			0.095 - (get_effective_stat(spiker_id, "tec") + get_effective_stat(spiker_id, "foc")) / 550.0 + err_angle,
 			0.045,
-			0.14
+			0.145
 		)
 
 		if randf() < atk_err_prob:
@@ -542,15 +741,17 @@ func simulate_single_rally() -> Dictionary:
 				"actor": spiker_id,
 				"target_team": cur_def_team,
 				"target_actor": "",
+				"is_back_attack": is_back_attack,
+				"attack_zone": attack_zone,
 				"blockers": blockers_list,
 				"decoy_id": decoy_id,
 				"decoy_lured": decoy_lured,
 				"central_blocker": central_blocker_id,
 				"outcome": "out",
-				"callout_text": "공격 라인 아웃!",
+				"callout_text": "백어택 라인 아웃!" if is_back_attack else "공격 라인 아웃!",
 				"callout_style": "bad"
 			})
-			_emit_callout(cur_off_team, "offense", spiker_id, "공격 라인 아웃!", "bad")
+			_emit_callout(cur_off_team, "offense", spiker_id, "백어택 라인 아웃!" if is_back_attack else "공격 라인 아웃!", "bad")
 			_add_shake(cur_off_team, spiker_id, 30, shaken_this_rally)
 			return _finish_rally(cur_def_team, "%s 공격 범실" % str(spiker.get("name", spiker_id)), action_counts, shaken_this_rally)
 
@@ -573,16 +774,76 @@ func simulate_single_rally() -> Dictionary:
 		if decoy_id != "":
 			# 유혹 성공: 중앙 블로커가 페이크에 묶여 원블로킹 / 실패: 투블로킹 완성
 			blk_mult *= 0.80 if decoy_lured else 1.04
-		if cur_def_team == "home" and str(tactics.get("block", "auto")) == "commit" and spiker_pos == "MB":
+		if cur_def_team == "home" and str(tactics.get("block", "auto")) == "commit" and is_quick_attack:
 			blk_mult *= 1.15
 		var blk_val: float = (blk_sum / float(maxi(1, blk_count))) * blk_mult + _rand_norm(9.0)
 		var delta_net: float = (atk_val - blk_val) * 0.72
 
 		if delta_net <= -20.0:
-			if spiker_pos == "MB" and (cur_def_team == "away" or str(tactics.get("block", "auto")) == "commit"):
-				_growth_tactic_hit(cur_def_team)
 			var lead_blocker_id: String = str(blockers_list[0]) if not blockers_list.is_empty() else def_court_now[2]
 			var lead_blocker_name: String = str((players_db.get(lead_blocker_id, {}) as Dictionary).get("name", lead_blocker_id))
+
+			# --- 블록 커버 (Block Cover): 공격 팀 동료가 블로킹 리바운드를 걷어내어 재공격 연결 ---
+			var cover_pid: String = _pick_block_cover_player(off_court, spiker_id)
+			if cover_pid != "":
+				var cover_skill: float = (
+					get_effective_stat(cover_pid, "dig") * 0.45
+					+ get_effective_stat(cover_pid, "spd") * 0.30
+					+ get_effective_stat(cover_pid, "vis") * 0.25
+				)
+				var blk_pwr_lead: float = get_effective_stat(lead_blocker_id, "blk")
+				var severity_pen: float = 0.14 if delta_net <= -30.0 else 0.0
+				var long_rally_pen: float = maxf(0.0, float(loop_count - 10) * 0.04)
+				var cover_prob: float = clampf(0.32 + (cover_skill - blk_pwr_lead) * 0.0045 - severity_pen - long_rally_pen, 0.10, 0.50)
+				if randf() < cover_prob:
+					rule_event_counts["block_cover"] = int(rule_event_counts.get("block_cover", 0)) + 1
+					_record_action(action_counts, cover_pid)
+					_stat_inc(cover_pid, "dig_ok")
+					var cov_setter_raw: String = _find_setter_on_court(off_court)
+					var cov_is_emg: bool = (cover_pid == cov_setter_raw)
+					var cov_next_setter: String = _pick_emergency_setter(off_court, cover_pid) if cov_is_emg else cov_setter_raw
+					var cov_txt: String = "블록 커버 성공! 재공격!"
+					_pending_choreography.append({
+						"type": "spike",
+						"team": cur_off_team,
+						"channel": "offense",
+						"actor": spiker_id,
+						"target_team": cur_def_team,
+						"target_actor": lead_blocker_id,
+						"lead_blocker": lead_blocker_id,
+						"cover_actor": cover_pid,
+						"is_back_attack": is_back_attack,
+						"attack_zone": attack_zone,
+						"blockers": blockers_list,
+						"decoy_id": decoy_id,
+						"decoy_lured": decoy_lured,
+						"central_blocker": central_blocker_id,
+						"outcome": "block_covered",
+						"callout_team": cur_def_team,
+						"callout_actor": lead_blocker_id,
+						"callout_text": "블록 터치!",
+						"callout_style": "good"
+					})
+					_pending_choreography.append({
+						"type": "dig",
+						"team": cur_off_team,
+						"channel": "defense",
+						"actor": cover_pid,
+						"target_team": cur_off_team,
+						"target_actor": cov_next_setter,
+						"is_emergency_set": cov_is_emg,
+						"is_block_cover": true,
+						"callout_text": cov_txt,
+						"callout_style": "good"
+					})
+					_emit_callout(cur_off_team, "defense", cover_pid, cov_txt, "good")
+					pass_grade = "B" if (cover_skill >= 78.0 and randf() < 0.55) else "C"
+					pending_setter_id = cov_next_setter
+					pending_is_emergency_set = cov_is_emg
+					continue
+
+			if is_quick_attack and (cur_def_team == "away" or str(tactics.get("block", "auto")) == "commit"):
+				_growth_tactic_hit(cur_def_team)
 			_stat_inc(lead_blocker_id, "blk")
 			_stat_inc(lead_blocker_id, "pts")
 			_pending_choreography.append({
@@ -593,6 +854,8 @@ func simulate_single_rally() -> Dictionary:
 				"target_team": cur_def_team,
 				"target_actor": lead_blocker_id,
 				"lead_blocker": lead_blocker_id,
+				"is_back_attack": is_back_attack,
+				"attack_zone": attack_zone,
 				"blockers": blockers_list,
 				"decoy_id": decoy_id,
 				"decoy_lured": decoy_lured,
@@ -609,8 +872,13 @@ func simulate_single_rally() -> Dictionary:
 
 		var touch_mult: float = 0.76 if delta_net <= 0.0 else (1.04 if delta_net > 20.0 else 0.92)
 
-		# --- [5단계: 디그 및 반격 전환 (Dig)] ---
-		var digger_id: String = def_court_now[back_indices[randi() % back_indices.size()]]
+		# --- [5단계: 수비 포지션·구역 판정 & 디그 전환 (Defense Position & Dig)] ---
+		var def_info: Dictionary = _resolve_defense_position(
+			def_court_now, attack_zone, decoy_lured, is_straight, weak_blk_found, delta_net, cur_def_team
+		)
+		var defense_zone: String = str(def_info.get("defense_zone", "zone_6"))
+		var coverage_state: String = str(def_info.get("coverage_state", "seam"))
+		var digger_id: String = str(def_info.get("defender_id", def_court_now[4]))
 		_record_action(action_counts, digger_id)
 
 		var incoming_pwr: float = maxf(10.0, atk_val * touch_mult)
@@ -619,8 +887,12 @@ func simulate_single_rally() -> Dictionary:
 			get_effective_stat(digger_id, "dig") * 0.65
 			+ get_effective_stat(digger_id, "spd") * 0.20
 			+ get_effective_stat(digger_id, "vis") * 0.15
-		) + delay_bonus
-		var kill_prob: float = clampf(0.56 + (incoming_pwr - dig_pwr) * 0.0050, 0.42, 0.72)
+		) + delay_bonus + float(def_info.get("dig_bonus", 0.0))
+		var kill_prob: float = clampf(
+			0.56 + (incoming_pwr - dig_pwr) * 0.0050 + float(def_info.get("kill_delta", 0.0)),
+			0.40,
+			0.75
+		)
 		if loop_count > 6:
 			kill_prob = minf(0.95, kill_prob + float(loop_count - 6) * 0.07)  # 장기 랠리 피로: 임의 득점 대신 자연 종료 유도
 		var d_val: float = dig_pwr - incoming_pwr + _rand_norm(6.0)
@@ -629,8 +901,9 @@ func simulate_single_rally() -> Dictionary:
 			if cur_def_team == "home" and str(tactics.get("block", "auto")) == "delay":
 				_growth_tactic_hit("home")
 			_stat_inc(digger_id, "dig_ok")
-			var dig_txt: String = "발 디그!! 슈퍼 세이브!" if d_val <= 3.5 else "디그 성공! 반격!"
-			var dig_sty: String = "super" if d_val <= 3.5 else "good"
+			var dig_grade: String = _classify_dig_grade(d_val)
+			var dig_txt: String = "발 디그!! 슈퍼 세이브!" if dig_grade == "C" else ("완벽 A디그! 반격!" if dig_grade == "A" else "디그 성공! 반격!")
+			var dig_sty: String = "super" if dig_grade == "C" else "good"
 			var dig_setter_id: String = _find_setter_on_court(def_court_now)
 			var dig_is_emergency: bool = (digger_id == dig_setter_id)
 			var next_setter: String = _pick_emergency_setter(def_court_now, digger_id) if dig_is_emergency else dig_setter_id
@@ -641,6 +914,10 @@ func simulate_single_rally() -> Dictionary:
 				"actor": spiker_id,
 				"target_team": cur_def_team,
 				"target_actor": digger_id,
+				"is_back_attack": is_back_attack,
+				"attack_zone": attack_zone,
+				"defense_zone": defense_zone,
+				"coverage_state": coverage_state,
 				"blockers": blockers_list,
 				"decoy_id": decoy_id,
 				"decoy_lured": decoy_lured,
@@ -657,18 +934,20 @@ func simulate_single_rally() -> Dictionary:
 				"target_team": cur_def_team,
 				"target_actor": next_setter,
 				"is_emergency_set": dig_is_emergency,
+				"defense_zone": defense_zone,
+				"grade": dig_grade,
 				"callout_text": dig_txt,
 				"callout_style": dig_sty
 			})
 			_emit_callout(cur_def_team, "defense", digger_id, dig_txt, dig_sty)
-			pass_grade = "A" if d_val > 14.0 else "B"
+			pass_grade = dig_grade
 			pending_setter_id = next_setter
 			pending_is_emergency_set = dig_is_emergency
 			var tmp: String = cur_off_team
 			cur_off_team = cur_def_team
 			cur_def_team = tmp
 		else:
-			if tactic_ok or is_straight:
+			if tactic_ok or is_straight or is_back_attack:
 				_growth_tactic_hit(cur_off_team)
 			if weak_blk_found and (is_straight or cur_off_team == "away"):
 				_growth_weakness_hit(cur_off_team)
@@ -676,7 +955,15 @@ func simulate_single_rally() -> Dictionary:
 			_stat_inc(spiker_id, "pts")
 			if setter_id != "" and setter_id != spiker_id:
 				_stat_inc(setter_id, "ast")
-			var move_label: String = "A속공" if spiker_pos == "MB" else ("스트레이트" if is_straight else "스파이크")
+			var move_label: String = "스파이크"
+			if is_back_attack:
+				move_label = "파이프 백어택" if spiker_pos == "OH" else "백어택"
+			elif is_quick_attack:
+				move_label = "A속공"
+			elif is_straight:
+				move_label = "스트레이트"
+			elif is_cross:
+				move_label = "크로스"
 			_pending_choreography.append({
 				"type": "spike",
 				"team": cur_off_team,
@@ -684,13 +971,17 @@ func simulate_single_rally() -> Dictionary:
 				"actor": spiker_id,
 				"target_team": cur_def_team,
 				"target_actor": digger_id,
+				"is_back_attack": is_back_attack,
+				"attack_zone": attack_zone,
+				"defense_zone": defense_zone,
+				"coverage_state": coverage_state,
 				"blockers": blockers_list,
 				"decoy_id": decoy_id,
 				"decoy_lured": decoy_lured,
 				"central_blocker": central_blocker_id,
 				"outcome": "kill",
 				"callout_text": "%s 강타!" % move_label,
-				"callout_style": "super" if spiker_pos == "MB" else "good"
+				"callout_style": "super" if (is_quick_attack or is_back_attack) else "good"
 			})
 			return _finish_rally(cur_off_team, "%s %s 득점!" % [str(spiker.get("name", spiker_id)), move_label], action_counts, shaken_this_rally)
 
@@ -781,7 +1072,10 @@ func _finish_rally(winner_team: String, reason: String, action_counts: Dictionar
 	emit_signal("rally_choreography_ready", _pending_choreography.duplicate(true))
 	_pending_choreography.clear()
 	emit_signal("rally_scored", winner_team, home_score, away_score, reason)
+	_rally_counter += 1
 	_check_set_and_match_end()
+	if not is_match_over and (home_score + away_score > 0):
+		_evaluate_ai_match_management(reason)
 
 	return {
 		"winner": winner_team,
@@ -830,6 +1124,8 @@ func _check_set_and_match_end() -> void:
 		home_timeout_buff = {"type": "", "rallies_left": 0}
 		away_timeout_buff = {"type": "", "rallies_left": 0}
 		shake_events_this_set = 0
+		_ai_last_sub_rally = {"home": -10, "away": -10}
+		_ai_last_timeout_rally = {"home": -10, "away": -10}
 		home_rot.reset_for_new_set()
 		away_rot.reset_for_new_set()
 		for pid_var in players_db.keys():
@@ -1089,3 +1385,456 @@ func get_last_set_summary() -> Dictionary:
 		return {}
 	var last_row: Dictionary = set_history[set_history.size() - 1] as Dictionary
 	return (last_row.get("summary", {}) as Dictionary).duplicate(true)
+
+
+## --- [규칙 중 난이도: 리시브 포메이션 · 리시브 단계 · 수비 포지션/판정 · 블록 커버 · AI 교체/타임아웃] ---
+
+## 3인 리시브 포메이션 구성 (리베로 + OH 2인 우선, 세터·MB 은폐)
+func _build_receive_formation(def_court: Array[String], def_setter_id: String) -> Dictionary:
+	var receivers: Array[String] = []
+	var has_lib: bool = false
+	var oh_count: int = 0
+
+	# 1순위: 리베로 (L)
+	for pid in def_court:
+		if str((players_db.get(pid, {}) as Dictionary).get("pos", "")) == "L":
+			receivers.append(pid)
+			has_lib = true
+			break
+
+	# 2순위: 아웃사이드 히터 (OH, 전위/후위 불문 리시브 라인 가담)
+	for pid in def_court:
+		if receivers.size() >= 3:
+			break
+		if pid == def_setter_id or receivers.has(pid):
+			continue
+		if str((players_db.get(pid, {}) as Dictionary).get("pos", "")) == "OH":
+			receivers.append(pid)
+			oh_count += 1
+
+	# 3순위: 3인 미만이면 비세터 중 리시브 능력치 상위 보충
+	if receivers.size() < 3:
+		var fallback_cands: Array[String] = []
+		for pid in def_court:
+			if pid != def_setter_id and not receivers.has(pid):
+				fallback_cands.append(pid)
+		fallback_cands.sort_custom(func(a: String, b: String) -> bool:
+			return get_effective_stat(a, "rcv") > get_effective_stat(b, "rcv")
+		)
+		for cand in fallback_cands:
+			if receivers.size() >= 3:
+				break
+			receivers.append(cand)
+
+	var hidden_setter: bool = not receivers.has(def_setter_id)
+	if receivers.is_empty() and not def_court.is_empty():
+		receivers.append(def_court[0])
+		hidden_setter = (receivers[0] != def_setter_id)
+
+	var weakest_id: String = receivers[0]
+	var min_rcv: float = 999.0
+	for rpid in receivers:
+		var rv: float = get_effective_stat(rpid, "rcv")
+		if rv < min_rcv:
+			min_rcv = rv
+			weakest_id = rpid
+
+	var f_bonus: float = 1.0
+	if not hidden_setter:
+		f_bonus = -2.5
+	elif has_lib and oh_count >= 2:
+		f_bonus = 3.0
+
+	return {
+		"receivers": receivers,
+		"weakest": weakest_id,
+		"formation_bonus": f_bonus,
+		"hidden_setter": hidden_setter
+	}
+
+
+## 서브 착지 리시버 선택 (리베로 회피 가중치 + 포메이션 틈새/세터 강제 1구 변수)
+func _select_serve_receiver(def_court: Array[String], formation: Dictionary, def_setter_id: String, serve_tac: String) -> Dictionary:
+	var receivers: Array[String] = formation.get("receivers", []) as Array[String]
+	if receivers.is_empty():
+		var fb: String = def_court[4] if def_court.size() > 4 else def_court[0]
+		return {"receiver_id": fb, "seam_penalty": 0.0, "is_seam": false}
+
+	if serve_tac == "target":
+		# 목적타 서브: 포메이션 내 최저 리시버 집중 공략 (12% 확률로 은폐된 세터 쪽 단타 교란)
+		if randf() < 0.12 and def_setter_id != "" and def_court.has(def_setter_id):
+			return {"receiver_id": def_setter_id, "seam_penalty": -3.0, "is_seam": true}
+		return {"receiver_id": str(formation.get("weakest", receivers[0])), "seam_penalty": -3.5, "is_seam": false}
+
+	var roll: float = randf()
+	if roll < 0.04 and def_setter_id != "" and def_court.has(def_setter_id):
+		# 4% 확률: 짧은 서브/사각 지대로 은폐된 세터가 1구 강제 처리
+		return {"receiver_id": def_setter_id, "seam_penalty": -2.0, "is_seam": false}
+
+	var is_seam: bool = (roll >= 0.04 and roll < 0.12)
+	var seam_pen: float = -4.5 if is_seam else 0.0
+
+	# 일반 서브는 리베로를 피하고 OH/일반 리시버 쪽으로 더 자주 향함
+	var weights: Array[float] = []
+	var w_sum: float = 0.0
+	for rpid in receivers:
+		var r_pos: String = str((players_db.get(rpid, {}) as Dictionary).get("pos", "OH"))
+		var w: float = 0.22 if r_pos == "L" else 0.42
+		weights.append(w)
+		w_sum += w
+
+	var pick_r: float = randf() * maxf(0.001, w_sum)
+	var acc: float = 0.0
+	var chosen: String = receivers[0]
+	for i in range(receivers.size()):
+		acc += weights[i]
+		if pick_r <= acc:
+			chosen = receivers[i]
+			break
+
+	return {"receiver_id": chosen, "seam_penalty": seam_pen, "is_seam": is_seam}
+
+
+## 리시브 단계 판정 (A: 완벽 / B: 안정 연결 / C: 흔들림)
+func _classify_receive_grade(r_val: float) -> String:
+	if r_val <= 2.5:
+		return "C"
+	if r_val <= 15.0:
+		return "B"
+	return "A"
+
+
+## 디그 단계 판정 (A: 완벽 반격 / B: 안정 반격 / C: 발 디그·이단 연결)
+func _classify_dig_grade(d_val: float) -> String:
+	if d_val > 14.0:
+		return "A"
+	if d_val > 2.5:
+		return "B"
+	return "C"
+
+
+## 공격 지점(코스) 산출
+func _resolve_attack_zone(
+	off_court: Array[String],
+	spiker_id: String,
+	spiker_pos: String,
+	is_back_attack: bool,
+	is_quick_attack: bool,
+	is_straight: bool,
+	is_cross: bool
+) -> String:
+	if is_quick_attack:
+		return "center_quick"
+	if is_back_attack:
+		var b_slot: int = off_court.find(spiker_id)
+		if b_slot == 0 or spiker_pos == "OP":
+			return "back_right"
+		return "back_pipe"
+
+	var slot_idx: int = off_court.find(spiker_id)
+	var is_right_wing: bool = (slot_idx == 1 or (slot_idx != 3 and spiker_pos == "OP"))
+	if is_right_wing:
+		if is_straight:
+			return "right_line"
+		if is_cross:
+			return "right_cross"
+		return "right_line" if randf() < 0.38 else "right_cross"
+
+	if is_straight:
+		return "left_line"
+	if is_cross:
+		return "left_cross"
+	return "left_line" if randf() < 0.36 else "left_cross"
+
+
+## 수비 포지션·구역 매핑 및 커버 판정 (리베로 5번 자리 고정 거점 반영)
+func _resolve_defense_position(
+	def_court: Array[String],
+	attack_zone: String,
+	decoy_lured: bool,
+	is_straight: bool,
+	weak_blk_found: bool,
+	delta_net: float,
+	def_team: String,
+	forced_zone: String = ""
+) -> Dictionary:
+	# 후위 리베로 5번 자리(slot 4) 고정 스위치 매핑 (CourtRenderer와 동일)
+	var zone_map: Dictionary = {
+		"zone_1": def_court[0] if def_court.size() > 0 else "",
+		"zone_2_tip": def_court[1] if def_court.size() > 1 else "",
+		"zone_4_tip": def_court[3] if def_court.size() > 3 else "",
+		"zone_5": def_court[4] if def_court.size() > 4 else "",
+		"zone_6": def_court[5] if def_court.size() > 5 else ""
+	}
+	if def_court.size() >= 6:
+		var lib_slot: int = -1
+		for bi in [0, 4, 5]:
+			if str((players_db.get(def_court[bi], {}) as Dictionary).get("pos", "")) == "L":
+				lib_slot = bi
+				break
+		if lib_slot != -1 and lib_slot != 4:
+			var orig_z5: String = def_court[4]
+			zone_map["zone_5"] = def_court[lib_slot]
+			if lib_slot == 0:
+				zone_map["zone_1"] = orig_z5
+			elif lib_slot == 5:
+				zone_map["zone_6"] = orig_z5
+
+	var defense_zone: String = forced_zone
+	if defense_zone == "":
+		match attack_zone:
+			"left_line":
+				defense_zone = "zone_1"
+			"left_cross":
+				defense_zone = "zone_5" if randf() < 0.68 else "zone_6"
+			"right_line":
+				defense_zone = "zone_5"
+			"right_cross":
+				defense_zone = "zone_1" if randf() < 0.65 else "zone_6"
+			"center_quick":
+				defense_zone = "zone_6" if randf() < 0.62 else "zone_5"
+			"back_pipe":
+				defense_zone = "zone_6" if randf() < 0.60 else "zone_5"
+			"back_right":
+				defense_zone = "zone_5" if randf() < 0.62 else "zone_1"
+			"setter_dump":
+				defense_zone = "zone_2_tip" if randf() < 0.5 else "zone_4_tip"
+			_:
+				defense_zone = "zone_6"
+
+	var defender_id: String = str(zone_map.get(defense_zone, ""))
+	if defender_id == "" and not def_court.is_empty():
+		defender_id = def_court[4] if def_court.size() > 4 else def_court[0]
+
+	var def_block_tac: String = str(tactics.get("block", "auto")) if def_team == "home" else "auto"
+	var coverage_state: String = "seam"
+	var dig_bonus: float = 0.0
+	var kill_delta: float = 0.0
+
+	if attack_zone == "setter_dump":
+		if def_block_tac == "delay":
+			coverage_state = "covered"
+			dig_bonus = 6.0
+			kill_delta = -0.05
+		else:
+			coverage_state = "open"
+			dig_bonus = -7.0
+			kill_delta = 0.06
+	elif decoy_lured or (is_straight and weak_blk_found):
+		# 원블로킹 틈새 / 약한 블로커 스트레이트 공략 -> 수비 빈틈(open)
+		coverage_state = "open"
+		dig_bonus = -9.0
+		kill_delta = 0.07
+	elif delta_net <= 6.0 or def_block_tac == "delay":
+		# 2인 블로킹 코스 유도 성공 -> 수비수 정면(covered)
+		coverage_state = "covered"
+		dig_bonus = 7.0
+		kill_delta = -0.05
+	else:
+		# 강타가 수비 구역 경계선(seam)을 파고듦
+		coverage_state = "seam"
+		dig_bonus = 0.0
+		kill_delta = 0.0
+
+	return {
+		"defense_zone": defense_zone,
+		"defender_id": defender_id,
+		"coverage_state": coverage_state,
+		"dig_bonus": dig_bonus,
+		"kill_delta": kill_delta
+	}
+
+
+## 블록 커버 담당자 선택 (공격수 제외, 리베로·후위 수비수 우선)
+func _pick_block_cover_player(off_court: Array[String], spiker_id: String) -> String:
+	var best_pid: String = ""
+	var best_score: float = -1.0
+	for i in range(off_court.size()):
+		var pid: String = off_court[i]
+		if pid == "" or pid == spiker_id:
+			continue
+		var pos_s: String = str((players_db.get(pid, {}) as Dictionary).get("pos", "OH"))
+		var role_w: float = 16.0 if pos_s == "L" else (6.0 if i in [0, 4, 5] else 0.0)
+		var sc: float = get_effective_stat(pid, "dig") * 0.50 + get_effective_stat(pid, "spd") * 0.50 + role_w
+		if sc > best_score:
+			best_score = sc
+			best_pid = pid
+	return best_pid
+
+
+## AI 교체 및 작전타임 통합 평가 (데드볼 시점 호출, FIVB 15.6 및 6회 한도 준수)
+func _evaluate_ai_match_management(last_reason: String) -> void:
+	for team in ["away", "home"]:
+		if bool(ai_managed_teams.get(team, false)):
+			_evaluate_ai_team_management(team, last_reason)
+
+
+func _evaluate_ai_team_management(team: String, last_reason: String) -> void:
+	var rot: RotationManager = away_rot if team == "away" else home_rot
+	var own_timeouts: int = away_timeouts if team == "away" else home_timeouts
+	var opp_streak: int = home_streak if team == "away" else away_streak
+	var own_score: int = away_score if team == "away" else home_score
+	var opp_score: int = home_score if team == "away" else away_score
+	var target_pts: int = final_set_points if set_num == 5 else regular_set_points
+	var active_court: Array[String] = _get_court(team)
+
+	var shaken_count: int = 0
+	var stam_sum: float = 0.0
+	for pid in active_court:
+		var p: Dictionary = players_db.get(pid, {}) as Dictionary
+		if int(p.get("shake_gauge", 0)) >= shake_threshold:
+			shaken_count += 1
+		stam_sum += float(p.get("stamina", 100.0))
+	var avg_stam: float = stam_sum / float(maxi(1, active_court.size()))
+
+	# 1) AI 작전타임 판단 (최소 4랠리 쿨다운, 세트당 2회 한도)
+	var last_to_r: int = int(_ai_last_timeout_rally.get(team, -10))
+	if own_timeouts > 0 and (_rally_counter - last_to_r) >= 4:
+		var need_timeout: bool = false
+		if opp_streak >= 4:
+			need_timeout = true
+		elif opp_streak >= 3 and (own_score >= 15 or opp_score >= 15):
+			need_timeout = true
+		elif opp_score >= target_pts - 1 and opp_score > own_score and (opp_score - own_score) <= 3 and shaken_count >= 1:
+			need_timeout = true
+
+		if need_timeout:
+			var instr: String = "wing_ace"
+			var instr_kor: String = "공격 재정비"
+			if shaken_count >= 1 or avg_stam < 58.0:
+				instr = "mental_care"
+				instr_kor = "멘탈 안정"
+			elif last_reason.find("에이스") != -1 or last_reason.find("리시브") != -1:
+				instr = "receive_defense"
+				instr_kor = "리시브 강화"
+			elif last_reason.find("스파이크") != -1 or last_reason.find("속공") != -1 or last_reason.find("백어택") != -1:
+				instr = "block_wall"
+				instr_kor = "블로킹 강화"
+
+			if call_timeout(team, instr):
+				_ai_last_timeout_rally[team] = _rally_counter
+				rule_event_counts["ai_timeout"] = int(rule_event_counts.get("ai_timeout", 0)) + 1
+				var rem_to: int = away_timeouts if team == "away" else home_timeouts
+				var to_msg: String = "상대 작전타임 발동! [%s] (잔여 %d회)" % [instr_kor, rem_to]
+				emit_signal("ai_tactical_event", team, "timeout", to_msg)
+				return
+
+	# 2) AI 선수 교체 판단 (최소 3랠리 쿨다운, FIVB 15.6 재교체 제한 + 6회 한도 엄격 준수)
+	var last_sub_r: int = int(_ai_last_sub_rally.get(team, -10))
+	if rot.bench_ids.is_empty() or rot.get_remaining_subs() <= 0 or (_rally_counter - last_sub_r) < 3:
+		return
+
+	# 2-A) 더블 스위치 역교체 복귀 우선
+	var ds_eval: Dictionary = rot.evaluate_double_switch_state(players_db)
+	if rot.is_double_switched and bool(ds_eval.get("enabled", false)) and bool(ds_eval.get("recommend_now", false)):
+		var rev_res: Dictionary = rot.toggle_double_switch(players_db)
+		if bool(rev_res.get("ok", false)):
+			_ai_last_sub_rally[team] = _rally_counter
+			rule_event_counts["ai_double_switch"] = int(rule_event_counts.get("ai_double_switch", 0)) + 1
+			emit_signal("ai_tactical_event", team, "double_switch", "상대 더블 스위치 역교체! 주전 복귀")
+			return
+
+	# 2-B) 더블 스위치 발동 (세터 전위 진입 + 중후반 + 잔여 교체 4회 이상)
+	if not rot.is_double_switched and bool(ds_eval.get("enabled", false)) and bool(ds_eval.get("recommend_now", false)):
+		if rot.get_remaining_subs() >= 4 and (own_score >= 10 or opp_score >= 10) and randf() < 0.42:
+			var act_res: Dictionary = rot.toggle_double_switch(players_db)
+			if bool(act_res.get("ok", false)):
+				_ai_last_sub_rally[team] = _rally_counter
+				rule_event_counts["ai_double_switch"] = int(rule_event_counts.get("ai_double_switch", 0)) + 1
+				emit_signal("ai_tactical_event", team, "double_switch", "상대 더블 스위치 발동! 전위 3공격수 전환")
+				return
+
+	# 2-C) 교체 투입 후 휴식한 원 주전 클러치 복귀 (FIVB 15.6 합법 복귀)
+	if own_score >= 18 or opp_score >= 18:
+		for slot_i in range(rot.starter_ids.size()):
+			var cur_pid: String = rot.starter_ids[slot_i]
+			if rot.sub_active_pairs.has(cur_pid):
+				var orig_starter: String = str(rot.sub_active_pairs[cur_pid])
+				if rot.bench_ids.has(orig_starter):
+					var chk_re: Dictionary = rot.can_substitute_one_to_one(players_db, slot_i, orig_starter)
+					if bool(chk_re.get("ok", false)):
+						var cur_st: float = float((players_db.get(cur_pid, {}) as Dictionary).get("stamina", 100.0))
+						var orig_st: float = float((players_db.get(orig_starter, {}) as Dictionary).get("stamina", 100.0))
+						if cur_st < 72.0 or orig_st >= cur_st + 8.0:
+							var re_res: Dictionary = rot.substitute_one_to_one(players_db, slot_i, orig_starter)
+							if bool(re_res.get("ok", false)):
+								_ai_last_sub_rally[team] = _rally_counter
+								rule_event_counts["ai_sub"] = int(rule_event_counts.get("ai_sub", 0)) + 1
+								var out_n: String = str((players_db.get(cur_pid, {}) as Dictionary).get("name", cur_pid))
+								var in_n: String = str((players_db.get(orig_starter, {}) as Dictionary).get("name", orig_starter))
+								emit_signal("ai_tactical_event", team, "sub", "상대 주전 복귀 교체: %s → %s" % [out_n, in_n])
+								return
+
+	# 2-D) 체력 고갈(< 52%) 또는 흔들림(>= 70) 주전 1:1 교체
+	var worst_slot: int = -1
+	var worst_urgency: float = 0.0
+	for slot_i in range(rot.starter_ids.size()):
+		var pid: String = rot.starter_ids[slot_i]
+		var p: Dictionary = players_db.get(pid, {}) as Dictionary
+		if str(p.get("pos", "OH")) == "L":
+			continue
+		var stam: float = float(p.get("stamina", 100.0))
+		var shk: int = int(p.get("shake_gauge", 0))
+		var urg: float = 0.0
+		if stam < 52.0:
+			urg += (52.0 - stam) * 1.5
+		if shk >= shake_threshold:
+			urg += float(shk - shake_threshold + 18)
+		if urg > worst_urgency:
+			worst_urgency = urg
+			worst_slot = slot_i
+
+	if worst_slot != -1:
+		var out_pid: String = rot.starter_ids[worst_slot]
+		var out_pos: String = str((players_db.get(out_pid, {}) as Dictionary).get("pos", "OH"))
+		var best_bench: String = ""
+		var best_b_score: float = -1.0
+		for bid in rot.bench_ids:
+			var bp: Dictionary = players_db.get(bid, {}) as Dictionary
+			var bpos: String = str(bp.get("pos", "OH"))
+			if bpos == "L":
+				continue
+			var b_stam: float = float(bp.get("stamina", 100.0))
+			if b_stam < 72.0:
+				continue
+			var chk: Dictionary = rot.can_substitute_one_to_one(players_db, worst_slot, bid)
+			if not bool(chk.get("ok", false)):
+				continue
+			var pos_match: float = 30.0 if bpos == out_pos else (16.0 if (out_pos in ["OH", "OP"] and bpos in ["OH", "OP"]) else 0.0)
+			if pos_match <= 0.0 and out_pos == "S":
+				continue
+			var b_score: float = pos_match + b_stam * 0.4
+			if b_score > best_b_score:
+				best_b_score = b_score
+				best_bench = bid
+		if best_bench != "":
+			var sub_res: Dictionary = rot.substitute_one_to_one(players_db, worst_slot, best_bench)
+			if bool(sub_res.get("ok", false)):
+				_ai_last_sub_rally[team] = _rally_counter
+				rule_event_counts["ai_sub"] = int(rule_event_counts.get("ai_sub", 0)) + 1
+				var out_n2: String = str((players_db.get(out_pid, {}) as Dictionary).get("name", out_pid))
+				var in_n2: String = str((players_db.get(best_bench, {}) as Dictionary).get("name", best_bench))
+				emit_signal("ai_tactical_event", team, "sub", "상대 선수 교체: %s → %s" % [out_n2, in_n2])
+				return
+
+	# 2-E) 후반 승부처 원포인트 서버 투입 (18점 이상, 본인 서브권, 잔여 2회 이상)
+	if (own_score >= 18 or opp_score >= 18) and serving_team == team and rot.get_remaining_subs() >= 2 and not rot.starter_ids.is_empty():
+		var srv_pid: String = rot.starter_ids[0]
+		var srv_pos: String = str((players_db.get(srv_pid, {}) as Dictionary).get("pos", "OH"))
+		if srv_pos != "S":
+			var srv_stat: float = get_effective_stat(srv_pid, "srv")
+			for bid in rot.bench_ids:
+				if not _player_has_trait(bid, "onepoint_server"):
+					continue
+				if str((players_db.get(bid, {}) as Dictionary).get("pos", "OH")) == "L":
+					continue
+				var chk_op: Dictionary = rot.can_substitute_one_to_one(players_db, 0, bid)
+				if bool(chk_op.get("ok", false)) and get_effective_stat(bid, "srv") > srv_stat + 4.0:
+					var op_res: Dictionary = rot.substitute_one_to_one(players_db, 0, bid)
+					if bool(op_res.get("ok", false)):
+						_ai_last_sub_rally[team] = _rally_counter
+						rule_event_counts["ai_sub"] = int(rule_event_counts.get("ai_sub", 0)) + 1
+						var out_n3: String = str((players_db.get(srv_pid, {}) as Dictionary).get("name", srv_pid))
+						var in_n3: String = str((players_db.get(bid, {}) as Dictionary).get("name", bid))
+						emit_signal("ai_tactical_event", team, "sub", "상대 원포인트 서버 투입: %s → %s" % [out_n3, in_n3])
+						return

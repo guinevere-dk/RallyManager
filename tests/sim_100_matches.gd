@@ -96,16 +96,21 @@ func _test_immutable_rules() -> void:
 	var res_ds_over: Dictionary = rot.toggle_double_switch(db)
 	_assert(not bool(res_ds_over.get("ok", true)) and rot.subs_used_this_set == 6, "교체 6회 소진 후 더블 스위치가 차단되어야 합니다.")
 
-	# 더블 스위치 중 잔여 교체 부족(5/6) 역교체 차단 테스트
-	rot.reset_for_new_set()
+	# 더블 스위치 중 잔여 교체 부족(5/6) 역교체 차단 + FIVB 15.6 재교체 제한 테스트
+	var db_extra: Dictionary = db.duplicate(true)
+	db_extra["hBMB"] = (db["h6"] as Dictionary).duplicate(true)
+	db_extra["hBMB"]["name"] = "H_BMB"
+	rot.setup(["h5", "h1", "h3", "h2", "h4", "h6"], "hL", ["hBS", "hBOP", "hBOH", "hBMB"])
 	_assert(rot.subs_used_this_set == 0 and not rot.is_double_switched, "새 세트 초기화 실패")
-	rot.toggle_double_switch(db) # 2회
-	rot.substitute_one_to_one(db, 3, "hBOH") # 3회
-	rot.substitute_one_to_one(db, 3, "h2")   # 4회
-	rot.substitute_one_to_one(db, 3, "hBOH") # 5회
-	var eval_blocked: Dictionary = rot.evaluate_double_switch_state(db)
+	rot.toggle_double_switch(db_extra) # 2회
+	rot.substitute_one_to_one(db_extra, 3, "hBOH") # 3회 (h2 -> hBOH)
+	rot.substitute_one_to_one(db_extra, 3, "h2")   # 4회 (hBOH -> h2 원주전 복귀)
+	var res_reentry_blocked: Dictionary = rot.substitute_one_to_one(db_extra, 3, "hBOH") # FIVB 15.6 재투입 금지!
+	_assert(not bool(res_reentry_blocked.get("ok", true)) and rot.subs_used_this_set == 4, "FIVB 15.6 퇴장한 교체 선수 재투입이 차단되어야 합니다.")
+	rot.substitute_one_to_one(db_extra, 2, "hBMB") # 5회 (h3 -> hBMB 합법 교체)
+	var eval_blocked: Dictionary = rot.evaluate_double_switch_state(db_extra)
 	_assert(not bool(eval_blocked.get("enabled", true)), "잔여 교체 1회일 때 더블 스위치 역교체가 비활성화되어야 합니다.")
-	var res_rev_blocked: Dictionary = rot.toggle_double_switch(db)
+	var res_rev_blocked: Dictionary = rot.toggle_double_switch(db_extra)
 	_assert(not bool(res_rev_blocked.get("ok", true)) and rot.subs_used_this_set == 5, "잔여 교체 부족 시 역교체 차단 실패")
 
 
@@ -141,6 +146,9 @@ func _run_100_balanced_matches() -> bool:
 			["a1", "a4", "a3", "a2", "a5", "a6"], "aL", ["aBS", "aBOP", "aBOH"],
 			first_srv
 		)
+		# 균형 전력 헤드리스 벤치마크: 양 팀 대칭 AI 타임아웃/교체 관리 활성화
+		eng.ai_managed_teams["home"] = true
+		eng.ai_managed_teams["away"] = true
 
 		var safety: int = 0
 		var prev_set_num: int = 1
