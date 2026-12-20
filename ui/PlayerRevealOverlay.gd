@@ -176,11 +176,7 @@ func _complete_reveal() -> void:
 	var pos_s: String = str(_player_data.get("pos", "OH"))
 	var pot: String = str(_player_data.get("potential", "B"))
 	var age_v: int = int(_player_data.get("age", 20))
-	var st: Dictionary = _player_data.get("stats", {}) as Dictionary
-	var sum_v: float = 0.0
-	for sk in ["pwr", "rcv", "set", "blk", "srv", "spd"]:
-		sum_v += float(st.get(sk, 65))
-	var ovr: int = roundi(sum_v / 6.0)
+	var ovr: int = GrowthSystem.calc_ovr(_player_data)
 
 	_name_lbl.text = ("[%s] %s  「%s」" % [pos_s, pname, nick]) if nick != "" else ("[%s] %s" % [pos_s, pname])
 	_meta_lbl.text = "%d세 · 잠재력 %s급 · OVR %d" % [age_v, pot, ovr]

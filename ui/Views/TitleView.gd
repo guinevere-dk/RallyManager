@@ -179,6 +179,7 @@ func _build_ui() -> void:
 	util_row.add_child(_btn_settings)
 
 	_btn_lang.text = "언어 · KR / EN"
+	_btn_lang.visible = LocaleManager.EN_ENABLED
 	InputHandler.ensure_touch_target(_btn_lang, 100.0, 24.0)
 	_btn_lang.add_theme_font_size_override("font_size", 8)
 	ThemePreset.apply_ghost_button_theme(_btn_lang, preset)
@@ -195,7 +196,7 @@ func _build_ui() -> void:
 	util_row.add_child(_btn_lang)
 
 	var ver_lbl: Label = Label.new()
-	ver_lbl.text = "v1.1.14"
+	ver_lbl.text = "v1.1.15"
 	ver_lbl.position = Vector2(540, 8)
 	ver_lbl.size = Vector2(88, 16)
 	ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -567,10 +568,13 @@ func _on_continue_pressed() -> void:
 		return
 	var gs: Object = get_node_or_null("/root/GameState")
 	if gs != null and bool(gs.call("load_career", sid)):
+		var target_scene: String = str(gs.call("get_scene_path_for_current_state")) if gs.has_method("get_scene_path_for_current_state") else "res://ui/Views/HubView.tscn"
+		if target_scene == "" or target_scene == "res://ui/Views/TitleView.tscn":
+			target_scene = "res://ui/Views/HubView.tscn"
 		if gs.has_method("change_scene_smooth"):
-			gs.call("change_scene_smooth", "res://ui/Views/HubView.tscn")
+			gs.call("change_scene_smooth", target_scene)
 		else:
-			get_tree().change_scene_to_file("res://ui/Views/HubView.tscn")
+			get_tree().change_scene_to_file(target_scene)
 
 
 func _start_new_career(scenario_id: String) -> void:

@@ -108,11 +108,7 @@ static func _pick_tpl(pool: Array[String], seed_val: int) -> String:
 
 
 static func _calc_ovr(p: Dictionary) -> int:
-	var st: Dictionary = p.get("stats", {}) as Dictionary
-	var sum_v: float = 0.0
-	for sk in ["pwr", "rcv", "set", "blk", "srv", "spd"]:
-		sum_v += float(st.get(sk, 70))
-	return roundi(sum_v / 6.0)
+	return GrowthSystem.calc_ovr(p)
 
 
 static func _club_display_name(state: Dictionary, cid: String) -> String:

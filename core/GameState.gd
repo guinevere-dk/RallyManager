@@ -158,6 +158,8 @@ func get_scene_path_for_current_state() -> String:
 		return "res://ui/Views/DraftView.tscn"
 	var step: int = int(meta.get("ux_step", 4))
 	if step >= 1 and step <= 3:
+		if last_match_result.is_empty():
+			return "res://ui/Views/HubView.tscn"
 		return "res://ui/Views/PostMatchView.tscn"
 	if step >= 5 and step <= 7:
 		return "res://ui/Views/ScoutingView.tscn"

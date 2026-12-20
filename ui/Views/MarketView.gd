@@ -1034,7 +1034,6 @@ func _on_start_next_season_pressed() -> void:
 		return
 	var state: Dictionary = gs.get("current_state") as Dictionary
 	var sim: SeasonSimulator = gs.get("simulator") as SeasonSimulator
-	sim.run_offseason_events(state, 3)
 	sim.start_next_season(state)
 	gs.set("active_draft_state", {})
 	gs.call("save_current")
@@ -1042,11 +1041,7 @@ func _on_start_next_season_pressed() -> void:
 
 
 func _calc_player_ovr(p: Dictionary) -> int:
-	var st: Dictionary = p.get("stats", {}) as Dictionary
-	var total: float = 0.0
-	for sk in ["pwr", "rcv", "set", "blk", "srv", "spd"]:
-		total += float(st.get(sk, 65))
-	return roundi(total / 6.0)
+	return GrowthSystem.calc_ovr(p)
 
 
 func _short_name(full_name: String) -> String:

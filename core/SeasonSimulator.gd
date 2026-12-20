@@ -379,6 +379,15 @@ func run_player_match_headless(state: Dictionary) -> Dictionary:
 	var h_sets: int = int(sim_res.get("home_sets", 0))
 	var a_sets: int = int(sim_res.get("away_sets", 0))
 	var winner_side: String = str(sim_res.get("winner", "home"))
+	# 경기 후 선수 체력(stamina)을 로스터에 반영 (소프트락 방지: 최저 55.0)
+	for pid_st_var in p_players.keys():
+		var pid_st: String = str(pid_st_var)
+		if eng.players_db.has(pid_st):
+			var p_dst: Dictionary = p_players[pid_st_var] as Dictionary
+			var p_src: Dictionary = eng.players_db[pid_st] as Dictionary
+			if p_src.has("stamina"):
+				p_dst["stamina"] = clampf(float(p_src.get("stamina", p_dst.get("stamina", 100.0))), 55.0, 100.0)
+				p_players[pid_st_var] = p_dst
 	var winner_club_id: String = h_id if winner_side == "home" else a_id
 	var player_is_home: bool = (h_id == "home")
 	var player_sets_v: int = h_sets if player_is_home else a_sets
@@ -758,6 +767,43 @@ func apply_event_choice(state: Dictionary, event_data: Dictionary, choice_index:
 	if effects.has("stamina_delta") and target_pid != "":
 		var tp3: Dictionary = players[target_pid] as Dictionary
 		tp3["stamina"] = clampf(float(tp3.get("stamina", 100.0)) + float(effects["stamina_delta"]), 40.0, 100.0)
+
+	# 누락됐던 이벤트 효과 반영: target_stat_mult / injury_risk / bench_foc_delta / young_clt_delta / shake_relief
+	if effects.has("target_stat_mult") and target_pid != "":
+		var tp_m: Dictionary = players[target_pid] as Dictionary
+		var st_m: Dictionary = tp_m.get("stats", {}) as Dictionary
+		var mult_v: float = float(effects["target_stat_mult"])
+		if mult_v > 0.0 and mult_v < 1.0:
+			var penalty_pts: int = maxi(1, roundi((1.0 - mult_v) * 18.0))
+			for mk in ["pwr", "jmp", "spd"]:
+				st_m[mk] = clampi(int(st_m.get(mk, 70)) - penalty_pts, 30, 99)
+	if effects.has("injury_risk") and target_pid != "":
+		var risk_v: float = float(effects["injury_risk"])
+		if risk_v > 0.0 and randf() < risk_v and get_available_roster_count(state) >= MIN_ROSTER_FOR_INJURY_EVENT:
+			var tp_ir: Dictionary = players[target_pid] as Dictionary
+			tp_ir["unavailable_matches"] = int(tp_ir.get("unavailable_matches", 0)) + 1
+	if effects.has("bench_stat_key") or effects.has("bench_foc_delta"):
+		var b_key: String = str(effects.get("bench_stat_key", "foc"))
+		var b_delta: int = int(effects.get("bench_foc_delta", effects.get("bench_stat_delta", 0)))
+		var bench_ids_ev: Array = roster.get("bench_ids", []) as Array
+		for bid_var in bench_ids_ev:
+			var bid: String = str(bid_var)
+			if players.has(bid):
+				var bp: Dictionary = players[bid] as Dictionary
+				var bst: Dictionary = bp.get("stats", {}) as Dictionary
+				bst[b_key] = clampi(int(bst.get(b_key, 70)) + b_delta, 30, 99)
+	if effects.has("young_clt_delta"):
+		var yc_d: int = int(effects["young_clt_delta"])
+		for pid_yc in players.keys():
+			var yp_c: Dictionary = players[pid_yc] as Dictionary
+			if int(yp_c.get("age", 25)) <= 23:
+				var yst_c: Dictionary = yp_c.get("stats", {}) as Dictionary
+				yst_c["clt"] = clampi(int(yst_c.get("clt", 70)) + yc_d, 30, 99)
+	if bool(effects.get("shake_relief", false)):
+		for pid_sr in players.keys():
+			var sp_r: Dictionary = players[pid_sr] as Dictionary
+			var sst_r: Dictionary = sp_r.get("stats", {}) as Dictionary
+			sst_r["cmp"] = clampi(int(sst_r.get("cmp", 70)) + 2, 30, 99)
 
 	var news_tpl: String = str(choice.get("news_template", ""))
 	if news_tpl != "":
@@ -1168,11 +1214,7 @@ func resolve_remaining_playoffs(state: Dictionary) -> Dictionary:
 
 
 func _calc_player_ovr(p: Dictionary) -> float:
-	var st: Dictionary = p.get("stats", {}) as Dictionary
-	var sum_v: float = 0.0
-	for sk in ["pwr", "rcv", "set", "blk", "srv", "spd"]:
-		sum_v += float(st.get(sk, 70))
-	return sum_v / 6.0
+	return GrowthSystem.calc_ovr_float(p)
 
 
 ## 시즌 종료 보너스: 플레이오프 진출 구단 전원 playoff, 우승 구단 champion 추가.
@@ -1408,11 +1450,13 @@ func start_next_season(state: Dictionary) -> Dictionary:
 
 	var club_ids: Array[String] = []
 	var new_standings: Array[Dictionary] = []
+	var ai_clubs_ref: Dictionary = league.get("ai_clubs", {}) as Dictionary
 	var clubs_list: Array[Dictionary] = _get_clubs_list()
 	var player_club_name: String = str((state.get("club_status", {}) as Dictionary).get("club_name", "와일드카드 VC"))
 	for c_dict in clubs_list:
 		var cid: String = str(c_dict.get("id", ""))
-		var cname: String = player_club_name if cid == "home" else str(c_dict.get("name", cid))
+		var ai_entry: Dictionary = ai_clubs_ref.get(cid, {}) as Dictionary
+		var cname: String = player_club_name if cid == "home" else str(ai_entry.get("name", c_dict.get("name", cid)))
 		club_ids.append(cid)
 		new_standings.append({
 			"club_id": cid,

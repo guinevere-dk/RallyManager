@@ -2101,6 +2101,19 @@ func _record_career_match_result_and_exit(player_sets: int, opp_sets: int, playe
 	)
 	var mvp_p: Dictionary = box_home[0] if (player_won and not box_home.is_empty()) else (best_away if not best_away.is_empty() else (box_home[0] if not box_home.is_empty() else {}))
 
+	# 실전 경기 후 선수 체력(stamina)을 로스터에 반영 (소프트락 방지: 최저 55.0)
+	var st_cur: Dictionary = gs.get("current_state") as Dictionary
+	var r_cur: Dictionary = st_cur.get("roster_management", {}) as Dictionary
+	var p_cur: Dictionary = r_cur.get("players", {}) as Dictionary
+	for pid_st_var in p_cur.keys():
+		var pid_st: String = str(pid_st_var)
+		if director.engine.players_db.has(pid_st):
+			var p_dst: Dictionary = p_cur[pid_st_var] as Dictionary
+			var p_src: Dictionary = director.engine.players_db[pid_st] as Dictionary
+			if p_src.has("stamina"):
+				p_dst["stamina"] = clampf(float(p_src.get("stamina", p_dst.get("stamina", 100.0))), 55.0, 100.0)
+				p_cur[pid_st_var] = p_dst
+
 	gs.set("last_match_result", {
 		"ok": true,
 		"round": int(gs.call("get_week")),

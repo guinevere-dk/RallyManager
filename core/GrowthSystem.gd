@@ -72,13 +72,37 @@ static func ensure_growth(p: Dictionary) -> Dictionary:
 	return g
 
 
-static func calc_ovr(p: Dictionary) -> int:
-	# 기존 코드(SeasonSimulator/NewsService)와 동일: 6개 스탯 평균
+# 포지션별 OVR 가중치 (합 100) — 리베로/세터 등 비공격 포지션 왜곡 방지
+const OVR_WEIGHTS: Dictionary = {
+	"OH": {"pwr": 25, "tec": 14, "rcv": 18, "dig": 10, "jmp": 10, "spd": 8, "srv": 8, "blk": 7},
+	"OP": {"pwr": 28, "srv": 14, "blk": 12, "jmp": 14, "tec": 14, "spd": 10, "dig": 8},
+	"MB": {"blk": 30, "jmp": 18, "pwr": 16, "spd": 12, "srv": 10, "tec": 8, "cmp": 6},
+	"S": {"set": 34, "vis": 22, "dig": 10, "srv": 10, "cmp": 10, "spd": 8, "blk": 6},
+	"L": {"rcv": 34, "dig": 30, "spd": 16, "cmp": 12, "vis": 8},
+}
+
+
+static func calc_ovr_float(p: Dictionary) -> float:
 	var st: Dictionary = p.get("stats", {}) as Dictionary
-	var sum_v: float = 0.0
-	for sk in ["pwr", "rcv", "set", "blk", "srv", "spd"]:
-		sum_v += float(st.get(sk, 70))
-	return roundi(sum_v / 6.0)
+	var pos_key: String = str(p.get("pos", "OH"))
+	var weights: Dictionary = OVR_WEIGHTS.get(pos_key, {}) as Dictionary
+	if weights.is_empty():
+		var sum_fallback: float = 0.0
+		for sk in ["pwr", "rcv", "set", "blk", "srv", "spd"]:
+			sum_fallback += float(st.get(sk, 70))
+		return sum_fallback / 6.0
+	var weighted_sum: float = 0.0
+	var weight_total: float = 0.0
+	for sk_var in weights.keys():
+		var sk: String = str(sk_var)
+		var w: float = float(weights[sk_var])
+		weighted_sum += float(st.get(sk, 68)) * w
+		weight_total += w
+	return weighted_sum / maxf(1.0, weight_total)
+
+
+static func calc_ovr(p: Dictionary) -> int:
+	return roundi(calc_ovr_float(p))
 
 
 static func age_multiplier(age: int) -> float:

@@ -150,8 +150,9 @@ func _init() -> void:
 		spd_r.add_child(btn)
 		_speed_btns[v_pick] = btn
 
-	# 4. 언어 설정 (KR / EN)
+	# 4. 언어 설정 (KR / EN) — EN 번역 완료 전까지 숨김
 	var lang_card: PanelContainer = _make_row_card(root_v)
+	lang_card.visible = LocaleManager.EN_ENABLED
 	var lang_r: HBoxContainer = HBoxContainer.new()
 	lang_r.add_theme_constant_override("separation", 6)
 	lang_card.add_child(lang_r)

@@ -297,7 +297,6 @@ func _on_start_next_season_pressed() -> void:
 		return
 	var state: Dictionary = gs.get("current_state") as Dictionary
 	var sim: SeasonSimulator = gs.get("simulator") as SeasonSimulator
-	sim.run_offseason_events(state, 3)
 	sim.start_next_season(state)
 	gs.set("active_draft_state", {})
 	gs.call("save_current")

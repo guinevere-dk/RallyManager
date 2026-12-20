@@ -43,10 +43,15 @@ const TEXTS: Dictionary = {
 	"mv_sub": {"ko": "교체", "en": "SUB"}
 }
 
+const EN_ENABLED: bool = false  # EN 번역 완성 전까지 비활성화 (출시 후 재개방 예정)
+
 var locale: String = "ko"
 
 
 func _ready() -> void:
+	if not EN_ENABLED:
+		locale = "ko"
+		return
 	var gs: Object = get_node_or_null("/root/GameState")
 	if gs != null:
 		var us: Dictionary = gs.get("user_settings") as Dictionary
@@ -55,7 +60,7 @@ func _ready() -> void:
 
 
 func set_locale(new_loc: String, persist: bool = true) -> void:
-	var norm: String = "en" if new_loc == "en" else "ko"
+	var norm: String = ("en" if new_loc == "en" else "ko") if EN_ENABLED else "ko"
 	if locale == norm and not persist:
 		return
 	locale = norm
