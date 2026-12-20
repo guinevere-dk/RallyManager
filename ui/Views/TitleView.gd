@@ -195,7 +195,7 @@ func _build_ui() -> void:
 	util_row.add_child(_btn_lang)
 
 	var ver_lbl: Label = Label.new()
-	ver_lbl.text = "v1.1.13"
+	ver_lbl.text = "v1.1.14"
 	ver_lbl.position = Vector2(540, 8)
 	ver_lbl.size = Vector2(88, 16)
 	ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -627,9 +627,10 @@ func _build_account_ui(stage: Control) -> void:
 	_account_menu.id_pressed.connect(_on_account_menu_id)
 	stage.add_child(_account_menu)
 
-	_account_toast.position = Vector2(8, 34)
-	_account_toast.size = Vector2(320, 16)
-	_account_toast.add_theme_font_size_override("font_size", 8)
+	_account_toast.position = Vector2(8, 33)
+	_account_toast.size = Vector2(174, 34)
+	_account_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_account_toast.add_theme_font_size_override("font_size", 7)
 	_account_toast.add_theme_color_override("font_color", Color("#1B2A4A"))
 	stage.add_child(_account_toast)
 	_refresh_account_button()
@@ -660,11 +661,11 @@ func _on_account_menu_id(id: int) -> void:
 			var res: Dictionary = AuthManager.login_google(func(ok: bool, _pid: String) -> void:
 				if not is_inside_tree():
 					return
-				_account_toast.text = ("Google 로그인 완료 · %s" % AuthManager.display_name()) if ok else "Google 로그인 실패 (Play 게임즈 계정/테스터 확인)"
+				_account_toast.text = ("Google 로그인 완료 · %s" % AuthManager.display_name()) if ok else ("Google 로그인 실패\n(%s)" % AuthManager.last_debug_info())
 				_refresh_account_button()
 			)
 			if not bool(res.get("ok", false)):
-				_account_toast.text = "Google 로그인 준비 중 (Play Games 연동 필요) · 게스트로 시작하세요"
+				_account_toast.text = "Play Games 미연결 (%s)\n게스트로 시작 가능" % str(res.get("debug", AuthManager.last_debug_info()))
 			else:
 				_account_toast.text = "Google 로그인 중..."
 		1:

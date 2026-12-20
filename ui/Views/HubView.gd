@@ -963,12 +963,12 @@ func _on_account_menu_id(id: int) -> void:
 			var res: Dictionary = AuthManager.login_google(func(ok: bool, _pid: String) -> void:
 				if not is_inside_tree():
 					return
-				_toast_label.text = ("Google 로그인 완료 · %s" % AuthManager.display_name()) if ok else "Google 로그인 실패 (Play 게임즈 계정/테스터 확인)"
+				_toast_label.text = ("Google 로그인 완료 · %s" % AuthManager.display_name()) if ok else ("Google 로그인 실패 (%s)" % AuthManager.last_debug_info())
 				_toast_label.visible = true
 				_refresh_account_button()
 			)
 			if not bool(res.get("ok", false)):
-				_toast_label.text = "Android Play 게임즈 빌드에서 Google 로그인이 활성화됩니다"
+				_toast_label.text = "Play Games 미연결 (%s)" % str(res.get("debug", AuthManager.last_debug_info()))
 				_toast_label.visible = true
 		1:
 			AuthManager.login_guest()

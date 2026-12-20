@@ -57,7 +57,14 @@ class PlayGamesAndroidExportPlugin extends EditorExportPlugin:
 	func _get_android_manifest_application_element_contents(platform: EditorExportPlatform, _debug: bool) -> String:
 		if not _supports_platform(platform):
 			return ""
-		return "<meta-data android:name=\"com.google.android.gms.games.APP_ID\" android:value=\"@string/game_services_project_id\"/>"
+		return (
+			"<meta-data android:name=\"com.google.android.gms.games.APP_ID\" android:value=\"@string/game_services_project_id\"/>\n"
+			+ "<activity android:name=\"com.google.android.gms.games.internal.v2.resolution.GamesResolutionActivity\" "
+			+ "android:exported=\"false\" android:screenOrientation=\"landscape\" "
+			+ "android:configChanges=\"keyboard|keyboardHidden|screenLayout|screenSize|orientation\" "
+			+ "android:theme=\"@style/Theme.Games.Transparent\" "
+			+ "tools:replace=\"android:screenOrientation\"/>"
+		)
 
 	func _get_name() -> String:
 		return _plugin_name

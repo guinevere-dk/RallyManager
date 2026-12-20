@@ -32,8 +32,9 @@ const _PGS_SINGLETONS: Array[String] = [
 static var _state: Dictionary = {}
 static var _loaded: bool = false
 static var _pgs: Object = null
-static var _pgs_checked: bool = false
 static var _pgs_signals_connected: bool = false
+static var _pgs_singleton_name: String = ""
+static var _last_error: String = ""
 static var _pending_google: bool = false
 static var _awaiting_profile: bool = false
 static var _pending_callback: Callable = Callable()
@@ -135,16 +136,29 @@ static func login_guest() -> Dictionary:
 
 
 static func _find_pgs() -> Object:
-	if _pgs_checked:
+	if _pgs != null:
 		return _pgs
-	_pgs_checked = true
 	for sname in _PGS_SINGLETONS:
 		if Engine.has_singleton(sname):
 			_pgs = Engine.get_singleton(sname)
-			if _pgs != null and _pgs.has_method("initialize"):
-				_pgs.call("initialize")
-			break
+			if _pgs != null:
+				_pgs_singleton_name = sname
+				_last_error = ""
+				if _pgs.has_method("initialize"):
+					_pgs.call("initialize")
+				break
+	if _pgs == null:
+		_last_error = "singleton_not_found"
 	return _pgs
+
+
+static func last_debug_info() -> String:
+	var has_pgs: bool = (_find_pgs() != null)
+	if has_pgs:
+		var has_signin: bool = _pgs.has_method("signIn")
+		var has_auth: bool = _pgs.has_signal("userAuthenticated")
+		return "pgs=%s signin=%s sig=%s err=%s" % [_pgs_singleton_name, str(has_signin), str(has_auth), _last_error]
+	return "pgs=none os=%s err=%s" % [OS.get_name(), _last_error]
 
 
 static func google_available() -> bool:
@@ -174,7 +188,8 @@ static func login_google(on_result: Callable = Callable()) -> Dictionary:
 	_ensure_loaded()
 	var pgs: Object = _find_pgs()
 	if pgs == null:
-		return {"ok": false, "reason": "plugin_missing"}
+		_last_error = "plugin_missing"
+		return {"ok": false, "reason": "plugin_missing", "debug": last_debug_info()}
 	if _pending_google:
 		_pending_callback = on_result
 		return {"ok": true, "pending": true}
@@ -191,7 +206,8 @@ static func login_google(on_result: Callable = Callable()) -> Dictionary:
 	else:
 		_pending_google = false
 		_pending_callback = Callable()
-		return {"ok": false, "reason": "plugin_no_signin_method"}
+		_last_error = "plugin_no_signin_method"
+		return {"ok": false, "reason": "plugin_no_signin_method", "debug": last_debug_info()}
 	return {"ok": true, "pending": true}
 
 
@@ -224,6 +240,7 @@ static func _finish_pending(ok: bool, pid: String) -> void:
 
 static func _on_pgs_auth(authenticated: bool) -> void:
 	if not authenticated:
+		_last_error = "userAuthenticated=false"
 		_finish_pending(false, "")
 		return
 	var pgs: Object = _find_pgs()
