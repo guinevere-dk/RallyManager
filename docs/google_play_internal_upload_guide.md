@@ -1,6 +1,6 @@
-# RallyManager Google Play 내부 테스트 빌드 및 자동 업로드 가이드
+# RallyManager Git 커밋·푸시 및 Google Play 내부 테스트 업로드 가이드
 
-이 문서는 **RallyManager (`com.dksoft.rallymanager`)**의 Android 릴리스 AAB(`.aab`) 빌드부터 Google Play Console **내부 테스트(`internal`) 트랙** API 업로드까지의 전체 절차를 정리한 가이드입니다.
+이 문서는 **RallyManager (`com.dksoft.rallymanager`)**의 **GitHub 커밋·푸시** 절차와 Android 릴리스 AAB(`.aab`) 빌드 → Google Play Console **내부 테스트(`internal`) 트랙** API 업로드 전체 절차를 정리한 가이드입니다.
 
 ---
 
@@ -10,6 +10,7 @@
 > **보안 주의:** 아래 키스토어 정보와 서비스 계정 JSON 파일은 개인키/비밀번호가 포함된 민감 자산입니다. **절대로 Git 저장소(`PixelVolleyballManager`)에 복사하거나 커밋하지 마세요.**
 
 ### 필수 도구
+- **Git CLI (중요 — 기본 PATH 미등록):** `C:\Program Files\flutter\bin\mingit\cmd\git.exe`
 - **Godot Engine 4.x (콘솔 CLI):** `%LOCALAPPDATA%\Microsoft\WinGet\Links\godot_console.exe`
 - **Python 3 + Google API 라이브러리:**
   ```powershell
@@ -137,9 +138,39 @@ print(f"COMMITTED versionCode={version_code} result={json.dumps(result)}")
 
 ---
 
-## 5. Git 반영 및 주의사항
+## 5. GitHub 커밋 & 푸시 가이드 (`origin/main`)
 
-- `build/`, `*.aab`, `*.apk`, `*.keystore`는 `.gitignore`에 의해 제외되어 있으므로 소스 코드·버전 변경분(`export_presets.cfg`, UI/스크립트 등)만 커밋/푸시합니다.
+> [!IMPORTANT]
+> **이 PC에서는 기본 PowerShell `PATH`에 `git`이 없습니다.** `git`만 입력하면 `CommandNotFoundException`이 발생하므로 반드시 전체 경로(`C:\Program Files\flutter\bin\mingit\cmd\git.exe`)로 실행하세요.
+
+### 저장소 정보
+- **원격 저장소(`origin`):** `https://github.com/guinevere-dk/RallyManager.git`
+- **기본 브랜치:** `main`
+
+### 표준 커밋·푸시 명령 (PowerShell)
+```powershell
+$git = "C:\Program Files\flutter\bin\mingit\cmd\git.exe"
+
+# 1) 현재 변경 상태 확인 (추적되지 않은 *.uid 파일이나 임시 파일 확인)
+& $git status -s
+
+# 2) 수정/추가한 대상 파일만 명시적으로 스테이징 (git add -A 사용 금지!)
+& $git add export_presets.cfg ui/Views/TitleView.gd docs/google_play_internal_upload_guide.md
+
+# 3) 커밋 및 원격 main 브랜치 푸시
+& $git commit -m "chore(release): bump version to v1.1.18 (vc19)"
+& $git push origin main
+
+# 4) 최신 커밋 해시 확인
+& $git rev-parse --short HEAD
+```
+
+### 커밋 전 필수 체크리스트
+- **커밋 가능:** `core/`, `ui/`, `tests/`, `docs/`, `data/`, `assets/`, `export_presets.cfg`, `project.godot`
+- **절대 커밋 금지:**
+  - `build/`, `*.aab`, `*.apk`, `*.idsig`, `*.keystore`, `*.jks`
+  - `rallymanager_upload_info.txt`, `verory-play-release-uploader.json` 등 인증·키스토어 파일
+  - Godot가 자동 생성한 미추적 `*.gd.uid` 임시 파일 (`git add -A` 대신 대상 파일만 지정해 방지)
 - Play Console 초기 세팅(인앱 상품 `rally_manager_full` 및 라이선스 테스터 등록)은 [play_console_internal_test_guide.md](play_console_internal_test_guide.md)를 참고하세요.
 
 ---
@@ -148,6 +179,8 @@ print(f"COMMITTED versionCode={version_code} result={json.dumps(result)}")
 
 | 증상 / 오류 | 원인 | 해결 방법 |
 | :--- | :--- | :--- |
+| `'git' 용어가 cmdlet, 함수... 이름으로 인식되지 않습니다` | 기본 `PATH`에 Git 미포함 | `$git = "C:\Program Files\flutter\bin\mingit\cmd\git.exe"` 지정 후 `& $git ...` 실행 |
+| `! [rejected] main -> main (non-fast-forward)` | 원격 `origin/main`에 새 커밋 존재 | `& $git pull --rebase origin main` 후 다시 `& $git push origin main` |
 | `코드 서명: 릴리스 키스토어를 찾을 수 없어...` | `GODOT_ANDROID_KEYSTORE_RELEASE_*` 환경변수 미설정 | 3단계의 환경변수 로드 블록을 먼저 실행한 뒤 `--export-release` 실행 |
 | `HTTP 403` (권한 부족) | 서비스 계정에 앱 접근 권한 없음 | Play Console → **사용자 및 권한** → 서비스 계정에 `com.dksoft.rallymanager` 출시 권한 부여 |
 | `APK/Bundle versionCode has already been used` | 이미 업로드된 `versionCode`와 중복 | `export_presets.cfg`의 `version/code`를 +1 올린 뒤 AAB 재빌드 |
