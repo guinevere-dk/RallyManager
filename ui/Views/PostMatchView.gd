@@ -33,15 +33,9 @@ var _news_quote_lbl: Label = Label.new()
 var _ai_matches_lbl: Label = Label.new()
 var _next_btn: Button = Button.new()
 
-# Step 1: 경기 직후 기자회견 모달
-var _press_modal: PanelContainer = PanelContainer.new()
-var _press_step_lbl: Label = Label.new()
-var _press_reporter_lbl: Label = Label.new()
-var _press_question_lbl: Label = Label.new()
-var _press_choices_vbox: VBoxContainer = VBoxContainer.new()
-var _press_feedback_lbl: Label = Label.new()
-var _press_skip_btn: Button = Button.new()
-var _press_mgr_portrait: SdPortrait = null
+# Step 1: FM 스타일 16-bit 프레스룸 기자회견 오버레이
+const PressRoomOverlayScript := preload("res://ui/Views/PressRoomOverlay.gd")
+var _press_room: Control = null
 var _press_reopen_btn: Button = Button.new()
 
 # Step 3: 경기 후 팀 이벤트 모달
@@ -64,6 +58,8 @@ var _analysis_data: Dictionary = {}
 var _press_data: Dictionary = {}
 var _press_q_idx: int = 0
 var _press_quotes: Array[String] = []
+var _press_tones: Array[String] = []
+var _press_tone_labels: Array[String] = []
 var _press_feedbacks: Array[String] = []
 var _pending_post_event: Dictionary = {}
 var _event_diorama: EventDioramaCanvas = EventDioramaCanvas.new(78.0)
@@ -527,105 +523,14 @@ func _build_ui() -> void:
 	_confetti.z_index = 60
 	stage.add_child(_confetti)
 
-	# ── Step 1: 경기 직후 공식 기자회견 모달 (z_index = 72) ──
-	_press_modal.set_anchors_preset(Control.PRESET_CENTER)
-	_press_modal.offset_left = -260.0
-	_press_modal.offset_right = 260.0
-	_press_modal.offset_top = -136.0
-	_press_modal.offset_bottom = 136.0
-	_press_modal.visible = false
-	_press_modal.z_index = 72
-	_press_modal.mouse_filter = Control.MOUSE_FILTER_STOP
-	_press_modal.add_theme_stylebox_override("panel", ThemePreset.make_flush_modal_style(Color("#F8FAFC"), Color("#1E3A5F")))
-	ThemePreset.attach_modal_dimmer(_press_modal, 0.78)
-	stage.add_child(_press_modal)
-
-	var p_root: VBoxContainer = VBoxContainer.new()
-	p_root.add_theme_constant_override("separation", 0)
-	_press_modal.add_child(p_root)
-
-	var p_hdr: PanelContainer = PanelContainer.new()
-	p_hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#F97316"), true))
-	p_root.add_child(p_hdr)
-
-	var p_hdr_row: HBoxContainer = HBoxContainer.new()
-	p_hdr_row.add_theme_constant_override("separation", 6)
-	p_hdr.add_child(p_hdr_row)
-
-	var p_live_lbl: Label = Label.new()
-	p_live_lbl.text = "LIVE PRESS CONFERENCE // 경기 후 공식 기자회견"
-	p_live_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ThemePreset.apply_font_token(p_live_lbl, "heading", 10)
-	p_live_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
-	p_hdr_row.add_child(p_live_lbl)
-
-	_press_step_lbl.text = "Q 1 / 2"
-	ThemePreset.apply_font_token(_press_step_lbl, "stat", 9)
-	_press_step_lbl.add_theme_color_override("font_color", Color("#FACC15"))
-	p_hdr_row.add_child(_press_step_lbl)
-
-	_press_skip_btn.text = "건너뛰기"
-	InputHandler.ensure_touch_target(_press_skip_btn, 66.0, 22.0)
-	_press_skip_btn.add_theme_font_override("font", _font_bold)
-	_press_skip_btn.add_theme_font_size_override("font_size", 8)
-	ThemePreset.apply_header_button_theme(_press_skip_btn, preset, false)
-	_press_skip_btn.pressed.connect(_skip_press_conference)
-	p_hdr_row.add_child(_press_skip_btn)
-
-	var p_body_m: MarginContainer = MarginContainer.new()
-	p_body_m.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	p_body_m.add_theme_constant_override("margin_left", 12)
-	p_body_m.add_theme_constant_override("margin_right", 12)
-	p_body_m.add_theme_constant_override("margin_top", 8)
-	p_body_m.add_theme_constant_override("margin_bottom", 10)
-	p_root.add_child(p_body_m)
-
-	var pv: VBoxContainer = VBoxContainer.new()
-	pv.add_theme_constant_override("separation", 6)
-	p_body_m.add_child(pv)
-
-	# 기자회견 질문 스테이지 카드 (감독 SD 초상화 + 기자 질문)
-	var q_stage: PanelContainer = PanelContainer.new()
-	var qs_sb: StyleBoxFlat = ThemePreset.make_subcard_style(false, Color("#FFFFFF"), Color("#CBD5E1"))
-	qs_sb.content_margin_left = 8.0
-	qs_sb.content_margin_right = 8.0
-	qs_sb.content_margin_top = 6.0
-	qs_sb.content_margin_bottom = 6.0
-	q_stage.add_theme_stylebox_override("panel", qs_sb)
-	pv.add_child(q_stage)
-
-	var q_row: HBoxContainer = HBoxContainer.new()
-	q_row.add_theme_constant_override("separation", 8)
-	q_stage.add_child(q_row)
-
-	_press_mgr_portrait = SdPortrait.new(44.0)
-	_press_mgr_portrait.clickable = false
-	_press_mgr_portrait.configure_coach({"id": "team_manager", "name": "감독"}, "head")
-	q_row.add_child(_press_mgr_portrait)
-
-	var q_text_v: VBoxContainer = VBoxContainer.new()
-	q_text_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	q_text_v.add_theme_constant_override("separation", 3)
-	q_row.add_child(q_text_v)
-
-	_press_reporter_lbl.text = "박지훈 배구전문기자 · RALLY SPORTS DAILY"
-	ThemePreset.apply_font_token(_press_reporter_lbl, "caption", 8)
-	_press_reporter_lbl.add_theme_color_override("font_color", Color("#C2410C"))
-	q_text_v.add_child(_press_reporter_lbl)
-
-	_press_question_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ThemePreset.apply_font_token(_press_question_lbl, "heading", 9)
-	_press_question_lbl.add_theme_color_override("font_color", Color("#0F172A"))
-	q_text_v.add_child(_press_question_lbl)
-
-	_press_feedback_lbl.visible = false
-	ThemePreset.apply_font_token(_press_feedback_lbl, "section", 8)
-	_press_feedback_lbl.add_theme_color_override("font_color", Color("#15803D"))
-	pv.add_child(_press_feedback_lbl)
-
-	_press_choices_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_press_choices_vbox.add_theme_constant_override("separation", 5)
-	pv.add_child(_press_choices_vbox)
+	# ── Step 1: FM 스타일 16-bit 프레스룸 기자회견 (z_index = 72) ──
+	_press_room = PressRoomOverlayScript.new()
+	_press_room.visible = false
+	_press_room.z_index = 72
+	_press_room.choice_selected.connect(_on_press_choice_selected)
+	_press_room.skip_requested.connect(_skip_press_conference)
+	_press_room.feedback_finished.connect(_advance_press_after_feedback)
+	stage.add_child(_press_room)
 
 	# ── 경기 후 팀 이벤트 모달 (Step 3, 기자회견 종료 후 표시) ──
 	_event_modal.set_anchors_preset(Control.PRESET_CENTER)
@@ -922,8 +827,10 @@ func _render_newspaper_column(state: Dictionary, last_res: Dictionary) -> void:
 
 	var quote_str: String = str(post_article.get("director_quote", last_res.get("director_quote", "")))
 	if quote_str != "":
+		var qt_lbl: String = str(post_article.get("director_tone_label", last_res.get("director_tone_label", "")))
+		var q_head: String = ("■ 감독 [%s] 기자회견 발언" % qt_lbl) if qt_lbl != "" else "■ 감독 기자회견 발언"
 		_news_quote_box.visible = true
-		_news_quote_lbl.text = "■ 감독 기자회견 발언\n\"%s\"" % quote_str
+		_news_quote_lbl.text = "%s\n\"%s\"" % [q_head, quote_str]
 	else:
 		_news_quote_box.visible = false
 
@@ -957,9 +864,13 @@ func _open_press_conference() -> void:
 		return
 	_press_q_idx = 0
 	_press_quotes.clear()
+	_press_tones.clear()
+	_press_tone_labels.clear()
 	_press_feedbacks.clear()
-	_press_feedback_lbl.visible = false
-	_press_modal.visible = true
+	var gs: Object = get_node_or_null("/root/GameState")
+	var st: Dictionary = (gs.get("current_state") as Dictionary) if gs != null else {}
+	if _press_room != null:
+		_press_room.open_conference(st)
 	_next_btn.disabled = true
 	_render_press_question()
 
@@ -970,24 +881,8 @@ func _render_press_question() -> void:
 		_finish_press_conference(true)
 		return
 	var q: Dictionary = qs[_press_q_idx] as Dictionary
-	_press_step_lbl.text = "Q %d / %d" % [_press_q_idx + 1, qs.size()]
-	_press_reporter_lbl.text = str(q.get("reporter", "스포츠부 기자"))
-	_press_question_lbl.text = str(q.get("question", ""))
-
-	ThemePreset.clear_children(_press_choices_vbox)
-	var choices: Array = q.get("choices", []) as Array
-	for i in range(choices.size()):
-		var ch: Dictionary = choices[i] as Dictionary
-		var btn: Button = Button.new()
-		btn.text = str(ch.get("label", "답변"))
-		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		InputHandler.ensure_touch_target(btn, 476.0, 28.0)
-		btn.add_theme_font_override("font", _font_bold)
-		btn.add_theme_font_size_override("font_size", 8)
-		ThemePreset.apply_button_theme(btn, preset, i == 0, true, false)
-		var picked: Dictionary = ch
-		btn.pressed.connect(func() -> void: _on_press_choice_selected(picked))
-		_press_choices_vbox.add_child(btn)
+	if _press_room != null:
+		_press_room.show_question(q, _press_q_idx, qs.size())
 
 
 func _on_press_choice_selected(choice: Dictionary) -> void:
@@ -999,15 +894,23 @@ func _on_press_choice_selected(choice: Dictionary) -> void:
 		return
 	var state: Dictionary = gs.get("current_state") as Dictionary
 	var res: Dictionary = NewsService.apply_press_conference_choice(state, choice)
-	var fb: String = str(res.get("feedback", ""))
 	var q_txt: String = str(res.get("quote", ""))
+	var fb: String = str(res.get("feedback", ""))
+	var tone_k: String = str(res.get("tone", ""))
+	var tone_l: String = str(res.get("tone_label", ""))
 	if q_txt != "":
 		_press_quotes.append(q_txt)
+		_press_tones.append(tone_k)
+		_press_tone_labels.append(tone_l)
 	if fb != "":
 		_press_feedbacks.append(fb)
-		_press_feedback_lbl.text = "✓ 직전 답변 반영: %s" % fb
-		_press_feedback_lbl.visible = true
+	if _press_room != null:
+		_press_room.show_answer_feedback(res)
+	else:
+		_advance_press_after_feedback()
 
+
+func _advance_press_after_feedback() -> void:
 	_press_q_idx += 1
 	var qs: Array = _press_data.get("questions", []) as Array
 	if _press_q_idx >= qs.size():
@@ -1024,7 +927,8 @@ func _skip_press_conference() -> void:
 
 
 func _finish_press_conference(answered_any: bool) -> void:
-	_press_modal.visible = false
+	if _press_room != null:
+		_press_room.visible = false
 	_next_btn.disabled = _event_modal.visible
 	var gs: Object = get_node_or_null("/root/GameState")
 	if gs != null:
@@ -1033,9 +937,13 @@ func _finish_press_conference(answered_any: bool) -> void:
 		_last_match_res["press_answered"] = answered_any
 		if not _press_quotes.is_empty():
 			var final_quote: String = _press_quotes[0]
+			var final_tone: String = _press_tones[0] if not _press_tones.is_empty() else ""
+			var final_tone_lbl: String = _press_tone_labels[0] if not _press_tone_labels.is_empty() else ""
 			var joined_fb: String = " / ".join(_press_feedbacks)
 			_last_match_res["director_quote"] = final_quote
-			NewsService.set_postmatch_director_quote(state, _last_match_res, final_quote, joined_fb)
+			_last_match_res["director_tone"] = final_tone
+			_last_match_res["director_tone_label"] = final_tone_lbl
+			NewsService.set_postmatch_director_quote(state, _last_match_res, final_quote, joined_fb, final_tone, final_tone_lbl)
 		gs.set("last_match_result", _last_match_res)
 		gs.call("save_current")
 		_render_analysis_and_finance(state)
@@ -1075,7 +983,7 @@ func _show_post_event_modal(evt: Dictionary) -> void:
 			sim.apply_event_choice(state, evt, c_idx)
 			gs.call("save_current")
 			_event_modal.visible = false
-			_next_btn.disabled = _press_modal.visible
+			_next_btn.disabled = _press_room != null and _press_room.visible
 			_render_analysis_and_finance(state)
 		)
 		_event_choices_vbox.add_child(btn)
@@ -1085,7 +993,7 @@ func _show_post_event_modal(evt: Dictionary) -> void:
 
 
 func _on_next_week_pressed() -> void:
-	if _press_modal.visible or _event_modal.visible:
+	if (_press_room != null and _press_room.visible) or _event_modal.visible:
 		return
 	var gs: Object = get_node_or_null("/root/GameState")
 	if gs == null:

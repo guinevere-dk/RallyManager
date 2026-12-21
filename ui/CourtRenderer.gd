@@ -222,6 +222,8 @@ var _disp_home_sets: int = 0
 var _disp_away_sets: int = 0
 var _disp_set_num: int = 1
 var _rally_hit_count: int = 0
+var _score_flash_team: String = ""
+var _score_flash_timer: float = 0.0
 
 
 func sync_scoreboard(h_sc: int, a_sc: int, h_sets: int, a_sets: int, set_n: int) -> void:
@@ -644,6 +646,11 @@ func _process(delta: float) -> void:
 		return
 	if playback_speed <= 0.0:
 		return
+
+	if _score_flash_timer > 0.0:
+		_score_flash_timer = maxf(0.0, _score_flash_timer - delta)
+		if _score_flash_timer <= 0.0:
+			_score_flash_team = ""
 
 	if _celebration_timer > 0.0:
 		_celebration_timer = maxf(0.0, _celebration_timer - delta)
@@ -1127,6 +1134,8 @@ func _on_rally_scored(winner_team: String, h: int, a: int, reason: String) -> vo
 		return
 	_disp_home_score = h
 	_disp_away_score = a
+	_score_flash_team = winner_team
+	_score_flash_timer = 0.65
 	if engine != null:
 		_disp_home_sets = engine.home_sets
 		_disp_away_sets = engine.away_sets
@@ -1858,6 +1867,8 @@ func _play_beat(beat: Dictionary) -> void:
 		var a: int = int(beat.get("away_score", 0))
 		_disp_home_score = h
 		_disp_away_score = a
+		_score_flash_team = winner_team
+		_score_flash_timer = 0.65
 		if engine != null:
 			_disp_home_sets = engine.home_sets
 			_disp_away_sets = engine.away_sets
@@ -3163,18 +3174,12 @@ func _draw_player_nameplates() -> void:
 
 
 func _draw_stadium_scoreboard() -> void:
-	# 상단 벽면 정중앙 ArenaMomentumBoard (네트 안테나에 가리지 않도록 _draw_players_and_net 이후 렌더)
-	var bw: float = 152.0
+	# [2-C] 코트 상단 중앙 도트 LED 전광판 — RALLY 카운트 제거, SET N + 현재 세트 점수(04 : 04) 선명 표기
+	# SET POINT / MATCH POINT 상황일 때만 테두리와 상단 작은 라벨을 강조
+	var bw: float = 136.0
 	var bh: float = 34.0
 	var bx: float = CENTER_X - bw * 0.5
 	var by: float = 40.0
-	# 네트가 보드 하단 안쪽으로 들어와 보이면 시인성이 떨어지므로 불투명 프레임 강조
-	var board_rect: Rect2 = Rect2(bx, by, bw, bh)
-	draw_rect(board_rect, Color("#0A1220"))
-	draw_rect(board_rect, Color("#1E1624"), false, 2.0)
-	draw_rect(Rect2(bx + 2.0, by + 2.0, bw - 4.0, 8.0), Color("#162540"))
-	draw_rect(Rect2(bx + 2.0, by + 11.0, 3.0, bh - 13.0), Color("#22B8CF"))
-	draw_rect(Rect2(bx + bw - 5.0, by + 11.0, 3.0, bh - 13.0), Color("#E04848"))
 
 	var set_n: int = _disp_set_num
 	var h_sc: int = _disp_home_score
@@ -3183,51 +3188,62 @@ func _draw_stadium_scoreboard() -> void:
 	var a_sets: int = _disp_away_sets
 	var target_pts: int = 15 if set_n >= 5 else 25
 
-	var sub_txt: String = "SET %d · LIVE MOMENTUM" % set_n
-	var main_txt: String = "RALLY ARENA"
-	var main_col: Color = Color("#4DE2F7")
-
-	var is_deuce: bool = (h_sc >= target_pts - 1 and a_sc >= target_pts - 1 and h_sc == a_sc)
 	var h_sp: bool = (h_sc >= target_pts - 1 and h_sc > a_sc)
 	var a_sp: bool = (a_sc >= target_pts - 1 and a_sc > h_sc)
-	var h_streak: int = engine.home_streak if engine != null else 0
-	var a_streak: int = engine.away_streak if engine != null else 0
+	var is_match_pt: bool = (h_sp and h_sets >= 2) or (a_sp and a_sets >= 2)
+	var is_set_pt: bool = (not is_match_pt) and (h_sp or a_sp)
 
-	if (h_sp and h_sets >= 2) or (a_sp and a_sets >= 2):
-		main_txt = "MATCH POINT!"
-		main_col = Color("#F5B731")
-		sub_txt = "%s CHANCE · SET %d" % [("HOME" if h_sp else "AWAY"), set_n]
-	elif h_sp or a_sp:
-		main_txt = "SET POINT!"
-		main_col = Color("#F9691A")
-		sub_txt = "%s CHANCE · SET %d" % [("HOME" if h_sp else "AWAY"), set_n]
-	elif is_deuce:
-		main_txt = "DEUCE!"
-		main_col = Color("#F5B731")
-		sub_txt = "2점 차 승부 · SET %d" % set_n
-	elif h_streak >= 3:
-		main_txt = "HOME +%d RUN!" % h_streak
-		main_col = Color("#4DE2F7")
-		sub_txt = "연속 득점 흐름!"
-	elif a_streak >= 3:
-		main_txt = "AWAY +%d RUN!" % a_streak
-		main_col = Color("#F26D6D")
-		sub_txt = "상대 연속 득점 주의"
-	elif _rally_hit_count >= 2:
-		main_txt = "RALLY %d" % _rally_hit_count
-		main_col = Color("#54D98C") if _rally_hit_count >= 5 else Color("#F1F5F9")
-		sub_txt = "LIVE EXCHANGE · SET %d" % set_n
-	elif h_streak == 2:
-		main_txt = "HOME +2"
-		main_col = Color("#4DE2F7")
-	elif a_streak == 2:
-		main_txt = "AWAY +2"
-		main_col = Color("#F26D6D")
+	var border_col: Color = Color("#1E1624")
+	var accent_col: Color = Color("#2B4268")
+	var top_txt: String = "SET %d" % set_n
+	var top_col: Color = Color("#94A3B8")
+	if is_match_pt:
+		border_col = Color("#F5B731")
+		accent_col = Color("#F5B731")
+		top_txt = "MATCH POINT · SET %d" % set_n
+		top_col = Color("#F5B731")
+	elif is_set_pt:
+		border_col = Color("#F9691A")
+		accent_col = Color("#F9691A")
+		top_txt = "SET POINT · SET %d" % set_n
+		top_col = Color("#FF9A4D")
 
-	var sub_w: float = font_bold.get_string_size(sub_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 6).x
-	draw_string(font_bold, Vector2(CENTER_X - sub_w * 0.5, by + 8.5), sub_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color("#94A3B8"))
-	var main_w: float = _broadcast_font.get_string_size(main_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-	draw_string(_broadcast_font, Vector2(CENTER_X - main_w * 0.5, by + 26.5), main_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, main_col)
+	var board_rect: Rect2 = Rect2(bx, by, bw, bh)
+	draw_rect(board_rect, Color("#0A1220"))
+	draw_rect(board_rect, border_col, false, 2.0)
+	draw_rect(Rect2(bx + 2.0, by + 2.0, bw - 4.0, 9.0), Color("#14223B"))
+	if not is_match_pt and not is_set_pt:
+		draw_rect(Rect2(bx + 2.0, by + 11.0, bw - 4.0, 1.0), accent_col)
+	# 좌/우 팀 컬러 사이드 도트 바
+	draw_rect(Rect2(bx + 2.0, by + 12.0, 3.0, bh - 14.0), Color("#22B8CF"))
+	draw_rect(Rect2(bx + bw - 5.0, by + 12.0, 3.0, bh - 14.0), Color("#E04848"))
+
+	# 미세 도트 LED 매트릭스 질감
+	for gy in range(int(by) + 14, int(by + bh) - 3, 4):
+		draw_rect(Rect2(bx + 6.0, float(gy), bw - 12.0, 1.0), Color(1.0, 1.0, 1.0, 0.03))
+
+	# 상단 작은 라벨 (SET N / SET POINT / MATCH POINT)
+	var top_w: float = font_bold.get_string_size(top_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 6).x
+	draw_string(font_bold, Vector2(CENTER_X - top_w * 0.5, by + 8.5), top_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, top_col)
+
+	# 득점 순간 해당 팀 숫자 플래시 강조
+	var flash_u: float = clampf(_score_flash_timer / 0.65, 0.0, 1.0)
+	var h_flash: bool = (_score_flash_team == "home" and flash_u > 0.0)
+	var a_flash: bool = (_score_flash_team == "away" and flash_u > 0.0)
+
+	if h_flash:
+		draw_rect(Rect2(bx + 10.0, by + 13.0, 44.0, 18.0), Color(0.13, 0.72, 0.81, 0.36 * flash_u))
+	if a_flash:
+		draw_rect(Rect2(bx + bw - 54.0, by + 13.0, 44.0, 18.0), Color(0.88, 0.28, 0.28, 0.36 * flash_u))
+
+	var h_col: Color = Color("#FFFFFF").lerp(Color("#FDE047"), flash_u * 0.55) if h_flash else Color("#4DE2F7")
+	var a_col: Color = Color("#FFFFFF").lerp(Color("#FDE047"), flash_u * 0.55) if a_flash else Color("#F26D6D")
+
+	var h_str: String = "%02d" % h_sc
+	var a_str: String = "%02d" % a_sc
+	draw_string(_broadcast_font, Vector2(bx + 10.0, by + 29.0), h_str, HORIZONTAL_ALIGNMENT_CENTER, 46.0, 15, h_col)
+	draw_string(_broadcast_font, Vector2(CENTER_X - 8.0, by + 28.0), ":", HORIZONTAL_ALIGNMENT_CENTER, 16.0, 14, Color("#94A3B8"))
+	draw_string(_broadcast_font, Vector2(bx + bw - 56.0, by + 29.0), a_str, HORIZONTAL_ALIGNMENT_CENTER, 46.0, 15, a_col)
 
 
 func _ensure_ad_banner_textures() -> void:

@@ -33,6 +33,9 @@ var _issue_edition_lbl: Label = Label.new()
 var _issue_meta_right_lbl: Label = Label.new()
 var _headline_lbl: Label = Label.new()
 var _issue_byline_lbl: Label = Label.new()
+var _issue_quote_box: PanelContainer = PanelContainer.new()
+var _issue_quote_badge_lbl: Label = Label.new()
+var _issue_quote_lbl: Label = Label.new()
 var _issue_photo: _PressPhotoCanvas = null
 var _issue_photo_cap_lbl: Label = Label.new()
 var _lead_body_lbl: Label = Label.new()
@@ -504,6 +507,24 @@ func _init() -> void:
 	_issue_byline_lbl.add_theme_color_override("font_color", INK_MUTED)
 	sheet_v.add_child(_issue_byline_lbl)
 
+	_issue_quote_box.visible = false
+	_issue_quote_box.add_theme_stylebox_override("panel", _make_newsprint_box(Color("#132038"), LockerHubFormatter.COL_GOLD, 1, 6, 3))
+	sheet_v.add_child(_issue_quote_box)
+
+	var iq_row: HBoxContainer = HBoxContainer.new()
+	iq_row.add_theme_constant_override("separation", 5)
+	_issue_quote_box.add_child(iq_row)
+
+	ThemePreset.apply_font_token(_issue_quote_badge_lbl, "section", 7)
+	_issue_quote_badge_lbl.add_theme_color_override("font_color", Color("#F9691A"))
+	iq_row.add_child(_issue_quote_badge_lbl)
+
+	_issue_quote_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_issue_quote_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ThemePreset.apply_font_token(_issue_quote_lbl, "body", 8)
+	_issue_quote_lbl.add_theme_color_override("font_color", Color("#FDE68A"))
+	iq_row.add_child(_issue_quote_lbl)
+
 	sheet_v.add_child(_make_ink_rule(1.0, INK_RULE_LIGHT))
 
 	# 2단 신문 본문
@@ -741,6 +762,20 @@ func open_issue(issue: Dictionary, state: Dictionary) -> void:
 	_issue_meta_right_lbl.text = "S%d·W%d · 정가 1,000원" % [int(issue.get("season", 1)), int(issue.get("week", 1))]
 	_headline_lbl.text = str(issue.get("headline", "주간 스포츠 헤드라인"))
 	_issue_byline_lbl.text = "%s · 랠리 리그 현장취재" % str(issue.get("byline", "박지훈 배구전문기자"))
+	var dq_front: String = str(issue.get("director_quote", "")).strip_edges()
+	if dq_front != "":
+		var dt_key: String = str(issue.get("director_tone", "calm"))
+		var dt_meta: Dictionary = NewsService.get_press_tone_meta(dt_key)
+		var dt_lbl: String = str(issue.get("director_tone_label", dt_meta.get("label", "공식")))
+		var dt_col: Color = Color(str(dt_meta.get("color", "#F5B731")))
+		var dq_cap: String = str(issue.get("director_quote_caption", "직전 경기 기자회견 발언"))
+		_issue_quote_badge_lbl.text = "[%s]" % dt_lbl
+		_issue_quote_badge_lbl.add_theme_color_override("font_color", dt_col)
+		_issue_quote_lbl.text = "%s · \"%s\"" % [dq_cap, dq_front]
+		_issue_quote_box.add_theme_stylebox_override("panel", _make_newsprint_box(Color("#132038"), dt_col, 1, 6, 3))
+		_issue_quote_box.visible = true
+	else:
+		_issue_quote_box.visible = false
 	_lead_body_lbl.text = str(issue.get("lead_body", ""))
 	if _issue_photo != null:
 		var pp: Dictionary = issue.get("photo_player", {}) as Dictionary
@@ -1091,14 +1126,19 @@ func _render_archive_broadsheet(entry: Dictionary) -> void:
 
 	var dq: String = str(entry.get("director_quote", ""))
 	if dq != "":
+		var dt_k_a: String = str(entry.get("director_tone", "calm"))
+		var dt_m_a: Dictionary = NewsService.get_press_tone_meta(dt_k_a)
+		var dt_l_a: String = str(entry.get("director_tone_label", dt_m_a.get("label", "")))
+		var dt_c_a: Color = Color(str(dt_m_a.get("color", "#F5B731")))
 		var q_box: PanelContainer = PanelContainer.new()
-		q_box.add_theme_stylebox_override("panel", _make_newsprint_box(Color("#EFE6D0"), Color("#B45309"), 1, 6, 3))
+		q_box.add_theme_stylebox_override("panel", _make_newsprint_box(Color("#132038"), dt_c_a, 1, 6, 3))
 		_archive_reader_vbox.add_child(q_box)
 		var q_l: Label = Label.new()
-		q_l.text = "■ 감독 기자회견 발언: \"%s\"" % dq
+		var q_prefix: String = ("■ 감독 [%s] 기자회견 발언: " % dt_l_a) if dt_l_a != "" else "■ 감독 기자회견 발언: "
+		q_l.text = "%s\"%s\"" % [q_prefix, dq]
 		q_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		ThemePreset.apply_font_token(q_l, "body", 8)
-		q_l.add_theme_color_override("font_color", Color("#78350F"))
+		q_l.add_theme_color_override("font_color", Color("#FDE68A"))
 		q_box.add_child(q_l)
 
 	if bool(entry.get("answered", false)):

@@ -438,25 +438,26 @@ func _build_ui_layout() -> void:
 	ThemePreset.apply_header_button_theme(_mute_btn, preset, false)
 	ctrl_hbox.add_child(_mute_btn)
 
-	# 2. 대화형 수석코치 조언 배너 (3-2: 상단 중앙 스폰서 LED 영역 슬라이드 오버레이 — 하단 감독/주심 가림 해소)
-	_coach_panel.name = "TopAlertOverlay"
+	# 2. 대화형 수석코치 조언 배너 (2-C: 하단 컨트롤 바 바로 위 감독 영역 슬라이드 업 오버레이 — 엄지 접근성 복원)
+	_coach_panel.name = "BottomCoachAdviceOverlay"
 	_coach_panel.anchor_left = 0.5
 	_coach_panel.anchor_right = 0.5
-	_coach_panel.anchor_top = 0.0
-	_coach_panel.anchor_bottom = 0.0
-	_coach_panel.offset_left = -205.0
-	_coach_panel.offset_right = 205.0
-	_coach_panel.offset_top = -52.0
-	_coach_panel.offset_bottom = -8.0
+	_coach_panel.anchor_top = 1.0
+	_coach_panel.anchor_bottom = 1.0
+	_coach_panel.offset_left = -222.0
+	_coach_panel.offset_right = 222.0
+	_coach_panel.offset_top = -54.0
+	_coach_panel.offset_bottom = -10.0
 	_coach_panel.visible = false
-	_coach_panel.z_index = 20
+	_coach_panel.z_index = 22
 	_coach_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_coach_panel.theme_type_variation = &"HudPanel"
 	var coach_sb: StyleBoxFlat = ThemePreset.make_dark_hud_style(Color("#0D182BF2"), Color("#22B8CF"), 3)
-	coach_sb.content_margin_left = 8.0
-	coach_sb.content_margin_right = 8.0
-	coach_sb.content_margin_top = 4.0
-	coach_sb.content_margin_bottom = 4.0
+	coach_sb.border_width_left = 3
+	coach_sb.content_margin_left = 7.0
+	coach_sb.content_margin_right = 7.0
+	coach_sb.content_margin_top = 3.0
+	coach_sb.content_margin_bottom = 3.0
 	_coach_panel.add_theme_stylebox_override("panel", coach_sb)
 	add_child(_coach_panel)
 
@@ -511,9 +512,9 @@ func _build_ui_layout() -> void:
 	_coach_progress.add_theme_stylebox_override("fill", cp_fill)
 	coach_bot.add_child(_coach_progress)
 
-	_coach_accept_btn.text = "그렇게 하자!" if _is_mobile_ui() else "그렇게 하자! [Tab]"
+	_coach_accept_btn.text = "실행" if _is_mobile_ui() else "실행 [Tab]"
 	_coach_accept_btn.theme_type_variation = &"PrimaryCTA"
-	InputHandler.ensure_touch_target(_coach_accept_btn, 76.0, 22.0)
+	InputHandler.ensure_touch_target(_coach_accept_btn, 64.0, 22.0)
 	_coach_accept_btn.add_theme_font_override("font", _font_bold)
 	_coach_accept_btn.add_theme_font_size_override("font_size", 8)
 	_coach_accept_btn.pressed.connect(_on_accept_coach_advice)
@@ -1234,14 +1235,14 @@ func _set_coach_panel_shown(show_flag: bool) -> void:
 		_coach_tween = create_tween()
 		_coach_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		_coach_tween.set_parallel(true)
-		_coach_tween.tween_property(_coach_panel, "offset_top", 46.0, 0.22)
-		_coach_tween.tween_property(_coach_panel, "offset_bottom", 90.0, 0.22)
+		_coach_tween.tween_property(_coach_panel, "offset_top", -108.0, 0.22)
+		_coach_tween.tween_property(_coach_panel, "offset_bottom", -64.0, 0.22)
 	else:
 		_coach_tween = create_tween()
 		_coach_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 		_coach_tween.set_parallel(true)
-		_coach_tween.tween_property(_coach_panel, "offset_top", -52.0, 0.16)
-		_coach_tween.tween_property(_coach_panel, "offset_bottom", -8.0, 0.16)
+		_coach_tween.tween_property(_coach_panel, "offset_top", -54.0, 0.16)
+		_coach_tween.tween_property(_coach_panel, "offset_bottom", -10.0, 0.16)
 		_coach_tween.chain().tween_callback(func() -> void:
 			if not _coach_shown:
 				_coach_panel.visible = false
@@ -1334,11 +1335,11 @@ func _show_coach_advice(badge: String, msg: String, action_id: String, meta: Dic
 		var ds_mode: String = str(_active_advice_meta.get("ds_mode", "ACTIVATE"))
 		_coach_accept_btn.text = "주전 복귀" if ds_mode == "REVERSE" else "더블 스위치"
 	elif action_id == "open_sub":
-		_coach_accept_btn.text = "교체창 열기"
+		_coach_accept_btn.text = "교체창"
 	elif action_id == "attack_straight":
-		_coach_accept_btn.text = "스트레이트 공략"
+		_coach_accept_btn.text = "실행"
 	else:
-		_coach_accept_btn.text = "그렇게 하자!"
+		_coach_accept_btn.text = "실행"
 
 	if not _is_any_modal_open():
 		_set_coach_panel_shown(true)

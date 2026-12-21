@@ -6,6 +6,13 @@ extends RefCounted
 
 const ARCHIVE_LIMIT: int = 40
 
+const PRESS_TONE_META: Dictionary = {
+	"passionate": {"label": "열정적", "color": "#F9691A"},
+	"calm": {"label": "침착함", "color": "#22B8CF"},
+	"provocative": {"label": "도발적", "color": "#E04848"},
+	"humble": {"label": "겸손함", "color": "#2FB36D"}
+}
+
 const BYLINES: Array[String] = [
 	"박지훈 배구전문기자",
 	"김서윤 스포츠부 기자",
@@ -193,6 +200,16 @@ static func generate_weekly_issue(state: Dictionary) -> Dictionary:
 	var club_name: String = str(club.get("club_name", "와일드카드 VC"))
 
 	var narr: Dictionary = state.get("narrative_and_analytics", {}) as Dictionary
+	var last_p_quote: String = str(narr.get("last_press_quote", "")).strip_edges()
+	var last_p_tone: String = str(narr.get("last_press_tone", "")).strip_edges()
+	var last_p_tone_lbl: String = str(narr.get("last_press_tone_label", "")).strip_edges()
+	var last_p_opp: String = str(narr.get("last_press_opp_name", "")).strip_edges()
+	var last_p_season: int = int(narr.get("last_press_season", -1))
+	var last_p_week: int = int(narr.get("last_press_week", -1))
+	var has_recent_press: bool = (last_p_quote != "" and last_p_season == season and last_p_week >= week - 1 and last_p_week <= week)
+	if has_recent_press and last_p_tone_lbl == "" and PRESS_TONE_META.has(last_p_tone):
+		last_p_tone_lbl = str((PRESS_TONE_META[last_p_tone] as Dictionary).get("label", ""))
+
 	var archive: Array = narr.get("newspaper_archive", []) as Array
 	for item_var in archive:
 		var item: Dictionary = item_var as Dictionary
@@ -200,6 +217,13 @@ static func generate_weekly_issue(state: Dictionary) -> Dictionary:
 			# 최신 실제 순위표 & 다음 경기 정보 동기화
 			item["mini_standings"] = _build_mini_standings(standings)
 			item["next_match_preview"] = "다음 경기: %s vs %s (%d라운드)" % [club_name, opp_name, week]
+			if has_recent_press:
+				item["director_quote"] = last_p_quote
+				item["director_tone"] = last_p_tone
+				item["director_tone_label"] = last_p_tone_lbl
+				item["director_quote_caption"] = "%s전 직후 감독 [%s] 발언" % [last_p_opp if last_p_opp != "" else "직전 경기", last_p_tone_lbl if last_p_tone_lbl != "" else "공식"]
+				if not str(item.get("headline", "")).begins_with("[감독 발언]"):
+					item["headline"] = _format_press_front_headline(club_name, last_p_quote, last_p_tone_lbl, str(item.get("headline", "")))
 			narr["last_newspaper_key"] = issue_key
 			state["narrative_and_analytics"] = narr
 			return item
@@ -221,6 +245,8 @@ static func generate_weekly_issue(state: Dictionary) -> Dictionary:
 		"club": club_name, "opp": opp_name, "wins": p_wins, "losses": p_losses,
 		"week": week, "rank": rank_v, "pts": p_pts
 	})
+	if has_recent_press:
+		headline = _format_press_front_headline(club_name, last_p_quote, last_p_tone_lbl, headline)
 	var lead_body: String = "시즌 %d · %d주차를 맞은 %s(현재 %d위 · %d승 %d패)이 %s과 맞대결을 앞두고 전력 점검에 나섰습니다.\n전력 분석실 히트맵과 코치진 맞춤 훈련 선택이 이번 라운드 승부처가 될 전망입니다." % [
 		season, week, club_name, rank_v, p_wins, p_losses, opp_name
 	]
@@ -314,7 +340,11 @@ static func generate_weekly_issue(state: Dictionary) -> Dictionary:
 		"photo_caption": photo_caption,
 		"articles": [art_team, art_league] + ([art_interview] if not art_interview.is_empty() else []),
 		"mini_standings": mini_st,
-		"next_match_preview": "다음 경기: %s vs %s (%d라운드)" % [club_name, opp_name, week]
+		"next_match_preview": "다음 경기: %s vs %s (%d라운드)" % [club_name, opp_name, week],
+		"director_quote": last_p_quote if has_recent_press else "",
+		"director_tone": last_p_tone if has_recent_press else "",
+		"director_tone_label": last_p_tone_lbl if has_recent_press else "",
+		"director_quote_caption": ("%s전 직후 감독 [%s] 발언" % [last_p_opp if last_p_opp != "" else "직전 경기", last_p_tone_lbl if last_p_tone_lbl != "" else "공식"]) if has_recent_press else ""
 	}
 
 	_archive_push(state, issue)
@@ -322,6 +352,20 @@ static func generate_weekly_issue(state: Dictionary) -> Dictionary:
 	narr["last_newspaper_key"] = issue_key
 	state["narrative_and_analytics"] = narr
 	return issue
+
+
+static func _format_press_front_headline(club_name: String, quote: String, tone_label: String, fallback_hl: String) -> String:
+	var q_trim: String = quote.strip_edges()
+	if q_trim == "":
+		return fallback_hl
+	if q_trim.length() > 30:
+		q_trim = q_trim.left(30) + "…"
+	var tag: String = ("[%s] " % tone_label) if tone_label != "" else ""
+	return "[감독 발언] %s%s \"%s\"" % [tag, club_name, q_trim]
+
+
+static func get_press_tone_meta(tone_key: String) -> Dictionary:
+	return (PRESS_TONE_META.get(tone_key, {"label": "침착함", "color": "#22B8CF"}) as Dictionary).duplicate()
 
 
 static func _pick_spotlight_player(players: Dictionary) -> Dictionary:
@@ -416,6 +460,8 @@ static func generate_postmatch_article(state: Dictionary, match_result: Dictiona
 		"headline": hl,
 		"lead_body": "%s\n%s\n%s" % [line1, line2, line3],
 		"director_quote": str(match_result.get("director_quote", "")),
+		"director_tone": str(match_result.get("director_tone", "")),
+		"director_tone_label": str(match_result.get("director_tone_label", "")),
 		"mvp_player": mvp.duplicate(true),
 		"photo_player": mvp_pd.duplicate(true),
 		"photo_caption": "▲ %s전 수훈 %s (%d득점)" % [opp_name, mvp_name, mvp_pts]
@@ -666,53 +712,105 @@ static func generate_postmatch_press_conference(state: Dictionary, match_result:
 
 	var questions: Array[Dictionary] = []
 
-	# Q1: 경기 총평 질문
+	# Q1: 경기 총평 질문 (FM식 어조 뱃지: passionate / calm / provocative / humble)
 	if won and was_five:
 		questions.append({
 			"reporter": "박지훈 배구전문기자 · RALLY SPORTS DAILY",
 			"question": "\"감독님, %s와의 5세트 풀세트 혈투 끝에 %d:%d 극적 승리를 거뒀습니다. 승부처에서 어떤 점을 가장 강조하셨나요?\"" % [opp_name, p_sets, o_sets],
 			"choices": [
 				{
-					"label": "\"끝까지 흔들리지 않은 선수들의 투지가 승리 비결입니다\" (체력 +4)",
+					"tone": "passionate",
+					"tone_label": "열정적",
+					"label": "끝까지 흔들리지 않은 선수들의 투지가 승리 비결입니다!",
 					"quote": "끝까지 포기하지 않은 선수들의 투지가 5세트 대역전을 만들었습니다.",
-					"trust_delta": 0,
-					"stamina_delta": 4
+					"memo": "박지훈 기자 메모: 뜨거운 라커룸 에너지, 1면 제목감!",
+					"morale_delta": 6,
+					"trust_delta": 1,
+					"rival_delta": 2,
+					"stamina_delta": 3
 				},
 				{
-					"label": "\"준비한 전술과 교체 카드가 정확히 적중했습니다\" (구단주 신뢰 +3)",
+					"tone": "calm",
+					"tone_label": "침착함",
+					"label": "준비한 전술과 교체 카드가 정확히 적중했습니다.",
 					"quote": "승부처에서 준비한 전술과 교체 타이밍이 정확히 맞아떨어졌습니다.",
+					"memo": "박지훈 기자 메모: 냉철한 벤치 운영을 높게 평가.",
+					"morale_delta": 1,
 					"trust_delta": 3,
+					"rival_delta": 0,
+					"stamina_delta": 1
+				},
+				{
+					"tone": "provocative",
+					"tone_label": "도발적",
+					"label": "%s도 강했지만 마지막에 버티는 힘은 우리만의 것입니다." % opp_name,
+					"quote": "%s를 상대로 뒷심의 차이를 확실히 증명한 경기였습니다." % opp_name,
+					"memo": "박지훈 기자 메모: %s 벤치가 발끈할 만한 도발성 멘트!" % opp_name,
+					"morale_delta": 4,
+					"trust_delta": 1,
+					"rival_delta": 12,
 					"stamina_delta": 0
 				},
 				{
-					"label": "\"팬들 응원 덕분입니다. 다음 경기도 이 기세를 잇겠습니다\" (신뢰 +1, 체력 +2)",
+					"tone": "humble",
+					"tone_label": "겸손함",
+					"label": "팬들 응원 덕분입니다. 다음 경기도 차분히 준비하겠습니다.",
 					"quote": "팬들의 열띤 응원 덕분에 마지막까지 집중력을 지킬 수 있었습니다.",
-					"trust_delta": 1,
-					"stamina_delta": 2
+					"memo": "박지훈 기자 메모: 모범적인 인터뷰, 구단 이미지 상승.",
+					"morale_delta": 2,
+					"trust_delta": 2,
+					"rival_delta": -2,
+					"stamina_delta": 3
 				}
 			]
 		})
 	elif won:
 		questions.append({
 			"reporter": "박지훈 배구전문기자 · RALLY SPORTS DAILY",
-			"question": "\"%s전 %d:%d 승리 축하드립니다! 팀 공격성공률 %d%%·블로킹 %d개를 기록했는데, 오늘 경기력을 평가해 주시겠습니까?\"" % [opp_name, p_sets, o_sets, h_atk, h_blk],
+			"question": "\"%s전 %d:%d 승리 축하드립니다! 공격성공률 %d%%·블로킹 %d개를 기록했는데, 오늘 경기력을 평가해 주시겠습니까?\"" % [opp_name, p_sets, o_sets, h_atk, h_blk],
 			"choices": [
 				{
-					"label": "\"완벽한 팀워크였습니다. 선수들에게 공을 돌립니다\" (선수단 체력 +4)",
+					"tone": "passionate",
+					"tone_label": "열정적",
+					"label": "완벽한 팀워크였습니다! 모든 공을 선수들에게 돌립니다.",
 					"quote": "코트 안팎의 모든 선수들이 한마음으로 만든 값진 승리였습니다.",
-					"trust_delta": 0,
-					"stamina_delta": 4
+					"memo": "박지훈 기자 메모: 선수단 사기를 한껏 끌어올리는 발언.",
+					"morale_delta": 5,
+					"trust_delta": 1,
+					"rival_delta": 0,
+					"stamina_delta": 3
 				},
 				{
-					"label": "\"우승을 향한 %s의 저력을 증명한 경기였습니다\" (구단주 신뢰 +2)" % club_name,
+					"tone": "provocative",
+					"tone_label": "도발적",
+					"label": "우승을 향한 %s의 저력을 %s 앞에 증명했습니다." % [club_name, opp_name],
 					"quote": "우리 팀이 왜 우승 후보인지 코트 위에서 확실히 증명했습니다.",
+					"memo": "박지훈 기자 메모: 리그 라이벌 구도를 뜨겁게 달굴 한마디!",
+					"morale_delta": 4,
 					"trust_delta": 2,
+					"rival_delta": 10,
 					"stamina_delta": 0
 				},
 				{
-					"label": "\"승리는 기쁘지만 범실(%d개) 등 보완점을 바로 점검하겠습니다\" (신뢰 +1, 체력 +2)" % h_err,
+					"tone": "calm",
+					"tone_label": "침착함",
+					"label": "데이터대로 흐름을 잡았지만 범실(%d개)은 바로 점검합니다." % h_err,
 					"quote": "승리에 안주하지 않고 오늘 나온 세부 과제까지 확실히 보완하겠습니다.",
-					"trust_delta": 1,
+					"memo": "박지훈 기자 메모: 차분한 분석가 면모, 프런트 만족도↑",
+					"morale_delta": 0,
+					"trust_delta": 3,
+					"rival_delta": 0,
+					"stamina_delta": 1
+				},
+				{
+					"tone": "humble",
+					"tone_label": "겸손함",
+					"label": "운도 따랐습니다. %s의 경기력도 충분히 인상적이었습니다." % opp_name,
+					"quote": "상대에게 배울 점도 많았습니다. 겸손한 자세로 다음을 준비하겠습니다.",
+					"memo": "박지훈 기자 메모: 품격 있는 승리 소감으로 기록.",
+					"morale_delta": 2,
+					"trust_delta": 2,
+					"rival_delta": -3,
 					"stamina_delta": 2
 				}
 			]
@@ -720,25 +818,51 @@ static func generate_postmatch_press_conference(state: Dictionary, match_result:
 	else:
 		questions.append({
 			"reporter": "김서윤 스포츠부 기자 · RALLY SPORTS DAILY",
-			"question": "\"아쉽게 %s에 %d:%d로 패했습니다. 리시브 %d%%·범실 %d개가 나왔는데, 오늘 경기에서 가장 아쉬웠던 부분은 무엇인가요?\"" % [opp_name, p_sets, o_sets, h_rcv, h_err],
+			"question": "\"아쉽게 %s에 %d:%d로 패했습니다. 리시브 %d%%·범실 %d개가 나왔는데, 가장 아쉬웠던 부분은 무엇인가요?\"" % [opp_name, p_sets, o_sets, h_rcv, h_err],
 			"choices": [
 				{
-					"label": "\"전술 준비가 부족했던 제 책임입니다. 다음 라운드 반드시 반등합니다\" (구단주 신뢰 +2)",
+					"tone": "humble",
+					"tone_label": "겸손함",
+					"label": "전술 준비가 부족했던 제 책임입니다. 반드시 반등하겠습니다.",
 					"quote": "오늘 패배는 전적으로 감독의 책임입니다. 다음 경기에서 반드시 반등하겠습니다.",
-					"trust_delta": 2,
-					"stamina_delta": 0
+					"memo": "김서윤 기자 메모: 정면으로 책임을 진 리더십에 긍정 평가.",
+					"morale_delta": 2,
+					"trust_delta": 3,
+					"rival_delta": 0,
+					"stamina_delta": 1
 				},
 				{
-					"label": "\"선수들은 끝까지 잘 싸웠습니다. 빠르게 회복해 재정비하겠습니다\" (선수단 체력 +4)",
-					"quote": "결과는 아쉽지만 선수들의 투지는 훌륭했습니다. 체력을 회복해 다시 일어서겠습니다.",
+					"tone": "passionate",
+					"tone_label": "열정적",
+					"label": "선수들은 끝까지 잘 싸웠습니다! 다음 라운드엔 꼭 이깁니다.",
+					"quote": "결과는 아쉽지만 선수들의 투지는 훌륭했습니다. 다시 뜨겁게 일어서겠습니다.",
+					"memo": "김서윤 기자 메모: 선수단을 감싸는 열정적 태도 기록.",
+					"morale_delta": 5,
 					"trust_delta": 0,
-					"stamina_delta": 4
+					"rival_delta": 3,
+					"stamina_delta": 3
 				},
 				{
-					"label": "\"오늘 드러난 약점을 훈련으로 보완해 더 단단한 팀이 되겠습니다\" (신뢰 +1, 체력 +2)",
+					"tone": "calm",
+					"tone_label": "침착함",
+					"label": "드러난 약점을 수치로 확인했습니다. 훈련으로 바로 수정합니다.",
 					"quote": "패배에서 분명한 교훈을 얻었습니다. 다음 주 훈련부터 확실히 바꾸겠습니다.",
-					"trust_delta": 1,
+					"memo": "김서윤 기자 메모: 흔들림 없는 실리적 진단으로 메모.",
+					"morale_delta": 1,
+					"trust_delta": 2,
+					"rival_delta": 0,
 					"stamina_delta": 2
+				},
+				{
+					"tone": "provocative",
+					"tone_label": "도발적",
+					"label": "다음번 %s전에서는 오늘의 빚을 확실하게 갚아주겠습니다." % opp_name,
+					"quote": "다음 맞대결에서는 %s가 전혀 다른 팀을 만나게 될 겁니다." % opp_name,
+					"memo": "김서윤 기자 메모: 설욕전 예고! 라이벌전 관심 급상승.",
+					"morale_delta": 3,
+					"trust_delta": -1,
+					"rival_delta": 14,
+					"stamina_delta": 0
 				}
 			]
 		})
@@ -747,19 +871,40 @@ static func generate_postmatch_press_conference(state: Dictionary, match_result:
 	if won and mvp_is_home:
 		questions.append({
 			"reporter": "이도현 현장취재기자 · RALLY TV",
-			"question": "\"오늘 %d득점으로 경기 MVP에 선정된 %s 선수의 활약이 눈부셨습니다. 다음 라운드 운영 계획은 어떻게 되시나요?\"" % [mvp_pts, mvp_name],
+			"question": "\"오늘 %d득점으로 MVP에 선정된 %s 선수의 활약이 눈부셨습니다. 다음 라운드 운영 계획은 어떻게 되시나요?\"" % [mvp_pts, mvp_name],
 			"choices": [
 				{
-					"label": "\"%s를 중심으로 공격 템포를 한 단계 더 끌어올리겠습니다\" (구단주 신뢰 +2)" % mvp_name,
+					"tone": "passionate",
+					"tone_label": "열정적",
+					"label": "%s의 뜨거운 기세를 몰아 공격 템포를 더 끌어올립니다!" % mvp_name,
 					"quote": "%s의 좋은 감각을 살려 다음 라운드에서도 공격적인 배구를 펼치겠습니다." % mvp_name,
+					"memo": "이도현 기자 메모: 에이스 전폭 신뢰 발언 체크!",
+					"morale_delta": 4,
 					"trust_delta": 2,
+					"rival_delta": 2,
 					"stamina_delta": 0
 				},
 				{
-					"label": "\"주전과 7인 벤치 자원을 고루 활용해 체력을 관리하겠습니다\" (선수단 체력 +3)",
+					"tone": "calm",
+					"tone_label": "침착함",
+					"label": "주전과 벤치 자원을 고루 활용해 시즌 체력을 관리하겠습니다.",
 					"quote": "긴 시즌을 대비해 벤치 자원까지 고르게 기용하며 팀 컨디션을 관리하겠습니다.",
-					"trust_delta": 0,
+					"memo": "이도현 기자 메모: 장기 레이스를 내다본 로테이션 구상.",
+					"morale_delta": 2,
+					"trust_delta": 2,
+					"rival_delta": 0,
 					"stamina_delta": 3
+				},
+				{
+					"tone": "humble",
+					"tone_label": "겸손함",
+					"label": "%s 뒤에서 버틴 수비·리시브 동료들이 진짜 숨은 공신입니다." % mvp_name,
+					"quote": "에이스 뒤에서 궂은일을 해준 모든 동료들이 함께 만든 결과입니다.",
+					"memo": "이도현 기자 메모: 팀 전체 결속을 강조한 발언.",
+					"morale_delta": 4,
+					"trust_delta": 1,
+					"rival_delta": -1,
+					"stamina_delta": 2
 				}
 			]
 		})
@@ -771,16 +916,37 @@ static func generate_postmatch_press_conference(state: Dictionary, match_result:
 			"question": "\"다가오는 주간 훈련에서는 '%s' 보완이 핵심으로 보입니다. 팬들에게 한 말씀 부탁드립니다.\"" % short_weak,
 			"choices": [
 				{
-					"label": "\"코치진과 데이터를 정밀 분석해 확실히 달라진 경기력을 보이겠습니다\" (구단주 신뢰 +2)",
+					"tone": "calm",
+					"tone_label": "침착함",
+					"label": "코치진과 데이터를 정밀 분석해 확실히 달라진 경기를 보이겠습니다.",
 					"quote": "코치진과 전력 분석을 마쳤습니다. 다음 경기에서는 확실히 달라진 모습을 보여드리겠습니다.",
-					"trust_delta": 2,
+					"memo": "이도현 기자 메모: 데이터 기반 보완 계획에 신뢰감 형성.",
+					"morale_delta": 1,
+					"trust_delta": 3,
+					"rival_delta": 0,
 					"stamina_delta": 0
 				},
 				{
-					"label": "\"선수단 컨디션 회복과 자신감 회복을 최우선으로 챙기겠습니다\" (선수단 체력 +3)",
+					"tone": "humble",
+					"tone_label": "겸손함",
+					"label": "선수단 컨디션 회복과 자신감 회복을 최우선으로 챙기겠습니다.",
 					"quote": "선수들이 자신감을 되찾고 최고의 컨디션으로 코트에 설 수 있도록 돕겠습니다.",
-					"trust_delta": 0,
+					"memo": "이도현 기자 메모: 따뜻한 관리형 리더십으로 보도 예정.",
+					"morale_delta": 4,
+					"trust_delta": 1,
+					"rival_delta": -1,
 					"stamina_delta": 3
+				},
+				{
+					"tone": "provocative",
+					"tone_label": "도발적",
+					"label": "우리 약점을 파고들 생각이라면 다음엔 역공을 각오하십시오.",
+					"quote": "분석은 끝났습니다. 우리 팀을 쉽게 본 상대는 다음 경기에서 후회할 것입니다.",
+					"memo": "이도현 기자 메모: 자신감 넘치는 선전포고 헤드라인 확보!",
+					"morale_delta": 3,
+					"trust_delta": 0,
+					"rival_delta": 10,
+					"stamina_delta": 0
 				}
 			]
 		})
@@ -793,33 +959,74 @@ static func generate_postmatch_press_conference(state: Dictionary, match_result:
 	}
 
 
-## 경기 후 기자회견 답변 효과 적용
+## 경기 후 기자회견 답변 효과 적용 (사기 / 구단주 신뢰 / 라이벌 긴장 / 체력)
 static func apply_press_conference_choice(state: Dictionary, choice: Dictionary) -> Dictionary:
 	var td: int = int(choice.get("trust_delta", 0))
 	var sd: int = int(choice.get("stamina_delta", 0))
+	var md: int = int(choice.get("morale_delta", 0))
+	var rd: int = int(choice.get("rival_delta", 0))
+	var tone_key: String = str(choice.get("tone", "calm"))
+	var tone_meta: Dictionary = get_press_tone_meta(tone_key)
+	var tone_lbl: String = str(choice.get("tone_label", tone_meta.get("label", "침착함")))
 	var msgs: Array[String] = []
+	var effects: Array[Dictionary] = []
+	if md != 0:
+		var players_m: Dictionary = (state.get("roster_management", {}) as Dictionary).get("players", {}) as Dictionary
+		for pid_var in players_m.keys():
+			var pm: Dictionary = players_m[pid_var] as Dictionary
+			pm["morale"] = clampf(float(pm.get("morale", 75.0)) + float(md), 0.0, 100.0)
+		msgs.append("사기 %+d" % md)
+		effects.append({"label": "사기 %s" % ("▲" if md > 0 else "▼"), "color": "#2FB36D" if md > 0 else "#E04848"})
 	if td != 0:
 		var club: Dictionary = state.get("club_status", {}) as Dictionary
 		club["owner_trust"] = clampi(int(club.get("owner_trust", 75)) + td, 0, 100)
-		msgs.append("구단주 신뢰도 %+d" % td)
+		msgs.append("신뢰 %+d" % td)
+		effects.append({"label": "신뢰 %s" % ("▲" if td > 0 else "▼"), "color": "#22B8CF" if td > 0 else "#E04848"})
+	if rd != 0:
+		var narr_r: Dictionary = state.get("narrative_and_analytics", {}) as Dictionary
+		narr_r["rival_tension"] = clampi(int(narr_r.get("rival_tension", 20)) + rd, 0, 100)
+		state["narrative_and_analytics"] = narr_r
+		msgs.append("라이벌 %+d" % rd)
+		effects.append({"label": "라이벌 %s" % ("▲" if rd > 0 else "▼"), "color": "#E04848" if rd > 0 else "#2FB36D"})
 	if sd != 0:
 		var players: Dictionary = (state.get("roster_management", {}) as Dictionary).get("players", {}) as Dictionary
 		for pid_var in players.keys():
 			var p: Dictionary = players[pid_var] as Dictionary
 			p["stamina"] = minf(100.0, float(p.get("stamina", 100.0)) + float(sd))
-		msgs.append("선수단 체력 +%d%%" % sd)
+		msgs.append("체력 +%d%%" % sd)
+		effects.append({"label": "체력 ▲", "color": "#F5B731"})
 	var fb: String = ", ".join(msgs) if not msgs.is_empty() else "기자회견 답변 완료"
+	var q_txt: String = str(choice.get("quote", ""))
+	var memo_txt: String = str(choice.get("memo", "기자단: 감독의 공식 발언을 기사에 반영합니다."))
 	return {
 		"feedback": fb,
-		"quote": str(choice.get("quote", ""))
+		"quote": q_txt,
+		"tone": tone_key,
+		"tone_label": tone_lbl,
+		"memo": memo_txt,
+		"effects": effects
 	}
 
 
-## 경기 후 신문 기사에 감독 기자회견 발언 반영 (아카이브 포함)
-static func set_postmatch_director_quote(state: Dictionary, match_result: Dictionary, quote: String, feedback: String = "") -> Dictionary:
+## 경기 후 신문 기사에 감독 기자회견 발언 반영 (아카이브 + 다음 날 주간 신문 연동 저장)
+static func set_postmatch_director_quote(state: Dictionary, match_result: Dictionary, quote: String, feedback: String = "", tone: String = "", tone_label: String = "") -> Dictionary:
 	var article: Dictionary = generate_postmatch_article(state, match_result)
+	var tone_lbl_eff: String = tone_label
+	if tone_lbl_eff == "" and tone != "":
+		tone_lbl_eff = str(get_press_tone_meta(tone).get("label", ""))
 	if quote != "":
 		article["director_quote"] = quote
+		article["director_tone"] = tone
+		article["director_tone_label"] = tone_lbl_eff
+		var narr: Dictionary = state.get("narrative_and_analytics", {}) as Dictionary
+		var meta: Dictionary = state.get("save_meta", {}) as Dictionary
+		narr["last_press_quote"] = quote
+		narr["last_press_tone"] = tone
+		narr["last_press_tone_label"] = tone_lbl_eff
+		narr["last_press_opp_name"] = str(match_result.get("opp_name", "상대 구단"))
+		narr["last_press_season"] = int(meta.get("season", 1))
+		narr["last_press_week"] = int(match_result.get("round", meta.get("week", 1)))
+		state["narrative_and_analytics"] = narr
 	if feedback != "":
 		article["answered"] = true
 		article["answer_feedback"] = feedback

@@ -41,12 +41,13 @@ var _bench_scroll_start: float = 0.0
 var _bench_drag_suppress_until_ms: int = 0
 
 var _stage_ref: Control = null
-var _intro_overlay: _MatchIntroCanvas = _MatchIntroCanvas.new()
+const MatchIntroOverlayScript := preload("res://ui/match/match_intro_overlay.gd")
+var _intro_overlay: Control = null
 var _intro_skip_btn: Button = Button.new()
 var _intro_auto_skip_btn: Button = Button.new()
 var _intro_active: bool = false
 var _intro_elapsed: float = 0.0
-const MATCH_INTRO_DURATION: float = 4.0
+const MATCH_INTRO_DURATION: float = 2.5
 
 
 func _ready() -> void:
@@ -254,7 +255,8 @@ func _build_ui() -> void:
 	_intro_skip_toggle_btn.pressed.connect(_toggle_auto_skip_intro)
 	stage.add_child(_intro_skip_toggle_btn)
 
-	# 4. 매치데이 선수단 입장 연출 오버레이 (Step 10: 4초 풀 연출 — 기존 연출 그대로 유지)
+	# 4. 터널 입장 + TV 중계 매치업 오버레이 (2.5s 줌인 + VS 슬라이드 충돌 + 에이스 SD 매치업 + 와이프)
+	_intro_overlay = MatchIntroOverlayScript.new()
 	_intro_overlay.position = Vector2(0, 0)
 	_intro_overlay.size = Vector2(640, 360)
 	_intro_overlay.visible = false
@@ -263,12 +265,11 @@ func _build_ui() -> void:
 	stage.add_child(_intro_overlay)
 
 	_intro_skip_btn.position = Vector2(536, 10)
-	_intro_skip_btn.size = Vector2(94, 28)
+	_intro_skip_btn.size = Vector2(92, 24)
 	_intro_skip_btn.text = "스킵 ▶▶"
-	InputHandler.ensure_touch_target(_intro_skip_btn, 92.0, 28.0)
-	_intro_skip_btn.add_theme_font_override("font", _font_bold)
-	_intro_skip_btn.add_theme_font_size_override("font_size", 9)
-	ThemePreset.apply_button_theme(_intro_skip_btn, preset, true, true, false)
+	_intro_skip_btn.theme_type_variation = &"SubtleButton"
+	InputHandler.ensure_touch_target(_intro_skip_btn, 92.0, 24.0)
+	_intro_skip_btn.add_theme_font_size_override("font_size", 8)
 	_intro_skip_btn.pressed.connect(func() -> void:
 		var snd: Object = get_node_or_null("/root/SoundManager")
 		if snd != null:
@@ -277,10 +278,9 @@ func _build_ui() -> void:
 	)
 	_intro_overlay.add_child(_intro_skip_btn)
 
-	_intro_auto_skip_btn.position = Vector2(12, 324)
-	_intro_auto_skip_btn.size = Vector2(174, 26)
-	InputHandler.ensure_touch_target(_intro_auto_skip_btn, 170.0, 26.0)
-	_intro_auto_skip_btn.add_theme_font_override("font", _font_bold)
+	_intro_auto_skip_btn.position = Vector2(12, 326)
+	_intro_auto_skip_btn.size = Vector2(168, 24)
+	InputHandler.ensure_touch_target(_intro_auto_skip_btn, 168.0, 24.0)
 	_intro_auto_skip_btn.add_theme_font_size_override("font_size", 8)
 	_intro_auto_skip_btn.pressed.connect(_toggle_auto_skip_intro)
 	_intro_overlay.add_child(_intro_auto_skip_btn)
@@ -648,6 +648,7 @@ func _start_match_intro() -> void:
 			h_list.append({
 				"name": _short_name(str(p.get("name", sid))),
 				"pos": str(p.get("pos", "OH")),
+				"ovr": GrowthSystem.calc_ovr(p),
 				"vis": h_vis_map.get(sid, CourtRenderer.resolve_player_visual(p))
 			})
 		var a_list: Array[Dictionary] = []
@@ -660,6 +661,7 @@ func _start_match_intro() -> void:
 			a_list.append({
 				"name": _short_name(str(ap.get("name", aid))),
 				"pos": str(ap.get("pos", "OH")),
+				"ovr": GrowthSystem.calc_ovr(ap),
 				"vis": a_vis_map.get(aid, CourtRenderer.resolve_player_visual(ap))
 			})
 
@@ -1527,358 +1529,3 @@ class _LockerSceneCanvas extends Control:
 			draw_string(_font_b, Vector2(26.0, 348.0), msg, HORIZONTAL_ALIGNMENT_LEFT, 142.0, FONT_SUB, Color("#F1F5F9"))
 
 
-
-## ---------------------------------------------------------------------------
-## 매치데이 4초 풀 선수단 입장 세리머니 캔버스
-## 0.0~1.4s 터널 입장 -> 1.4~2.5s 네트 도열 & 인사 -> 2.5~3.55s 로테이션 전개 -> 3.55~4.0s 개시 휘슬
-## ---------------------------------------------------------------------------
-class _MatchIntroCanvas extends Control:
-	var home_name: String = "와일드카드 VC"
-	var away_name: String = "상대 구단"
-	var home_prim: Color = Color("#2563EB")
-	var home_sec: Color = Color("#38BDF8")
-	var home_letter: String = "W"
-	var away_prim: Color = Color("#E11D48")
-	var away_sec: Color = Color("#FDA4AF")
-	var away_letter: String = "A"
-	var home_roster: Array[Dictionary] = []
-	var away_roster: Array[Dictionary] = []
-	var sfx_callback: Callable = Callable()
-
-	var _t: float = 0.0
-	var _cheer_played: bool = false
-	var _whistle_played: bool = false
-	var _font_b: Font = ThemePreset.create_korean_font(true)
-	var _font_px: Font = ThemePreset.create_pixel_font(true)
-
-	func _ready() -> void:
-		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-
-	func configure_matchup(
-		h_name: String, a_name: String,
-		hp: Color, hs: Color, hl: String,
-		ap: Color, a_sec: Color, al: String,
-		h_list: Array[Dictionary], a_list: Array[Dictionary]
-	) -> void:
-		home_name = h_name
-		away_name = a_name
-		home_prim = hp
-		home_sec = hs
-		home_letter = hl
-		away_prim = ap
-		away_sec = a_sec
-		away_letter = al
-		home_roster = h_list
-		away_roster = a_list
-		_t = 0.0
-		_cheer_played = false
-		_whistle_played = false
-		queue_redraw()
-
-	func step_time(dt: float) -> void:
-		_t += dt
-		if not _cheer_played and _t >= 0.35:
-			_cheer_played = true
-			if sfx_callback.is_valid():
-				sfx_callback.call("cheer")
-		if not _whistle_played and _t >= 3.50:
-			_whistle_played = true
-			if sfx_callback.is_valid():
-				sfx_callback.call("whistle")
-		queue_redraw()
-
-	func _ease_out(x: float) -> float:
-		var c: float = clampf(x, 0.0, 1.0)
-		return 1.0 - pow(1.0 - c, 3.0)
-
-	func _ease_in_out(x: float) -> float:
-		var c: float = clampf(x, 0.0, 1.0)
-		return c * c * (3.0 - 2.0 * c)
-
-	func _draw() -> void:
-		# 1. 아레나 스타디움 배경 & 관중석 & 카메라 플래시
-		draw_rect(Rect2(0.0, 0.0, 640.0, 360.0), Color("#0F1A30"))
-		draw_rect(Rect2(0.0, 0.0, 640.0, 96.0), Color("#091122"))
-		for r_i in range(3):
-			var sy: float = 52.0 + float(r_i) * 14.0
-			draw_rect(Rect2(0.0, sy, 640.0, 2.0), Color("#1E2F52"))
-			for c_i in range(28):
-				var cx: float = 12.0 + float(c_i) * 23.0 + float(r_i % 2) * 11.0
-				var bob: float = absf(sin(_t * 6.0 + float(c_i) * 0.7)) * 2.0
-				var fan_col: Color = home_prim.darkened(0.35) if cx < 320.0 else away_prim.darkened(0.35)
-				draw_rect(Rect2(cx, sy - 6.0 - bob, 7.0, 6.0), fan_col)
-				var fl: float = sin(_t * 9.5 + float(c_i) * 2.3 + float(r_i) * 1.7)
-				if fl > 0.94:
-					draw_rect(Rect2(cx - 2.0, sy - 8.0, 11.0, 2.0), Color("#FEF08A"))
-					draw_rect(Rect2(cx + 2.0, sy - 12.0, 2.0, 10.0), Color("#FEF08A"))
-
-		# 2. 좌/우 선수 입장 터널 아치
-		draw_rect(Rect2(0.0, 118.0, 28.0, 178.0), Color("#060B16"))
-		draw_rect(Rect2(28.0, 118.0, 4.0, 178.0), home_sec)
-		draw_rect(Rect2(612.0, 118.0, 28.0, 178.0), Color("#060B16"))
-		draw_rect(Rect2(608.0, 118.0, 4.0, 178.0), away_sec)
-
-		# 3. 브로드캐스트 배구 코트 바닥 (y=114..314)
-		draw_rect(Rect2(32.0, 114.0, 576.0, 200.0), Color("#1E3A5F"))
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(72.0, 126.0), Vector2(568.0, 126.0),
-			Vector2(606.0, 304.0), Vector2(34.0, 304.0)
-		]), Color("#D69E5C"))
-		for stripe_i in range(5):
-			var by: float = 132.0 + float(stripe_i) * 34.0
-			draw_rect(Rect2(68.0 - float(stripe_i) * 6.0, by, 504.0 + float(stripe_i) * 12.0, 14.0), Color(0.75, 0.50, 0.25, 0.30))
-
-		# 코트 라인 (외곽선 + 어택라인 + 중앙선)
-		var l_col: Color = Color("#FFFDF7")
-		draw_line(Vector2(72.0, 126.0), Vector2(568.0, 126.0), l_col, 2.0)
-		draw_line(Vector2(34.0, 304.0), Vector2(606.0, 304.0), l_col, 2.5)
-		draw_line(Vector2(72.0, 126.0), Vector2(34.0, 304.0), l_col, 2.5)
-		draw_line(Vector2(568.0, 126.0), Vector2(606.0, 304.0), l_col, 2.5)
-		draw_line(Vector2(236.0, 126.0), Vector2(226.0, 304.0), Color(1.0, 1.0, 1.0, 0.72), 2.0)
-		draw_line(Vector2(404.0, 126.0), Vector2(414.0, 304.0), Color(1.0, 1.0, 1.0, 0.72), 2.0)
-		draw_line(Vector2(320.0, 126.0), Vector2(320.0, 304.0), l_col, 2.5)
-
-		# 양쪽 코트 바닥 팀 로고: 인사 단계에 코트가 비어 보이지 않게 크게 표시
-		# 입장 중 페이드인 -> 인사(1.4~2.5s) 최대 -> 포지션 전개 때 옅어짐
-		var emblem_alpha: float = 0.0
-		if _t < 1.40:
-			emblem_alpha = _ease_out(clampf(_t / 1.10, 0.0, 1.0)) * 0.55
-		elif _t < 2.50:
-			emblem_alpha = 0.92
-		elif _t < 3.55:
-			emblem_alpha = lerpf(0.92, 0.30, _ease_in_out(clampf((_t - 2.50) / 1.05, 0.0, 1.0)))
-		else:
-			emblem_alpha = 0.30
-		var emblem_scale: float = 0.82 + 0.18 * _ease_out(clampf(_t / 1.40, 0.0, 1.0))
-		_draw_court_floor_emblem(Vector2(178.0, 214.0), home_prim, home_sec, home_letter, home_name, emblem_alpha, emblem_scale)
-		_draw_court_floor_emblem(Vector2(462.0, 214.0), away_prim, away_sec, away_letter, away_name, emblem_alpha, emblem_scale)
-
-		# 중앙 네트 (입장 연출의 중심 축)
-		draw_rect(Rect2(318.0, 102.0, 4.0, 206.0), Color("#E2E8F0"))
-		for ny in range(114, 302, 10):
-			draw_rect(Rect2(314.0, float(ny), 12.0, 1.0), Color(0.95, 0.98, 1.0, 0.45))
-		draw_rect(Rect2(316.0, 96.0, 8.0, 8.0), Color("#EF4444"))
-		draw_rect(Rect2(316.0, 302.0, 8.0, 8.0), Color("#1E293B"))
-
-		# 스위핑 스포트라이트 빔
-		var sweep: float = sin(_t * 2.4) * 38.0
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(170.0, 0.0), Vector2(210.0, 0.0),
-			Vector2(260.0 + sweep, 310.0), Vector2(120.0 + sweep, 310.0)
-		]), Color(home_sec.r, home_sec.g, home_sec.b, 0.12))
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(430.0, 0.0), Vector2(470.0, 0.0),
-			Vector2(520.0 - sweep, 310.0), Vector2(380.0 - sweep, 310.0)
-		]), Color(away_sec.r, away_sec.g, away_sec.b, 0.12))
-
-		# 4. 양 팀 실제 선발 6명(총 12명) 4단계 입장 코레오그래피 렌더링
-		_draw_team_entrance("home", home_roster, home_prim, home_sec)
-		_draw_team_entrance("away", away_roster, away_prim, away_sec)
-
-		# 5. 네트 인사 단계 말풍선 (1.55s ~ 2.45s)
-		if _t >= 1.55 and _t < 2.48:
-			_draw_speech_bubble(Vector2(214.0, 136.0), "잘 부탁합니다!", home_prim)
-			_draw_speech_bubble(Vector2(426.0, 136.0), "좋은 승부 합시다!", away_prim)
-		elif _t >= 2.85 and _t < 3.55:
-			var short_club: String = home_name.split(" ")[0] if home_name.strip_edges() != "" else "와일드카드"
-			_draw_speech_bubble(Vector2(176.0, 146.0), "%s 파이팅!" % short_club, home_prim)
-
-		# 6. 상단 매치데이 브로드캐스트 배너 (우측 스킵 버튼과 겹치지 않게 x=12..524 배치)
-		var hdr_slide: float = _ease_out(clampf(_t / 0.40, 0.0, 1.0))
-		var hdr_y: float = lerpf(-44.0, 8.0, hdr_slide)
-		draw_rect(Rect2(12.0, hdr_y, 514.0, 34.0), Color("#091122E6"))
-		draw_rect(Rect2(12.0, hdr_y, 232.0, 3.0), home_sec)
-		draw_rect(Rect2(294.0, hdr_y, 232.0, 3.0), away_sec)
-		draw_rect(Rect2(12.0, hdr_y + 32.0, 514.0, 2.0), Color("#38BDF8"))
-		ThemePreset.draw_club_emblem(self, Vector2(32.0, hdr_y + 17.0), 11.0, home_prim, home_sec, home_letter, _font_px)
-		draw_string(_font_b, Vector2(48.0, hdr_y + 22.0), home_name, HORIZONTAL_ALIGNMENT_LEFT, 188.0, 11, Color("#FFFFFF"))
-		draw_string(_font_px, Vector2(246.0, hdr_y + 23.0), "VS", HORIZONTAL_ALIGNMENT_CENTER, 46.0, 13, Color("#FACC15"))
-		draw_string(_font_b, Vector2(296.0, hdr_y + 22.0), away_name, HORIZONTAL_ALIGNMENT_RIGHT, 192.0, 11, Color("#FFFFFF"))
-		ThemePreset.draw_club_emblem(self, Vector2(506.0, hdr_y + 17.0), 11.0, away_prim, away_sec, away_letter, _font_px)
-
-		# 7. 페이즈 자막 & 하단 진행 바 + 터치 스킵 안내
-		var phase_txt: String = "선수단 입장 중..."
-		if _t >= 3.50:
-			phase_txt = "SET 1 · PLAY BALL!"
-		elif _t >= 2.50:
-			phase_txt = "선발 로테이션 포지션 전개"
-		elif _t >= 1.40:
-			phase_txt = "양 팀 네트 앞 상호 인사"
-
-		draw_rect(Rect2(0.0, 316.0, 640.0, 44.0), Color("#091122E0"))
-		draw_rect(Rect2(0.0, 316.0, 640.0 * clampf(_t / 4.0, 0.0, 1.0), 3.0), Color("#38BDF8"))
-		draw_string(_font_b, Vector2(196.0, 336.0), phase_txt, HORIZONTAL_ALIGNMENT_CENTER, 248.0, 10, Color("#FACC15"))
-		draw_string(_font_b, Vector2(196.0, 352.0), "화면 터치 또는 우측 상단 [스킵] 클릭 시 즉시 경기 시작", HORIZONTAL_ALIGNMENT_CENTER, 248.0, 8, Color("#CBD5E1"))
-
-		# 8. 마지막 0.5초 개시 컷인 배너 ("SET 1 · PLAY BALL!")
-		if _t >= 3.50:
-			var fu: float = _ease_out(clampf((_t - 3.50) / 0.22, 0.0, 1.0))
-			var bh: float = 52.0 * fu
-			draw_rect(Rect2(0.0, 180.0 - bh * 0.5, 640.0, bh), Color(0.04, 0.08, 0.16, 0.88 * fu))
-			draw_rect(Rect2(0.0, 180.0 - bh * 0.5, 640.0, 3.0), Color("#38BDF8"))
-			draw_rect(Rect2(0.0, 180.0 + bh * 0.5 - 3.0, 640.0, 3.0), Color("#FACC15"))
-			if fu > 0.45:
-				draw_string(_font_px, Vector2(0.0, 188.0), "SET 1  ·  PLAY BALL!", HORIZONTAL_ALIGNMENT_CENTER, 640.0, 18, Color("#FFFFFF"))
-
-	func _draw_court_floor_emblem(center: Vector2, prim: Color, sec: Color, letter: String, team_name: String, alpha: float, scl: float) -> void:
-		if alpha <= 0.01:
-			return
-		# 코트 바닥에 칠한 로고처럼 원근으로 눌린 타원 엠블럼
-		var rx: float = 74.0 * scl
-		var ry: float = 40.0 * scl
-		var pulse: float = 1.0 + sin(_t * 3.2) * 0.015
-		rx *= pulse
-		ry *= pulse
-		# 외곽 링 (팀 세컨드 컬러)
-		var outer_pts: PackedVector2Array = PackedVector2Array()
-		var inner_pts: PackedVector2Array = PackedVector2Array()
-		for seg in range(36):
-			var ang: float = TAU * float(seg) / 36.0
-			outer_pts.append(center + Vector2(cos(ang) * rx, sin(ang) * ry))
-			inner_pts.append(center + Vector2(cos(ang) * rx * 0.86, sin(ang) * ry * 0.86))
-		draw_colored_polygon(outer_pts, Color(sec.r, sec.g, sec.b, alpha * 0.85))
-		draw_colored_polygon(inner_pts, Color(prim.r, prim.g, prim.b, alpha * 0.78))
-		# 방패 실루엣 (바닥 페인팅 느낌으로 반투명)
-		var sh_w: float = rx * 0.52
-		var sh_h: float = ry * 1.45
-		var shield_pts: PackedVector2Array = PackedVector2Array([
-			center + Vector2(-sh_w, -sh_h * 0.62),
-			center + Vector2(0.0, -sh_h * 0.78),
-			center + Vector2(sh_w, -sh_h * 0.62),
-			center + Vector2(sh_w * 0.88, sh_h * 0.10),
-			center + Vector2(0.0, sh_h * 0.72),
-			center + Vector2(-sh_w * 0.88, sh_h * 0.10)
-		])
-		draw_colored_polygon(shield_pts, Color(0.05, 0.08, 0.16, alpha * 0.42))
-		# 이니셜 크게
-		var letter_sz: int = int(44.0 * scl)
-		draw_string(_font_px, center + Vector2(-60.0, 14.0 * scl), letter, HORIZONTAL_ALIGNMENT_CENTER, 120.0, letter_sz, Color(1.0, 1.0, 1.0, alpha))
-		# 팀명 (엠블럼 아래)
-		var short_name: String = team_name.split(" ")[0] if team_name.strip_edges() != "" else team_name
-		draw_string(_font_b, center + Vector2(-90.0, ry + 16.0), short_name, HORIZONTAL_ALIGNMENT_CENTER, 180.0, 11, Color(1.0, 1.0, 1.0, alpha * 0.95))
-		# 배구공 점 3개 장식 (상단 아치)
-		for dot_i in range(3):
-			var dot_ang: float = -PI * 0.5 + (float(dot_i) - 1.0) * 0.55
-			var dot_pos: Vector2 = center + Vector2(cos(dot_ang) * rx * 0.70, sin(dot_ang) * ry * 0.70)
-			draw_circle(dot_pos, 3.2, Color(1.0, 1.0, 1.0, alpha * 0.85))
-
-	func _draw_team_entrance(team: String, roster: Array[Dictionary], prim: Color, sec: Color) -> void:
-		var is_home: bool = (team == "home")
-		var dir_x: float = 1.0 if is_home else -1.0
-		var count: int = mini(6, roster.size())
-		if count == 0:
-			count = 6
-
-		# 로테이션 6개 포지션 최종 목표 (전위 3명 + 후위 3명) - Godot 4 엄격 타입 Array[Vector2] 안전 분기
-		var form_pts: Array[Vector2] = []
-		if is_home:
-			form_pts = [
-				Vector2(126.0, 268.0), # 0: 후위 우
-				Vector2(246.0, 266.0), # 1: 전위 우
-				Vector2(248.0, 212.0), # 2: 전위 중
-				Vector2(252.0, 158.0), # 3: 전위 좌
-				Vector2(138.0, 160.0), # 4: 후위 좌
-				Vector2(118.0, 214.0)  # 5: 후위 중
-			]
-		else:
-			form_pts = [
-				Vector2(514.0, 160.0),
-				Vector2(394.0, 162.0),
-				Vector2(392.0, 214.0),
-				Vector2(388.0, 266.0),
-				Vector2(502.0, 268.0),
-				Vector2(522.0, 212.0)
-			]
-
-		# Y-정렬용 버퍼 (위쪽 선수가 먼저 그려지도록)
-		var draw_items: Array[Dictionary] = []
-		for i in range(count):
-			var net_y: float = 152.0 + float(i) * 26.5
-			var net_pos: Vector2 = Vector2(272.0 if is_home else 368.0, net_y)
-			var tunnel_pos: Vector2 = Vector2(-22.0 if is_home else 662.0, 210.0 + (float(i) - 2.5) * 14.0)
-			var target_form: Vector2 = form_pts[i]
-
-			var pos: Vector2 = net_pos
-			var pose: String = "idle"
-			var hop: float = 0.0
-
-			if _t < 1.40:
-				# Phase 1: 터널에서 순차 조깅 입장
-				var stagger: float = float(i) * 0.10
-				var u: float = _ease_out(clampf((_t - stagger) / 0.80, 0.0, 1.0))
-				pos = tunnel_pos.lerp(net_pos, u)
-				if u > 0.0 and u < 0.99:
-					hop = -absf(sin(_t * 16.0 + float(i))) * 6.0
-					pose = "idle"
-			elif _t < 2.50:
-				# Phase 2: 네트 앞 도열 -> 동시 인사(receive 숙임) -> 파이팅(block)
-				pos = net_pos
-				var bu: float = _t - 1.40
-				if bu >= 0.25 and bu < 0.72:
-					pose = "receive"
-				elif bu >= 0.72 and bu < 1.05:
-					pose = "block"
-					hop = -absf(sin((bu - 0.72) * 14.0)) * 5.0
-				else:
-					pose = "idle"
-			else:
-				# Phase 3: 선발 포지션으로 산개 이동 후 파이팅 점프
-				var fu: float = _ease_in_out(clampf((_t - 2.50) / 0.82, 0.0, 1.0))
-				pos = net_pos.lerp(target_form, fu)
-				if fu < 0.98:
-					hop = -absf(sin(_t * 15.0 + float(i) * 1.1)) * 5.0
-					pose = "idle"
-				elif _t >= 3.30 and _t < 3.62:
-					pose = "block"
-					hop = -absf(sin((_t - 3.30) * 12.0)) * 7.0
-				else:
-					pose = "idle"
-
-			var entry: Dictionary = roster[i] if i < roster.size() else {}
-			draw_items.append({
-				"idx": i,
-				"pos": pos,
-				"hop": hop,
-				"pose": pose,
-				"entry": entry
-			})
-
-		draw_items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			return (a["pos"] as Vector2).y < (b["pos"] as Vector2).y
-		)
-
-		for it in draw_items:
-			var p_pos: Vector2 = it["pos"] as Vector2
-			var hop_y: float = float(it["hop"])
-			var p_pose: String = str(it["pose"])
-			var entry: Dictionary = it["entry"] as Dictionary
-			var vis: Dictionary = entry.get("vis", {}) as Dictionary
-			var skin_c: Color = vis.get("skin_col", Color("#F6C9A5")) as Color
-			var hair_c: Color = vis.get("hair_col", Color("#1E2430")) as Color
-			var hair_s: int = int(vis.get("hair_style", int(it["idx"]) % 8))
-			var acc_s: int = int(vis.get("accessory", 0))
-			var h_scale: float = float(vis.get("height_scale", 1.0))
-			var p_pos_code: String = str(entry.get("pos", "OH"))
-			var p_name: String = str(entry.get("name", ""))
-			var j_col: Color = Color("#F59E0B") if p_pos_code == "L" else prim
-
-			CourtRenderer.draw_sd_character_sprite(
-				self, p_pos + Vector2(0.0, hop_y),
-				j_col, j_col.darkened(0.28), sec, Color("#1E1624"),
-				skin_c, hair_c, dir_x, p_pose, 1.50 * h_scale,
-				hair_s, acc_s, _t + float(it["idx"]) * 0.4, true, -1, 1.0, vis
-			)
-			# 이름표 (네트 도열~포지션 전개 중 깔끔하게 표시)
-			if p_name != "" and p_pos.x > 16.0 and p_pos.x < 624.0:
-				var tag: String = "%s %s" % [p_pos_code, p_name]
-				var tw: float = _font_b.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x + 8.0
-				draw_rect(Rect2(roundf(p_pos.x - tw * 0.5), roundf(p_pos.y + 3.0), tw, 11.0), Color(0.06, 0.09, 0.16, 0.80))
-				draw_string(_font_b, Vector2(roundf(p_pos.x - tw * 0.5) + 4.0, roundf(p_pos.y + 11.0)), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#F8FAFC"))
-
-	func _draw_speech_bubble(anchor: Vector2, txt: String, accent: Color) -> void:
-		var tw: float = _font_b.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 14.0
-		var bx: float = roundf(anchor.x - tw * 0.5)
-		var by: float = roundf(anchor.y - 18.0)
-		draw_rect(Rect2(bx, by, tw, 16.0), Color("#FFFDF7"))
-		draw_rect(Rect2(bx, by, tw, 16.0), accent, false, 1.5)
-		draw_string(_font_b, Vector2(bx + 7.0, by + 11.5), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#0F172A"))
