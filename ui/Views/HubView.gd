@@ -407,12 +407,12 @@ func _build_left_column(main_split: HBoxContainer) -> void:
 	)
 	stage_inner.add_child(wb_hotspot)
 
-	# 우측 화이트보드 앞 감독 NPC (클릭 시 한 줄 코치 조언)
+	# 우측 화이트보드 앞 감독 NPC (클릭 시 한 줄 코치 조언 — 주전 6인과 겹치지 않도록 우측 화이트보드 하단 정렬)
 	_coach_portrait.name = "CoachNpcSprite"
 	_coach_portrait.show_bg = false
 	_coach_portrait.animate = true
-	_coach_portrait.anchor_left = 0.84
-	_coach_portrait.anchor_right = 0.84
+	_coach_portrait.anchor_left = 0.91
+	_coach_portrait.anchor_right = 0.91
 	_coach_portrait.anchor_top = 0.56
 	_coach_portrait.anchor_bottom = 0.56
 	_coach_portrait.offset_left = -17.0
@@ -425,10 +425,10 @@ func _build_left_column(main_split: HBoxContainer) -> void:
 	)
 	stage_inner.add_child(_coach_portrait)
 
-	# 주전 6인 인터랙티브 슬롯 (사물함 6칸 바로 앞 바닥 Y 52~68% 구간 1:1 정렬)
+	# 주전 6인 인터랙티브 슬롯 (사물함 6칸 바로 앞 바닥 Y 52~68% 구간 1:1 정렬, 우측 잘림·감독 겹침 없음)
 	_starter_slots_row.name = "StarterSlotsRow"
-	_starter_slots_row.anchor_left = 0.14
-	_starter_slots_row.anchor_right = 0.80
+	_starter_slots_row.anchor_left = 0.02
+	_starter_slots_row.anchor_right = 0.84
 	_starter_slots_row.anchor_top = 0.58
 	_starter_slots_row.anchor_bottom = 0.58
 	_starter_slots_row.offset_left = 0.0
@@ -442,7 +442,7 @@ func _build_left_column(main_split: HBoxContainer) -> void:
 	for i in range(6):
 		var slot: LockerStarterSlot = LockerStarterSlot.new()
 		slot.name = "StarterSlot_%d" % (i + 1)
-		slot.custom_minimum_size = Vector2(54.0, 68.0)
+		slot.custom_minimum_size = Vector2(50.0, 68.0)
 		slot.player_clicked.connect(func(d: Dictionary) -> void:
 			_detail_modal.open_player(d, false)
 		)

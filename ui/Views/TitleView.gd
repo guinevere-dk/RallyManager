@@ -28,6 +28,7 @@ const TitleBackdrop: GDScript = preload("res://ui/TitleBackdrop.gd")
 var _hero_canvas: Control = null
 var _title_layer: Control = Control.new()
 var _fade_t: float = 0.0
+var _menu_vignette: Panel = null
 var _util_row: HBoxContainer = null
 var _btn_settings: Button = Button.new()
 var _btn_lang: Button = Button.new()
@@ -143,15 +144,17 @@ func _build_ui() -> void:
 	# 중앙 버튼 그룹 뒤 어두운 반투명 비네팅 백드롭 (버튼·텍스트 대비 강화)
 	var menu_vignette: Panel = Panel.new()
 	menu_vignette.name = "MenuVignette"
+	menu_vignette.modulate = Color(1, 1, 1, 0)
 	menu_vignette.position = Vector2(188, 198)
 	menu_vignette.size = Vector2(264, 146)
 	menu_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var vig_sb: StyleBoxFlat = StyleBoxFlat.new()
-	vig_sb.bg_color = Color(0.05, 0.08, 0.15, 0.62)
-	vig_sb.border_color = Color(0.12, 0.09, 0.14, 0.55)
+	vig_sb.bg_color = Color(0.05, 0.08, 0.15, 0.68)
+	vig_sb.border_color = Color(0.12, 0.09, 0.14, 0.62)
 	vig_sb.set_border_width_all(2)
 	vig_sb.set_corner_radius_all(2)
 	menu_vignette.add_theme_stylebox_override("panel", vig_sb)
+	_menu_vignette = menu_vignette
 	stage.add_child(menu_vignette)
 
 	# 메인 메뉴 액션 도크 (중앙 컬럼 x=204..436, 좌우 연습 드릴과 완전 분리)
@@ -215,7 +218,7 @@ func _build_ui() -> void:
 	util_row.add_child(_btn_lang)
 
 	var ver_lbl: Label = Label.new()
-	ver_lbl.text = "v1.1.17"
+	ver_lbl.text = "v1.1.19"
 	ver_lbl.position = Vector2(540, 8)
 	ver_lbl.size = Vector2(88, 16)
 	ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -245,6 +248,8 @@ func _process(delta: float) -> void:
 		_fade_t = minf(1.0, _fade_t + delta / 0.55)
 		var a: float = _fade_t * _fade_t * (3.0 - 2.0 * _fade_t)
 		_sub_lbl.modulate = Color(1, 1, 1, a)
+		if _menu_vignette != null:
+			_menu_vignette.modulate = Color(1, 1, 1, a)
 		_main_menu_box.modulate = Color(1, 1, 1, a)
 		if _util_row != null:
 			_util_row.modulate = Color(1, 1, 1, a)
