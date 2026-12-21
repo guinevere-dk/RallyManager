@@ -77,15 +77,36 @@ var font_bold: Font = ThemePreset.create_korean_font(true)
 var playback_speed: float = 1.0
 var selected_player_id: String = ""
 
+const COVER_CLAMP_PX: float = 24.0
+const BLOCKER_SLOT_OFFSET_Y_PX: float = 18.0
+const FACING_DEADZONE_PX: float = 12.0
+const RESET_WALK_DURATION_SEC: float = 0.60
+const ARRIVAL_DECEL_PX: float = 18.0
+const SPEED_WALK_PX: float = 105.0
+const SPEED_COVER_PX: float = 135.0
+const SPEED_CHASE_PX: float = 195.0
+const SPEED_BLOCK_PX: float = 175.0
+const SPEED_RESET_PX: float = 130.0
+
 var _anim_time: float = 0.0
 var _player_jumps: Dictionary = {}
 var _player_poses: Dictionary = {}
 var _player_motion: Dictionary = {}
 var _player_norm_pos: Dictionary = {}
+var _player_facing: Dictionary = {}
 var _player_dig_slides: Dictionary = {}
 var _penetration_pid: String = ""
 var _penetration_timer: float = 0.0
 var _penetration_progress: float = 0.0
+
+# Phase 3: 리시브 담당 1인 선행 배정 / 블로킹 슬롯 락 / 랠리 종료 RESET_WALK
+var _assigned_serve_receiver_pid: String = ""
+var _anticipated_mover: Dictionary = {}
+var _locked_blocker_plan: Dictionary = {}
+var _locked_blocker_beat_key: String = ""
+var _reset_walk_active: bool = false
+var _reset_walk_timer: float = 0.0
+var _beat_seq: int = 0
 
 var _rally_queue: Array[Dictionary] = []
 var _active_beat: Dictionary = {}
@@ -474,10 +495,21 @@ func start_opening_ready_beat(duration: float = 1.2, set_num: int = 1, subtitle:
 func _start_player_jump_motion(pid: String, peak_h: float, target_pose: String, p_pos: Vector2) -> void:
 	if pid == "":
 		return
+	# 이미 체공 중(예비/점프/정점/하강)인 선수를 0으로 스냅 리셋해 깜빡이는 버그 차단
+	if _player_motion.has(pid):
+		var cur_m: Dictionary = _player_motion[pid] as Dictionary
+		var cur_ph: String = str(cur_m.get("phase", ""))
+		if cur_ph in ["anticipation", "arc", "jump", "hold", "fall"]:
+			cur_m["peak"] = maxf(float(cur_m.get("peak", peak_h)), peak_h)
+			if target_pose != "":
+				cur_m["pose"] = target_pose
+			cur_m["pos"] = p_pos
+			_player_motion[pid] = cur_m
+			return
 	_player_motion[pid] = {
 		"phase": "anticipation",
-		"timer": 0.08,
-		"duration": 0.08,
+		"timer": 0.06,
+		"duration": 0.06,
 		"peak": peak_h,
 		"pose": target_pose,
 		"pos": p_pos
@@ -533,9 +565,19 @@ func bind_engine(p_engine: MatchEngine) -> void:
 	if engine.has_signal("ai_tactical_event") and not engine.ai_tactical_event.is_connected(_on_ai_tactical_event):
 		engine.ai_tactical_event.connect(_on_ai_tactical_event)
 	_player_norm_pos.clear()
+	_player_facing.clear()
+	_player_motion.clear()
+	_player_jumps.clear()
+	_player_poses.clear()
 	_rally_queue.clear()
 	_active_beat = {}
 	_choreography_active = false
+	_assigned_serve_receiver_pid = ""
+	_anticipated_mover.clear()
+	_locked_blocker_plan.clear()
+	_locked_blocker_beat_key = ""
+	_reset_walk_active = false
+	_reset_walk_timer = 0.0
 	_celebration_team = ""
 	_celebration_timer = 0.0
 	_celebration_lines.clear()
@@ -552,7 +594,7 @@ func bind_engine(p_engine: MatchEngine) -> void:
 
 
 func is_choreography_busy() -> bool:
-	return _choreography_active or not _rally_queue.is_empty() or _opening_hold_timer > 0.0
+	return _choreography_active or _reset_walk_active or not _rally_queue.is_empty() or _opening_hold_timer > 0.0
 
 
 func flush_choreography() -> void:
@@ -563,8 +605,15 @@ func flush_choreography() -> void:
 	_opening_hold_timer = 0.0
 	_opening_whistle_delay = 0.0
 	_opening_whistle_played = true
-	if _choreography_active:
-		_choreography_active = false
+	_assigned_serve_receiver_pid = ""
+	_anticipated_mover.clear()
+	_locked_blocker_plan.clear()
+	_locked_blocker_beat_key = ""
+	var was_busy: bool = _choreography_active or _reset_walk_active
+	_choreography_active = false
+	_reset_walk_active = false
+	_reset_walk_timer = 0.0
+	if was_busy:
 		rally_visual_finished.emit()
 	queue_redraw()
 
@@ -714,44 +763,26 @@ func _process(delta: float) -> void:
 			_player_poses[pid] = "receive"
 			_player_jumps[pid] = 0.0
 			if mt <= 0.0:
-				m["phase"] = "jump"
-				m["duration"] = 0.22
-				m["timer"] = 0.22
+				m["phase"] = "arc"
+				m["duration"] = 0.46
+				m["timer"] = 0.46
 				_player_poses[pid] = t_pose
 				spawn_dust(m_pos, 4)
 			else:
 				m["timer"] = mt
-		elif ph == "jump":
+		elif ph == "arc" or ph == "jump" or ph == "hold" or ph == "fall":
+			# 순수 포물선 점프 높이 (VisualPivot 오프셋 전용, 바닥 좌표·그림자 불변)
 			var u: float = clampf(1.0 - (mt / dur), 0.0, 1.0)
-			_player_jumps[pid] = sin(u * PI * 0.5) * pk
-			_player_poses[pid] = t_pose
-			if mt <= 0.0:
-				m["phase"] = "hold"
-				m["duration"] = 0.08
-				m["timer"] = 0.08
-				_player_jumps[pid] = pk
-			else:
-				m["timer"] = mt
-		elif ph == "hold":
-			_player_jumps[pid] = pk
-			_player_poses[pid] = t_pose
-			if mt <= 0.0:
-				m["phase"] = "fall"
-				m["duration"] = 0.18
-				m["timer"] = 0.18
-			else:
-				m["timer"] = mt
-		elif ph == "fall":
-			var f_ratio: float = clampf(mt / dur, 0.0, 1.0)
-			_player_jumps[pid] = pk * f_ratio
+			var arc_h: float = 4.0 * u * (1.0 - u) * pk
+			_player_jumps[pid] = maxf(0.0, arc_h)
 			_player_poses[pid] = t_pose
 			if mt <= 0.0:
 				m["phase"] = "land"
-				m["duration"] = 0.10
-				m["timer"] = 0.10
+				m["duration"] = 0.08
+				m["timer"] = 0.08
 				_player_jumps[pid] = 0.0
 				_player_poses[pid] = "receive"
-				spawn_dust(m_pos, 4)
+				spawn_dust(m_pos, 3)
 			else:
 				m["timer"] = mt
 		else:
@@ -853,6 +884,13 @@ func _process(delta: float) -> void:
 		_beat_timer -= spd_step
 		if _beat_timer <= 0.0:
 			_advance_next_beat()
+	elif _reset_walk_active:
+		var walk_step: float = delta * (1.0 if playback_speed <= 1.0 else minf(2.0, playback_speed * 0.72))
+		_reset_walk_timer -= walk_step
+		if _reset_walk_timer <= 0.0:
+			_reset_walk_active = false
+			_reset_walk_timer = 0.0
+			rally_visual_finished.emit()
 
 	var done_slides: Array[String] = []
 	for spid_var in _player_dig_slides.keys():
@@ -1182,6 +1220,12 @@ func _on_rally_choreography_ready(steps: Array) -> void:
 	for s_var: Variant in steps:
 		if typeof(s_var) == TYPE_DICTIONARY:
 			_rally_queue.append((s_var as Dictionary).duplicate(true))
+	_reset_walk_active = false
+	_reset_walk_timer = 0.0
+	_assigned_serve_receiver_pid = ""
+	_anticipated_mover.clear()
+	_locked_blocker_plan.clear()
+	_locked_blocker_beat_key = ""
 	_choreography_active = true
 	_active_beat = {}
 	_beat_timer = 0.0
@@ -1191,6 +1235,7 @@ func _on_rally_choreography_ready(steps: Array) -> void:
 
 func _advance_next_beat() -> void:
 	if _rally_queue.is_empty():
+		var was_score_end: bool = (str(_active_beat.get("type", "")) == "score")
 		_active_beat = {}
 		_choreography_active = false
 		_beat_timer = 0.0
@@ -1199,10 +1244,24 @@ func _advance_next_beat() -> void:
 		_beat_prejump_triggered = false
 		_beat_pending_callout = {}
 		_beat_pending_sfx = ""
-		rally_visual_finished.emit()
+		_assigned_serve_receiver_pid = ""
+		_anticipated_mover.clear()
+		_locked_blocker_plan.clear()
+		_locked_blocker_beat_key = ""
+		_penetration_pid = ""
+		_penetration_timer = 0.0
+		if was_score_end:
+			# 랠리/득점 종료 시 즉시 포메이션 스냅 금지 -> 0.5~0.7초 동안 다음 로테이션 위치로 자연스럽게 걸어 복귀
+			_reset_walk_active = true
+			_reset_walk_timer = RESET_WALK_DURATION_SEC
+			_celebration_team = ""
+			_celebration_timer = 0.0
+		else:
+			rally_visual_finished.emit()
 		queue_redraw()
 		return
 	_active_beat = _rally_queue.pop_front() as Dictionary
+	_beat_seq += 1
 	_beat_mid_triggered = false
 	_beat_prejump_triggered = false
 	_play_beat(_active_beat)
@@ -1468,9 +1527,11 @@ func _play_beat(beat: Dictionary) -> void:
 		_beat_duration = routine_dur + 0.74
 		_beat_launch_delay = routine_dur + 0.24
 		_beat_launched = false
-		# 엔드라인(±1.0) 뒤 코트 밖에서 서브
-		var srv_norm: Vector2 = Vector2(-1.09 if team == "home" else 1.09, clampf(_get_player_norm_or_base(team, actor).y, 0.18, 0.82))
-		_player_norm_pos[actor] = srv_norm
+		# 엔드라인(±1.0) 뒤 코트 밖 서브 위치 — 최초 프레임 외에는 순간이동(Snap) 없이 걸어서 이동
+		var srv_base: Vector2 = _get_player_norm_or_base(team, actor)
+		var srv_norm: Vector2 = Vector2(-1.09 if team == "home" else 1.09, clampf(srv_base.y, 0.18, 0.82))
+		if not _player_norm_pos.has(actor):
+			_player_norm_pos[actor] = srv_norm
 		var srv_pt: Vector2 = _court_point(srv_norm.x, srv_norm.y)
 		_serve_routine = {
 			"pid": actor, "team": team, "kind": _pick_serve_routine(actor),
@@ -1490,6 +1551,15 @@ func _play_beat(beat: Dictionary) -> void:
 			_ball_target_norm = _get_player_norm_or_base(target_team, target_actor)
 		else:
 			_ball_target_norm = Vector2(1.08 if team == "home" else -1.08, clampf(srv_norm.y + randf_range(-0.18, 0.18), 0.18, 0.82))
+		# 예측 이동(Anticipation): 서브 타격 직후 가장 가까운 담당 리시버 1명을 선행 배정
+		_assigned_serve_receiver_pid = _pick_nearest_receiver(target_team, target_actor, _ball_target_norm)
+		_anticipated_mover = {
+			"pid": _assigned_serve_receiver_pid,
+			"team": target_team,
+			"target_norm": _ball_target_norm
+		}
+		_locked_blocker_plan.clear()
+		_locked_blocker_beat_key = ""
 		_ball_start_norm = srv_norm
 		var c_srv0: Dictionary = _player_ball_contact(team, actor, srv_pt, "serve")
 		_ball_start = c_srv0["ground"] as Vector2
@@ -1543,6 +1613,7 @@ func _play_beat(beat: Dictionary) -> void:
 			var is_emg_rcv: bool = bool(beat.get("is_emergency_set", false))
 			_active_set_spot_norm = _compute_set_spot_norm(team, target_actor, is_emg_rcv)
 			_ball_target_norm = _active_set_spot_norm
+			_anticipated_mover = {"pid": target_actor, "team": team, "target_norm": _active_set_spot_norm}
 			var c_set_dst: Dictionary = _player_ball_contact(team, target_actor, _court_point(_ball_target_norm.x, _ball_target_norm.y), "set")
 			_ball_target = c_set_dst["ground"] as Vector2
 			_ball_start_z = float(c_rcv_start["z"])
@@ -1590,6 +1661,9 @@ func _play_beat(beat: Dictionary) -> void:
 			atk_y = 0.44 if set_norm.y > 0.5 else 0.56
 		_ball_start_norm = set_norm
 		_ball_target_norm = Vector2(atk_x, atk_y)
+		_anticipated_mover = {"pid": target_actor, "team": team, "target_norm": _ball_target_norm}
+		_locked_blocker_plan.clear()
+		_locked_blocker_beat_key = ""
 		var c_set_s: Dictionary = _player_ball_contact(team, actor, _court_point(set_norm.x, set_norm.y), "set")
 		var c_spk_d: Dictionary = _player_ball_contact(team, target_actor, _court_point(atk_x, atk_y), "spike")
 		_ball_start = c_set_s["ground"] as Vector2
@@ -1655,6 +1729,7 @@ func _play_beat(beat: Dictionary) -> void:
 			var dig_x: float = clampf(def_base.x + randf_range(-0.06, 0.06), dig_x_min, 0.88) if target_team == "away" else clampf(def_base.x + randf_range(-0.06, 0.06), -0.88, -dig_x_min)
 			var dig_y: float = clampf(def_base.y + lat_sign * (0.08 if is_dump_spk else randf_range(0.12, 0.19)), 0.14, 0.86)
 			_ball_target_norm = Vector2(dig_x, dig_y)
+			_anticipated_mover = {"pid": target_actor, "team": target_team, "target_norm": _ball_target_norm}
 			var c_dig_d: Dictionary = _player_ball_contact(target_team, target_actor, _court_point(_ball_target_norm.x, _ball_target_norm.y), "dig")
 			_ball_target = c_dig_d["ground"] as Vector2
 			_ball_end_z = float(c_dig_d["z"])
@@ -1726,12 +1801,13 @@ func _play_beat(beat: Dictionary) -> void:
 		_beat_pending_sfx = ""
 		var dig_norm: Vector2 = _ball_target_norm
 		_start_player_dig_slide(actor, team, dig_norm)
-		_player_norm_pos[actor] = _get_player_norm_or_base(team, actor).lerp(dig_norm, 0.72)
+		# 순간이동(lerp 0.72 snap) 제거: 스파이크 비행 중 예측 이동으로 이미 도달
 		_player_poses[actor] = "dig"
 		var is_emg_dig: bool = bool(beat.get("is_emergency_set", false))
 		_active_set_spot_norm = _compute_set_spot_norm(team, target_actor, is_emg_dig)
 		_ball_start_norm = dig_norm
 		_ball_target_norm = _active_set_spot_norm
+		_anticipated_mover = {"pid": target_actor, "team": team, "target_norm": _active_set_spot_norm}
 		var c_dig_s: Dictionary = _player_ball_contact(team, actor, _court_point(dig_norm.x, dig_norm.y), "dig")
 		var c_dig_t: Dictionary = _player_ball_contact(team, target_actor, _court_point(_ball_target_norm.x, _ball_target_norm.y), "set")
 		_ball_start = c_dig_s["ground"] as Vector2
@@ -1872,7 +1948,10 @@ func _get_rally_slot_norm(team: String, court: Array[String], slot_idx: int, pid
 
 
 func _resolve_converging_blockers(def_team: String, def_court: Array[String], spiker_ny: float, ref_beat: Dictionary) -> Dictionary:
-	# 블로커 수렴 대상 2인(페이크 유혹 시 사이드 1인)과 페이크 유혹 중앙 블로커를 결정
+	# 비트 단위로 블로커 슬롯(메인/보조)을 고정 캐시하여 매 프레임 정렬 뒤집힘·진동을 차단
+	var lock_key: String = "%d_%s_%.2f" % [_beat_seq, def_team, snappedf(spiker_ny, 0.05)]
+	if _locked_blocker_beat_key == lock_key and not _locked_blocker_plan.is_empty():
+		return _locked_blocker_plan
 	var front_ids: Array[String] = []
 	for fi in [1, 2, 3]:
 		if fi < def_court.size():
@@ -1883,7 +1962,13 @@ func _resolve_converging_blockers(def_team: String, def_court: Array[String], sp
 		central_id = def_court[2]
 	var sorted_f: Array[String] = front_ids.duplicate()
 	sorted_f.sort_custom(func(a: String, b: String) -> bool:
-		return absf(_get_player_norm_or_base(def_team, a).y - spiker_ny) < absf(_get_player_norm_or_base(def_team, b).y - spiker_ny)
+		var slot_a: int = def_court.find(a)
+		var slot_b: int = def_court.find(b)
+		var da: float = absf(_get_base_slot_norm(def_team, slot_a).y - spiker_ny) if slot_a != -1 else 1.0
+		var db: float = absf(_get_base_slot_norm(def_team, slot_b).y - spiker_ny) if slot_b != -1 else 1.0
+		if is_equal_approx(da, db):
+			return slot_a < slot_b
+		return da < db
 	)
 	var active_blockers: Array[String] = []
 	var max_blk: int = 1 if decoy_lured else 2
@@ -1893,11 +1978,128 @@ func _resolve_converging_blockers(def_team: String, def_court: Array[String], sp
 		if decoy_lured and cand == central_id:
 			continue
 		active_blockers.append(cand)
-	return {
+	# 메인(target_y - 18px)/보조(target_y + 18px) 배정 시 상하 교차 통과를 막기 위해 실제 Y 오름차순으로 정렬
+	active_blockers.sort_custom(func(a: String, b: String) -> bool:
+		var pa_y: float = _get_player_norm_or_base(def_team, a).y
+		var pb_y: float = _get_player_norm_or_base(def_team, b).y
+		if is_equal_approx(pa_y, pb_y):
+			return def_court.find(a) < def_court.find(b)
+		return pa_y < pb_y
+	)
+	_locked_blocker_beat_key = lock_key
+	_locked_blocker_plan = {
 		"active": active_blockers,
 		"decoy_lured": decoy_lured,
 		"central_id": central_id
 	}
+	return _locked_blocker_plan
+
+
+func _screen_to_court_norm(pt: Vector2) -> Vector2:
+	var ny: float = clampf((pt.y - COURT_TOP_Y) / maxf(1.0, COURT_BOT_Y - COURT_TOP_Y), -0.15, 1.15)
+	var half_w: float = lerpf(TOP_HALF_W, BOT_HALF_W, clampf(ny, 0.0, 1.0))
+	var nx: float = clampf((pt.x - CENTER_X) / maxf(1.0, half_w), -1.16, 1.16)
+	return Vector2(nx, ny)
+
+
+func _move_norm_toward(cur_norm: Vector2, target_norm: Vector2, max_speed_px: float, delta: float) -> Vector2:
+	var cur_pt: Vector2 = _court_point(cur_norm.x, cur_norm.y)
+	var tgt_pt: Vector2 = _court_point(target_norm.x, target_norm.y)
+	var dist_px: float = cur_pt.distance_to(tgt_pt)
+	if dist_px <= 0.6:
+		return target_norm
+	# 도착 직전(18px 이내) 부드러운 감속 (급가속 비율 lerp 제거)
+	var decel: float = clampf(dist_px / ARRIVAL_DECEL_PX, 0.35, 1.0)
+	var spd_mult: float = maxf(1.0, playback_speed * 0.78)
+	var step_px: float = max_speed_px * decel * delta * spd_mult
+	var next_pt: Vector2 = cur_pt.move_toward(tgt_pt, step_px)
+	return _screen_to_court_norm(next_pt)
+
+
+func _clamp_cover_offset_px(anchor_norm: Vector2, desired_norm: Vector2, max_px: float) -> Vector2:
+	var a_pt: Vector2 = _court_point(anchor_norm.x, anchor_norm.y)
+	var d_pt: Vector2 = _court_point(desired_norm.x, desired_norm.y)
+	var delta_v: Vector2 = d_pt - a_pt
+	if delta_v.length() > max_px:
+		d_pt = a_pt + delta_v.normalized() * max_px
+	return _screen_to_court_norm(d_pt)
+
+
+func _pick_nearest_receiver(def_team: String, hint_pid: String, landing_norm: Vector2) -> String:
+	if hint_pid != "":
+		return hint_pid
+	if engine == null:
+		return ""
+	var d_court: Array[String] = engine.home_rot.get_active_court_ids(engine.players_db, engine.serving_team == "home") if def_team == "home" else engine.away_rot.get_active_court_ids(engine.players_db, engine.serving_team == "away")
+	var best_pid: String = ""
+	var best_dist: float = 99999.0
+	var land_pt: Vector2 = _court_point(landing_norm.x, landing_norm.y)
+	for i in range(mini(6, d_court.size())):
+		var pid: String = d_court[i]
+		var p_pt: Vector2 = _court_point(_get_player_norm_or_base(def_team, pid).x, _get_player_norm_or_base(def_team, pid).y)
+		var d: float = p_pt.distance_to(land_pt)
+		if d < best_dist:
+			best_dist = d
+			best_pid = pid
+	return best_pid
+
+
+func _get_serve_receive_anchor_norm(team: String, court: Array[String], rcv_form: Array, pid: String, slot_idx: int) -> Vector2:
+	var sign_x: float = -1.0 if team == "home" else 1.0
+	var is_home: bool = (team == "home")
+	# 후위 리시브 3인 W자 분산 고정 앵커 (좌/중앙 딥/우)
+	var w_back_spots: Array[Vector2] = [
+		Vector2(0.66 * sign_x, 0.18),
+		Vector2(0.82 * sign_x, 0.50),
+		Vector2(0.66 * sign_x, 0.82)
+	]
+	var rcv_list: Array[String] = []
+	if not rcv_form.is_empty():
+		for rv in rcv_form:
+			var r_id: String = str(rv)
+			if r_id != "" and court.has(r_id) and not rcv_list.has(r_id):
+				rcv_list.append(r_id)
+	else:
+		for bi in [4, 5, 0]:
+			if bi < court.size():
+				rcv_list.append(court[bi])
+
+	if rcv_list.has(pid):
+		# 현재 base Y 기준으로 정렬해 3인 이동 동선 교차/뭉침 방지
+		var sorted_rcv: Array[String] = rcv_list.duplicate()
+		sorted_rcv.sort_custom(func(a: String, b: String) -> bool:
+			var sa: int = court.find(a)
+			var sb: int = court.find(b)
+			return _get_base_slot_norm(team, sa).y < _get_base_slot_norm(team, sb).y
+		)
+		var w_idx: int = clampi(sorted_rcv.find(pid), 0, 2)
+		return w_back_spots[w_idx]
+
+	# 전위 / 비리시버 3인 네트 앞 대기 앵커 (세터 우측/상단 분리 + 나머지 2인 중앙/반대 날개)
+	var pdata: Dictionary = (engine.players_db.get(pid, {}) as Dictionary) if engine != null else {}
+	if str(pdata.get("pos", "")) == "S":
+		return Vector2(0.18 * sign_x, 0.78 if is_home else 0.22)
+	var non_rcv_non_setter: Array[String] = []
+	for ci in range(mini(6, court.size())):
+		var cid: String = court[ci]
+		if rcv_list.has(cid):
+			continue
+		var c_pos: String = str((engine.players_db.get(cid, {}) as Dictionary).get("pos", "")) if engine != null else ""
+		if c_pos == "S":
+			continue
+		non_rcv_non_setter.append(cid)
+	var front_wait_spots: Array[Vector2] = [
+		Vector2(0.28 * sign_x, 0.22 if is_home else 0.78),
+		Vector2(0.28 * sign_x, 0.50),
+		Vector2(0.28 * sign_x, 0.72 if is_home else 0.28)
+	]
+	non_rcv_non_setter.sort_custom(func(a: String, b: String) -> bool:
+		return _get_base_slot_norm(team, court.find(a)).y < _get_base_slot_norm(team, court.find(b)).y
+	)
+	var f_idx: int = non_rcv_non_setter.find(pid)
+	if f_idx != -1:
+		return front_wait_spots[clampi(f_idx, 0, front_wait_spots.size() - 1)]
+	return _get_base_slot_norm(team, slot_idx)
 
 
 func _apply_team_anti_overlap(court: Array[String], team: String, active_pid: String, converging_blockers: Array[String] = []) -> void:
@@ -1917,24 +2119,29 @@ func _apply_team_anti_overlap(court: Array[String], team: String, active_pid: St
 				if not _player_norm_pos.has(pj):
 					continue
 				var pos_j: Vector2 = _player_norm_pos[pj] as Vector2
-				# 2인 블로킹 수렴 벽은 네트 앞에서 타이트하게 밀착 허용 (min_ry=0.085)
-				var both_blk: bool = converging_blockers.has(pi) and converging_blockers.has(pj)
-				var min_rx: float = 0.11 if both_blk else 0.16
-				var min_ry: float = 0.085 if both_blk else 0.18
+				# 2인 블로커는 ±18px 사전 분리 슬롯을 사용하므로 상호 밀어내기 진동 방지
+				if converging_blockers.has(pi) and converging_blockers.has(pj):
+					continue
+				var min_rx: float = 0.16
+				var min_ry: float = 0.18
 				var dx: float = pos_j.x - pos_i.x
 				var dy: float = pos_j.y - pos_i.y
 				var ex: float = dx / min_rx
 				var ey: float = dy / min_ry
 				var ed: float = sqrt(ex * ex + ey * ey)
-				if ed < 1.0:
+				# 데드존(0.95) 적용 + 프레임당 최대 밀어내기 상한(2.5px)으로 스냅/진동 차단
+				if ed < 0.95:
 					var push_dir: Vector2
 					if ed > 0.001:
 						push_dir = Vector2(ex / ed, ey / ed)
 					else:
 						push_dir = Vector2(0.0, 1.0 if ((i + j) % 2 == 0) else -1.0)
-					var overlap: float = (1.0 - ed) * 0.55
+					var overlap: float = (0.95 - ed) * 0.35
 					var sep: Vector2 = Vector2(push_dir.x * min_rx * overlap, push_dir.y * min_ry * overlap)
-					var wi: float = 0.20 if pi == active_pid else (0.80 if pj == active_pid else 0.50)
+					var sep_len: float = Vector2(sep.x * 229.0, sep.y * 152.0).length()
+					if sep_len > 2.5:
+						sep *= (2.5 / sep_len)
+					var wi: float = 0.15 if pi == active_pid else (0.85 if pj == active_pid else 0.50)
 					var wj: float = 1.0 - wi
 					pos_i = Vector2(clampf(pos_i.x - sep.x * wi, min_x, max_x), clampf(pos_i.y - sep.y * wi, 0.12, 0.88))
 					pos_j = Vector2(clampf(pos_j.x + sep.x * wj, min_x, max_x), clampf(pos_j.y + sep.y * wj, 0.12, 0.88))
@@ -1966,13 +2173,13 @@ func _update_all_player_targets(delta: float) -> void:
 		if str(nxt.get("type", "")) == "spike":
 			blk_ref_beat = nxt
 	var is_live_rally: bool = _choreography_active and (b_type == "receive" or b_type == "dig" or b_type == "set" or b_type == "spike" or (b_type == "serve" and _beat_launched and _ball_t > 0.35))
+	var blk_offset_norm: float = BLOCKER_SLOT_OFFSET_Y_PX / maxf(1.0, COURT_BOT_Y - COURT_TOP_Y)
 
-	var lerp_w: float = minf(1.0, delta * 9.0 * maxf(1.0, playback_speed * 0.65))
 	var teams: Array[Dictionary] = [
 		{"team": "home", "court": h_court},
 		{"team": "away", "court": a_court}
 	]
-	var in_celebration: bool = (_celebration_timer > 0.0 and _celebration_team != "") or (_choreography_active and b_type == "score")
+	var in_celebration: bool = (not _reset_walk_active) and ((_celebration_timer > 0.0 and _celebration_team != "") or (_choreography_active and b_type == "score"))
 	for t_info: Dictionary in teams:
 		var team: String = str(t_info["team"])
 		var court: Array[String] = t_info["court"] as Array[String]
@@ -1981,9 +2188,11 @@ func _update_all_player_targets(delta: float) -> void:
 		var cur_set_spot: Vector2 = _active_set_spot_norm if (b_emg and team == b_team) else setter_spot
 		var blk_plan: Dictionary = {}
 		var conv_blockers: Array[String] = []
-		if _choreography_active and team != b_team and (b_type == "set" or b_type == "spike"):
+		if _choreography_active and not _reset_walk_active and team != b_team and (b_type == "set" or b_type == "spike"):
 			blk_plan = _resolve_converging_blockers(team, court, spiker_ny, blk_ref_beat)
 			conv_blockers = blk_plan.get("active", []) as Array[String]
+		var rcv_form: Array = _active_beat.get("receive_formation", []) as Array
+		var serve_rcv_pid: String = _assigned_serve_receiver_pid if _assigned_serve_receiver_pid != "" else b_target
 
 		for slot_idx in range(mini(6, court.size())):
 			var pid: String = court[slot_idx]
@@ -1992,137 +2201,147 @@ func _update_all_player_targets(delta: float) -> void:
 			var base: Vector2 = _get_rally_slot_norm(team, court, slot_idx, pid, is_live_rally)
 			var tx: float = base.x
 			var ty: float = base.y
-			var ph_off: float = float(abs(pid.hash()) % 7)
-			var cur_lerp: float = lerp_w
+			var move_spd: float = SPEED_WALK_PX
 
-			if in_celebration:
+			if _reset_walk_active:
+				# RESET_WALK 트랜지션: 다음 로테이션 기본 포메이션 위치로 자연스럽게 걸어 복귀 (스냅 없음)
+				var next_slot: Vector2 = _get_base_slot_norm(team, slot_idx)
+				if team == engine.serving_team and slot_idx == 0:
+					next_slot = Vector2(1.09 * sign_x, clampf(next_slot.y, 0.18, 0.82))
+				tx = next_slot.x
+				ty = next_slot.y
+				move_spd = SPEED_RESET_PX
+			elif in_celebration:
 				var c_team: String = _celebration_team if _celebration_team != "" else b_winner
 				if team == c_team:
 					var h_cx: float = -0.44 if team == "home" else 0.44
 					var ang: float = (TAU / 6.0) * float(slot_idx) + 0.35
 					tx = h_cx + cos(ang) * 0.16
 					ty = 0.50 + sin(ang) * 0.21
+					# 고정 세리머니 포즈 (4Hz block<->idle 깜빡임 제거)
 					if not _player_motion.has(pid) and not _player_jumps.has(pid):
-						_player_jumps[pid] = absf(sin(_anim_time * 13.0 + ph_off)) * 6.0
-						_player_poses[pid] = "block" if ((int(_anim_time * 4.0) + slot_idx) % 2 == 0) else "idle"
+						_player_poses[pid] = "block" if (slot_idx % 2 == 0) else "idle"
 			elif _choreography_active and b_type != "":
 				if pid == b_actor:
 					if b_type == "serve":
 						tx = 1.09 * sign_x
 						ty = clampf(ty, 0.18, 0.82)
+						move_spd = SPEED_RESET_PX
 					elif b_type == "receive" or b_type == "dig":
 						tx = clampf(_ball_start_norm.x, -0.92, -0.14) if team == "home" else clampf(_ball_start_norm.x, 0.14, 0.92)
 						ty = clampf(_ball_start_norm.y, 0.14, 0.86)
-						if b_type == "dig":
-							cur_lerp = minf(1.0, lerp_w * 2.1)
+						move_spd = SPEED_CHASE_PX if b_type == "dig" else SPEED_COVER_PX
 					elif b_type == "set":
 						tx = cur_set_spot.x
 						ty = cur_set_spot.y
-						cur_lerp = minf(1.0, lerp_w * 1.45)
+						move_spd = SPEED_COVER_PX
 					elif b_type == "spike":
 						var is_back_act: bool = bool(_active_beat.get("is_back_attack", false))
 						var is_dump_act: bool = bool(_active_beat.get("is_setter_dump", false))
 						tx = (0.11 if is_dump_act else (0.38 if is_back_act else 0.15)) * sign_x
 						ty = clampf(ty, 0.16, 0.84)
+						move_spd = SPEED_CHASE_PX
+				elif b_type == "serve" and team != b_team:
+					# 서브 리시브: 담당 1명만 landing_pos로 이동, 나머지 5명은 자기 앵커에서 24px 이내 커버 이동만 허용
+					if pid == serve_rcv_pid:
+						tx = clampf(_ball_target_norm.x, -0.92, -0.16) if team == "home" else clampf(_ball_target_norm.x, 0.16, 0.92)
+						ty = clampf(_ball_target_norm.y, 0.14, 0.86)
+						move_spd = SPEED_CHASE_PX
+					else:
+						var anchor: Vector2 = _get_serve_receive_anchor_norm(team, court, rcv_form, pid, slot_idx)
+						var raw_cover: Vector2 = Vector2(
+							anchor.x,
+							clampf(lerpf(anchor.y, _ball_target_norm.y, 0.14), 0.14, 0.86)
+						)
+						var clamped_cov: Vector2 = _clamp_cover_offset_px(anchor, raw_cover, COVER_CLAMP_PX)
+						tx = clamped_cov.x
+						ty = clamped_cov.y
+						move_spd = SPEED_WALK_PX
 				elif pid == b_target:
-					if b_type == "serve":
-						tx = 0.72 * sign_x
-						ty = clampf(lerpf(ty, _ball_target_norm.y, 0.70), 0.16, 0.84)
-					elif b_type == "receive" or b_type == "dig":
+					if b_type == "receive" or b_type == "dig":
 						tx = cur_set_spot.x
 						ty = cur_set_spot.y
-						cur_lerp = minf(1.0, lerp_w * (1.60 if b_emg else 1.35))
+						move_spd = SPEED_CHASE_PX if b_emg else SPEED_COVER_PX
 					elif b_type == "set":
-						# 공격수는 어프로치 라인에서 출발해 세트 후반부 타점으로 진입 (백어택은 3m 라인 뒤 유지!)
-						var approach_u: float = clampf((_ball_t - 0.35) / 0.65, 0.0, 1.0)
+						# 예측 어프로치: 토스 직후 타점으로 부드럽게 진입
+						var approach_u: float = clampf((_ball_t - 0.15) / 0.85, 0.0, 1.0)
 						var is_back_tgt: bool = bool(_active_beat.get("is_back_attack", false))
-						tx = lerpf(0.56 if is_back_tgt else 0.35, 0.38 if is_back_tgt else 0.17, approach_u) * sign_x
-						ty = clampf(lerpf(ty, spiker_ny, 0.75), 0.16, 0.84)
+						tx = lerpf(0.56 if is_back_tgt else 0.36, 0.38 if is_back_tgt else 0.17, approach_u) * sign_x
+						ty = clampf(lerpf(ty, spiker_ny, 0.80), 0.16, 0.84)
 						if not is_back_tgt and absf(ty - cur_set_spot.y) < 0.14 and absf(tx - cur_set_spot.x) < 0.16:
 							ty = 0.44 if cur_set_spot.y > 0.5 else 0.56
-						cur_lerp = minf(1.0, lerp_w * 1.45)
+						move_spd = SPEED_CHASE_PX
 					elif b_type == "spike" and b_outcome == "dug":
-						# 디그 담당 수비수가 공 낙하지점으로 빠르게 횡이동!
+						# 스파이크 타격 즉시 예측 이동으로 낙하지점까지 선행 질주!
 						tx = clampf(_ball_target_norm.x, -0.90, -0.18) if team == "home" else clampf(_ball_target_norm.x, 0.18, 0.90)
 						ty = clampf(_ball_target_norm.y, 0.14, 0.86)
-						cur_lerp = minf(1.0, lerp_w * 2.3)
-				elif b_type == "serve" and team != b_team:
-					# 3인 리시브 포메이션 시프트 (지정 리시버 3인 후방 리시브 라인 형성, 세터 은폐)
-					var rcv_form: Array = _active_beat.get("receive_formation", []) as Array
-					var in_rcv_form: bool = rcv_form.has(pid) if not rcv_form.is_empty() else (slot_idx in [0, 4, 5])
-					var is_setter_role: bool = (str(pdata.get("pos", "")) == "S")
-					if in_rcv_form:
-						tx = 0.72 * sign_x
-						ty = clampf(lerpf(ty, _ball_target_norm.y, 0.18), 0.16, 0.84)
-					elif is_setter_role:
-						tx = 0.18 * sign_x
-						ty = 0.74 if team == "home" else 0.26
-					else:
-						tx = 0.24 * sign_x
-						ty = clampf(ty, 0.16, 0.84)
+						move_spd = SPEED_CHASE_PX
 				elif team == b_team and (b_type == "receive" or b_type == "dig" or b_type == "set") and slot_idx in [1, 2, 3]:
-					# 공격 팀 전위: 어프로치 레인으로 일제히 물러나며 공간 확보
 					tx = 0.35 * sign_x
 					var lane_y: float = 0.84 if slot_idx == 1 else (0.48 if slot_idx == 2 else 0.16)
 					if team == "away":
 						lane_y = 1.0 - lane_y
 					ty = lane_y
+					move_spd = SPEED_COVER_PX
 				elif team == b_team and (b_type == "set" or b_type == "spike"):
-					# 전원 시프트 — 공격 팀 후위/비공격 동료는 블록 커버 반원(Coverage Crescent)으로 전진
 					tx = (0.48 if slot_idx in [1, 2, 3] else 0.58) * sign_x
-					ty = clampf(lerpf(ty, spiker_ny, 0.30), 0.15, 0.85)
+					ty = clampf(lerpf(ty, spiker_ny, 0.25), 0.15, 0.85)
+					move_spd = SPEED_COVER_PX
 				elif team != b_team and (b_type == "set" or b_type == "spike") and slot_idx in [1, 2, 3]:
-					# 블로커 수렴: 지정 2인 블로커가 공격수 타점(spiker_ny ± 0.065)으로 네트 앞 밀착 수렴!
+					# 2인 블로킹 슬롯 사전 분리: 메인(target_y - 18px) / 보조(target_y + 18px)
 					var b_idx: int = conv_blockers.find(pid)
 					if b_idx != -1:
-						tx = 0.075 * sign_x
-						var wall_off: float = 0.0 if conv_blockers.size() <= 1 else (-0.065 if b_idx == 0 else 0.065)
-						ty = clampf(spiker_ny + wall_off, 0.14, 0.86)
-						cur_lerp = minf(1.0, lerp_w * 1.65)
+						tx = 0.078 * sign_x
+						if conv_blockers.size() <= 1:
+							ty = clampf(spiker_ny, 0.14, 0.86)
+						else:
+							var main_y: float = clampf(spiker_ny - blk_offset_norm, 0.12, 0.88 - 2.0 * blk_offset_norm)
+							ty = main_y if b_idx == 0 else (main_y + 2.0 * blk_offset_norm)
+						move_spd = SPEED_BLOCK_PX
 					elif bool(blk_plan.get("decoy_lured", false)) and pid == str(blk_plan.get("central_id", "")):
-						# 속공 페이크에 유혹당한 중앙 블로커는 중앙(y=0.50)에 묶여 원블로킹 틈새 형성
 						tx = 0.09 * sign_x
 						ty = 0.50
-						cur_lerp = minf(1.0, lerp_w * 1.50)
+						move_spd = SPEED_COVER_PX
 					else:
-						# 반대편 오프 블로커는 네트에서 떨어져 연타/팁 커버 존(±0.30)으로 시프트
 						tx = 0.30 * sign_x
-						ty = clampf(lerpf(ty, 1.0 - spiker_ny, 0.35), 0.18, 0.82)
-						cur_lerp = minf(1.0, lerp_w * 1.25)
+						ty = clampf(lerpf(ty, 1.0 - spiker_ny, 0.30), 0.18, 0.82)
+						move_spd = SPEED_COVER_PX
 				elif team != b_team and (b_type == "set" or b_type == "spike") and slot_idx in [0, 4, 5]:
-					# 전원 시프트 — 수비 팀 후위 3인 수비 페리미터(라인/크로스/팁커버) 유기적 이동
 					var dist_to_lane: float = absf(base.y - spiker_ny)
 					if dist_to_lane < 0.25:
-						# 스트레이트(라인) 수비수: 사이드라인 깊숙이 수비
 						tx = 0.78 * sign_x
-						ty = clampf(lerpf(base.y, spiker_ny, 0.25), 0.14, 0.86)
+						ty = clampf(lerpf(base.y, spiker_ny, 0.22), 0.14, 0.86)
 					elif dist_to_lane > 0.52:
-						# 크로스 대각 강타 수비수: 크로스 사선으로 강하게 시프트
 						tx = 0.72 * sign_x
-						ty = clampf(base.y + (spiker_ny - 0.5) * 0.26, 0.16, 0.84)
+						ty = clampf(base.y + (spiker_ny - 0.5) * 0.22, 0.16, 0.84)
 					else:
-						# 중앙/딥 백코트 수비수: 블록 그림자 뒤 빈 공간 커버
 						tx = 0.64 * sign_x
-						ty = clampf(lerpf(base.y, 0.5 + (0.5 - spiker_ny) * 0.35, 0.40), 0.18, 0.82)
-					cur_lerp = minf(1.0, lerp_w * 1.20)
+						ty = clampf(lerpf(base.y, 0.5 + (0.5 - spiker_ny) * 0.30, 0.35), 0.18, 0.82)
+					move_spd = SPEED_COVER_PX
 				else:
-					# 기본 전원 시프트 (볼 위치 반응)
-					ty = clampf(ty + (ball_cur.y - 0.5) * 0.24, 0.13, 0.87)
-					tx = clampf(tx * (0.88 if team == b_team else 1.04), -0.90, 0.90)
-					ty = clampf(ty + sin(_anim_time * 6.0 + ph_off) * 0.004, 0.13, 0.87)
+					var cov_base: Vector2 = base
+					var cov_desired: Vector2 = Vector2(
+						clampf(tx * (0.90 if team == b_team else 1.03), -0.90, 0.90),
+						clampf(ty + (ball_cur.y - 0.5) * 0.16, 0.13, 0.87)
+					)
+					var cov_clamped: Vector2 = _clamp_cover_offset_px(cov_base, cov_desired, COVER_CLAMP_PX)
+					tx = cov_clamped.x
+					ty = cov_clamped.y
+					move_spd = SPEED_WALK_PX
 			else:
-				ty = clampf(ty + sin(_anim_time * 3.6 + ph_off) * 0.004, 0.13, 0.87)
+				move_spd = SPEED_WALK_PX
 
 			# 리베로 고정 가드: 디그 다이빙 순간 외에는 절대 3m 어택라인 안쪽으로 넘어가지 않음
 			var is_active_dig: bool = (pid == b_actor and b_type == "dig") or (pid == b_target and b_type == "spike" and b_outcome == "dug")
-			if is_lib and not in_celebration and not is_active_dig:
+			if is_lib and not in_celebration and not is_active_dig and not _reset_walk_active:
 				tx = minf(tx, -0.42) if team == "home" else maxf(tx, 0.42)
 
 			var cur: Vector2 = (_player_norm_pos[pid] as Vector2) if _player_norm_pos.has(pid) else base
-			_player_norm_pos[pid] = cur.lerp(Vector2(tx, ty), cur_lerp)
+			_player_norm_pos[pid] = _move_norm_toward(cur, Vector2(tx, ty), move_spd, delta)
 
-		if not in_celebration:
-			_apply_team_anti_overlap(court, team, b_actor if team == b_team else b_target, conv_blockers)
+		if not in_celebration and not _reset_walk_active:
+			var prio_pid: String = b_actor if team == b_team else (serve_rcv_pid if b_type == "serve" else b_target)
+			_apply_team_anti_overlap(court, team, prio_pid, conv_blockers)
 
 
 func _draw() -> void:
@@ -2509,14 +2728,27 @@ func _draw_single_player(
 	var jump_h: float = 0.0 if _timeout_active else float(_player_jumps.get(pid, 0.0))
 	var pose: String = "idle" if _timeout_active else str(_player_poses.get(pid, "idle"))
 	var idle_bob: float = roundf(sin((_timeout_anim_time if _timeout_active else _anim_time) * 5.0 + float(pid_hash % 7)) * 1.0) if jump_h <= 0.1 else 0.0
-	# 정면 응시: 랠리 중 모든 코트 선수는 네트·상대 코트를 바라보는 정면 시선(+1/-1) 유지
-	# (작전타임 허들·득점 세리머니 원형 합류 시에만 중심 응시)
-	var dir_x: float = 1.0 if team == "home" else -1.0
+	# 좌우 반전(flip_h / dir_x) 데드존(12px): 네트 앞 공 통과 시 매 프레임 깜빡임 차단
+	var default_dir: float = 1.0 if team == "home" else -1.0
+	var dir_x: float = float(_player_facing.get(pid, default_dir))
 	if _timeout_active:
-		dir_x = (1.0 if base_pos.x < 112.0 else -1.0) if team == "home" else -1.0
+		var huddle_x: float = 112.0
+		if team == "home" and absf(huddle_x - base_pos.x) > FACING_DEADZONE_PX:
+			dir_x = 1.0 if base_pos.x < huddle_x else -1.0
+		elif team == "away":
+			dir_x = -1.0
 	elif _celebration_timer > 0.0 and team == _celebration_team:
 		var c_pt: Vector2 = _court_point(-0.44 if team == "home" else 0.44, 0.50)
-		dir_x = 1.0 if base_pos.x <= c_pt.x else -1.0
+		if absf(c_pt.x - base_pos.x) > FACING_DEADZONE_PX:
+			dir_x = 1.0 if base_pos.x <= c_pt.x else -1.0
+	elif _ball_active and _choreography_active:
+		var ball_ground: Vector2 = _ball_start.lerp(_ball_target, clampf(_ball_t, 0.0, 1.0))
+		if absf(ball_ground.x - base_pos.x) > FACING_DEADZONE_PX:
+			dir_x = 1.0 if ball_ground.x > base_pos.x else -1.0
+	else:
+		dir_x = default_dir
+	if pid != "":
+		_player_facing[pid] = dir_x
 
 	# 선택된 선수 하이라이트 링
 	if pid != "" and pid == selected_player_id:
