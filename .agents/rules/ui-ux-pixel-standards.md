@@ -34,18 +34,20 @@ All UI work under `ui/` MUST follow these rules to preserve a cohesive 16-bit sp
 - **Zero Duplicate Metrics:** Never show the exact same score or stat twice on the same screen. In matches, keep the score in the top-left broadcast HUD and use the center arena LED board for momentum/events (`RALLY`, `MATCH POINT`, streak alerts).
 
 ## 4. Navigation & Controls UX
-- **Persistent Top Navigation:** Non-match screens share a fixed top bar: `[라커룸] [전술실] [이적시장] [리그/신문]`. Highlight the active tab with `TabActive`.
+- **Persistent Top Navigation (3 Tabs + Settings):** Non-match screens share a fixed top bar with 3 global tabs: `[라커룸] [이적시장] [신문]` + `[설정]`. Highlight the active tab with `TabActive`. Do NOT add a standalone `전술실` tab; open the tactics room (`LockerRoomView`) only as the pre-match lineup & opponent-weakness briefing screen from the locker room.
+- **2-Tab Free Transfer & Roster Split:** The transfer market (`MarketView`) keeps a 2-tab layout (`[FA 영입 | 코치]`) with always-open in-season signing (no round lock). `2군` management lives inside the locker room bottom `[벤치 | 2군]` toggle, and `신인 드래프트` opens only as an off-season event after round 14.
 - **Hide Account Controls:** Keep `Google` login/logout inside the `설정` modal. Never place account dropdowns on the main gameplay header.
 - **Separate Match Controls:** Split the match bottom bar visually into two distinct groups with a divider:
-  1. Left: 3 compact tactical auto/manual toggles (`서브`, `공격`, `블록`).
+  1. Left: 3 compact tactical auto/manual toggles (`서브`, `공격`, `블록`) with status LED dot (green=auto, orange=manual).
   2. Right: 3 prominent intervention buttons (`작전타임`, `더블스위치`, `1:1 교체`).
-- **Guard Destructive Actions:** Never place `매각` directly next to `2군↓` in a scrollable list. Move `매각` inside the player detail modal with a confirmation step.
+- **Guard Destructive Actions:** Never place `매각` directly next to `2군↓` or `해고` directly outside a list row. Move player `매각` and coach `해고` inside their respective detail popups as `DangerButton` + a 2-step confirmation modal.
 
 ## 5. Layout Safety & Readability (Android Landscape)
 - **Touch Targets:** Interactive buttons must be at least `24x22px` at `640x360` (`48x44px` at `1280x720` display resolution).
 - **Safe Area Margin:** Enforce at least `12px` at `640x360` (`24px` at `1280x720`) right-side padding on all bottom bars, scroll containers, and horizontal benches so system gesture bars or scrollbars never overlap text/OVR numbers.
 - **Match Overlays Never Cover Characters:**
-  - Keep on-court nameplates compact (semi-transparent dark pill, short name + position dot) and highlight only the active ball-handler or selected player.
+  - Keep on-court nameplates compact (semi-transparent dark pill, colored 1–2 letter position code `S`/`OH`/`OP`/`MB`/`L` + white short name, e.g. `S 박지현`), routed through `NameplateOverlapSolver`, highlighting only the active ball-handler or selected player.
+  - Cap simultaneous on-court speech bubbles to at most 1–2 compact bubbles at a time.
   - Slide coach advice banners over the top arena LED strip—never over the bottom coaches or referee.
 - **Self-Explanatory Interactions:** Replace instruction footers (`터치=교체 · 재터치=상세`) with visual affordances (selection glow, swap arrows, and an inline `[상세]` button on the selected unit).
 

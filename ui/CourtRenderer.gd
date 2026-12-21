@@ -2872,18 +2872,24 @@ func _short_player_name(raw_name: String) -> String:
 
 func _draw_inline_player_nameplate(team: String, role: String, raw_name: String, base_pos: Vector2, _jump_h: float, pid: String = "") -> void:
 	var sname: String = _short_player_name(raw_name)
-	var draw_txt: String = sname if sname != "" else role
+	var pos_code: String = role.strip_edges().to_upper()
+	if pos_code == "":
+		pos_code = "OH"
+	var draw_txt: String = sname if sname != "" else pos_code
 	var f_sz: int = 6
-	var txt_sz: Vector2 = font_bold.get_string_size(draw_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, f_sz)
-	var pill_w: float = txt_sz.x + 9.0
+	var pos_sz: Vector2 = font_bold.get_string_size(pos_code, HORIZONTAL_ALIGNMENT_LEFT, -1, f_sz)
+	var name_sz: Vector2 = font_bold.get_string_size(draw_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, f_sz)
+	var gap: float = 2.5 if sname != "" else 0.0
+	var pill_w: float = pos_sz.x + gap + (name_sz.x if sname != "" else 0.0) + 6.0
 	var pill_h: float = 9.0
 	var rx: float = clampf(base_pos.x - pill_w * 0.5, 10.0, 630.0 - pill_w)
 	var ry: float = clampf(base_pos.y + 5.5, 82.0, 276.0)
 	_nameplate_items.append({
 		"pid": pid,
 		"team": team,
-		"role": role,
-		"text": draw_txt,
+		"role": pos_code,
+		"pos_w": pos_sz.x,
+		"text": sname,
 		"rect": Rect2(rx, ry, pill_w, pill_h),
 		"active": false,
 		"alpha": NameplateOverlapSolver.NORMAL_ALPHA
@@ -2905,20 +2911,23 @@ func _draw_player_nameplates() -> void:
 				continue
 			var r: Rect2 = item["rect"] as Rect2
 			var role: String = str(item.get("role", "OH"))
-			var txt: String = str(item.get("text", role))
+			var pos_w: float = float(item.get("pos_w", 8.0))
+			var sname: String = str(item.get("text", ""))
 			var alpha: float = float(item.get("alpha", NameplateOverlapSolver.NORMAL_ALPHA))
-			var dot_col: Color = LockerHubFormatter.get_position_color(role)
+			var pos_col: Color = LockerHubFormatter.get_position_color(role)
 			var team: String = str(item.get("team", "home"))
 			var rim_col: Color = Color("#F5B731") if (str(item.get("pid", "")) == selected_player_id and selected_player_id != "") else (
-				Color("#22B8CF") if is_act else Color(0.12, 0.09, 0.14, 0.65 * alpha)
+				Color("#22B8CF") if is_act else Color(0.12, 0.09, 0.14, 0.72 * alpha)
 			)
-			var bg_a: float = 0.94 if is_act else 0.56
+			var bg_a: float = 0.94 if is_act else 0.62
 			draw_rect(r, Color(0.06, 0.09, 0.15, bg_a))
 			draw_rect(r, rim_col, false, 1.0)
-			# 포지션 컬러 점 (2.5px 픽셀 도트)
-			draw_rect(Rect2(r.position.x + 2.5, r.position.y + 3.0, 3.0, 3.0), dot_col)
-			var txt_col: Color = Color(0.95, 0.96, 0.98, alpha) if not is_act else (Color("#FFFFFF") if team == "home" else Color("#FFE4E6"))
-			draw_string(font_bold, Vector2(r.position.x + 7.0, r.position.y + 7.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, txt_col)
+			# 컬러 포지션 글자(1~2자) + 흰색 짧은 이름 (예: S 박지현, OP 이채원)
+			var p_col_a: Color = Color(pos_col.r, pos_col.g, pos_col.b, minf(1.0, alpha + 0.18))
+			draw_string(font_bold, Vector2(r.position.x + 3.0, r.position.y + 7.0), role, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, p_col_a)
+			if sname != "":
+				var txt_col: Color = Color(0.95, 0.96, 0.98, alpha) if not is_act else (Color("#FFFFFF") if team == "home" else Color("#FFE4E6"))
+				draw_string(font_bold, Vector2(r.position.x + 3.0 + pos_w + 2.5, r.position.y + 7.0), sname, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, txt_col)
 
 
 func _draw_stadium_scoreboard() -> void:
@@ -3189,37 +3198,38 @@ func _draw_speech_bubble(
 	accent_col: Color,
 	txt_col: Color,
 	alpha: float = 1.0,
-	f_sz: int = 8,
+	f_sz: int = 7,
 	placed_boxes: Array[Rect2] = []
 ) -> Rect2:
-	var txt_size: Vector2 = font_bold.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, f_sz)
-	var pw: float = txt_size.x + 12.0
-	var ph: float = float(f_sz) + 7.0
+	var use_sz: int = mini(f_sz, 7)
+	var txt_size: Vector2 = font_bold.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, use_sz)
+	var pw: float = txt_size.x + 9.0
+	var ph: float = float(use_sz) + 5.0
 	var px: float = clampf(anchor.x - pw * 0.5, 10.0, 630.0 - pw)
-	var py: float = clampf(anchor.y - ph - 5.0, 42.0, 266.0)
+	var py: float = clampf(anchor.y - ph - 4.0, 42.0, 266.0)
 	var rect: Rect2 = Rect2(px, py, pw, ph)
 	for pb in placed_boxes:
 		if rect.intersects(pb):
-			rect.position.y = maxf(42.0, pb.position.y - ph - 4.0)
-	var tip_x: float = clampf(anchor.x, rect.position.x + 6.0, rect.position.x + rect.size.x - 6.0)
+			rect.position.y = maxf(42.0, pb.position.y - ph - 3.0)
+	var tip_x: float = clampf(anchor.x, rect.position.x + 5.0, rect.position.x + rect.size.x - 5.0)
 	var tip_y: float = rect.position.y + rect.size.y
-	var bg_col: Color = Color(1.0, 0.992, 0.968, 0.95 * alpha)
+	var bg_col: Color = Color(1.0, 0.992, 0.968, 0.93 * alpha)
 	var bd: Color = Color(border_col.r, border_col.g, border_col.b, alpha)
 	var ac: Color = Color(accent_col.r, accent_col.g, accent_col.b, alpha)
 	var fg: Color = Color(txt_col.r, txt_col.g, txt_col.b, alpha)
 
 	draw_rect(rect, bg_col)
-	draw_rect(Rect2(rect.position.x, rect.position.y, 3.0, rect.size.y), ac)
-	draw_rect(rect, bd, false, 1.5)
+	draw_rect(Rect2(rect.position.x, rect.position.y, 2.0, rect.size.y), ac)
+	draw_rect(rect, bd, false, 1.0)
 	var tri: PackedVector2Array = PackedVector2Array([
-		Vector2(tip_x - 3.0, tip_y - 0.5),
-		Vector2(tip_x + 3.0, tip_y - 0.5),
-		Vector2(tip_x, tip_y + 4.5)
+		Vector2(tip_x - 2.5, tip_y - 0.5),
+		Vector2(tip_x + 2.5, tip_y - 0.5),
+		Vector2(tip_x, tip_y + 3.5)
 	])
 	draw_colored_polygon(tri, bg_col)
-	draw_line(tri[0], tri[2], bd, 1.2)
-	draw_line(tri[1], tri[2], bd, 1.2)
-	draw_string(font_bold, Vector2(rect.position.x + 7.0, rect.position.y + float(f_sz) + 3.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, f_sz, fg)
+	draw_line(tri[0], tri[2], bd, 1.0)
+	draw_line(tri[1], tri[2], bd, 1.0)
+	draw_string(font_bold, Vector2(rect.position.x + 5.0, rect.position.y + float(use_sz) + 2.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, use_sz, fg)
 	return rect
 
 
@@ -3303,7 +3313,10 @@ func _draw_celebration_bubbles() -> void:
 		return
 	var elapsed: float = 1.02 - _celebration_timer
 	var placed: Array[Rect2] = []
+	var max_bubbles: int = 2
 	for pid_var in _celebration_lines.keys():
+		if placed.size() >= (1 if not _loser_callout.is_empty() else max_bubbles):
+			break
 		var pid: String = str(pid_var)
 		var entry: Dictionary = _celebration_lines[pid] as Dictionary
 		var dly: float = float(entry.get("delay", 0.0))
@@ -3313,30 +3326,30 @@ func _draw_celebration_bubbles() -> void:
 		var jump_h: float = float(_player_jumps.get(pid, 0.0))
 		var b_col: Color = Color("#0284C7") if _celebration_team == "home" else Color("#E11D48")
 		var r: Rect2 = _draw_speech_bubble(
-			p_pos + Vector2(0.0, -jump_h - 27.0),
+			p_pos + Vector2(0.0, -jump_h - 26.0),
 			str(entry.get("text", "")),
 			b_col,
 			b_col,
 			Color("#0F172A"),
 			clampf(_celebration_timer / 0.25, 0.0, 1.0) if not _showcase_frozen else 1.0,
-			8,
+			7,
 			placed
 		)
 		placed.append(r)
-	if not _loser_callout.is_empty():
+	if not _loser_callout.is_empty() and placed.size() < max_bubbles:
 		var ldly: float = float(_loser_callout.get("delay", 0.18))
 		if _showcase_frozen or elapsed >= ldly:
 			var l_pid: String = str(_loser_callout.get("pid", ""))
 			var l_team: String = str(_loser_callout.get("team", "away"))
 			var lp_pos: Vector2 = _find_player_screen_pos(l_team, l_pid)
 			_draw_speech_bubble(
-				lp_pos + Vector2(0.0, -27.0),
+				lp_pos + Vector2(0.0, -26.0),
 				str(_loser_callout.get("text", "")),
 				Color("#64748B"),
 				Color("#94A3B8"),
 				Color("#334155"),
 				clampf(_celebration_timer / 0.25, 0.0, 1.0) if not _showcase_frozen else 1.0,
-				8,
+				7,
 				placed
 			)
 
@@ -3361,13 +3374,13 @@ func _draw_dual_channel_callouts(_char_style: String) -> void:
 		var fg_col: Color = Color("#B45309") if style_tag == "super" else (Color("#B91C1C") if style_tag == "bad" else (Color("#047857") if style_tag == "good" else Color("#0F172A")))
 		var border_col: Color = Color("#0284C7") if key == "home" else Color("#E11D48")
 		var r: Rect2 = _draw_speech_bubble(
-			p_pos + Vector2(0.0, -jump_h - 27.0),
+			p_pos + Vector2(0.0, -jump_h - 26.0),
 			txt,
 			border_col,
 			ac_col,
 			fg_col,
 			alpha,
-			8,
+			7,
 			placed
 		)
 		placed.append(r)

@@ -80,7 +80,7 @@ func _build_ui() -> void:
 	top_hbox.add_child(title_lbl)
 
 	var back_btn: Button = Button.new()
-	back_btn.text = "허브로"
+	back_btn.text = "← 라커룸"
 	InputHandler.ensure_touch_target(back_btn, 68.0, 24.0)
 	back_btn.add_theme_font_size_override("font_size", 8)
 	ThemePreset.apply_header_button_theme(back_btn, preset, false)

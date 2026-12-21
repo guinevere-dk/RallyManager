@@ -25,7 +25,6 @@ var _roster_val_lbl: Label = Label.new()
 var _ovr_val_lbl: Label = Label.new()
 var _btn_news: Button = Button.new()
 var _btn_locker_tab: Button = Button.new()
-var _btn_tactics: Button = Button.new()
 var _btn_market: Button = Button.new()
 var _btn_settings: Button = Button.new()
 var _dot_market: Panel = Panel.new()
@@ -37,8 +36,11 @@ var _coach_portrait: SdPortrait = SdPortrait.new(34.0)
 var _starter_slots_row: HBoxContainer = HBoxContainer.new()
 var _starter_slots: Array[LockerStarterSlot] = []
 
-# LeftColumn - BenchPanel
+# LeftColumn - BenchPanel ([벤치 | 2군] 토글 통합)
 var _bench_hbox: HBoxContainer = HBoxContainer.new()
+var _bench_tab_mode: String = "bench"
+var _btn_bench_tab: Button = Button.new()
+var _btn_reserve_tab: Button = Button.new()
 
 # RightColumn - NextMatchBoard
 var _next_title_lbl: Label = Label.new()
@@ -123,10 +125,9 @@ func _refresh_locale_texts() -> void:
 	var lm: Object = get_node_or_null("/root/LocaleManager")
 	if lm == null:
 		return
-	_btn_news.text = str(lm.call("tr_key", "nav_news", "신문"))
 	_btn_locker_tab.text = "라커룸"
-	_btn_tactics.text = "전술실"
 	_btn_market.text = str(lm.call("tr_key", "nav_market", "이적시장"))
+	_btn_news.text = str(lm.call("tr_key", "nav_news", "신문"))
 	_btn_settings.text = str(lm.call("tr_key", "settings", "설정"))
 
 
@@ -256,26 +257,24 @@ func _build_top_bar(parent_vbox: VBoxContainer) -> void:
 	_add_resource_slot(res_hbox, "RosterSlot", ICON_ROSTER_PATH, _roster_val_lbl, LockerHubFormatter.COL_TEXT)
 	_add_resource_slot(res_hbox, "OvrSlot", ICON_OVR_PATH, _ovr_val_lbl, LockerHubFormatter.COL_GOLD)
 
-	# 우측 글로벌 탭 4개 + [설정] (Google 계정은 SettingsModal 내부로 격리)
+	# 우측 글로벌 3탭 ([라커룸] [이적시장] [신문]) + [설정] (Google 계정은 SettingsModal 내부로 격리)
 	var nav_hbox: HBoxContainer = HBoxContainer.new()
 	nav_hbox.name = "NavHBox"
 	nav_hbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	nav_hbox.add_theme_constant_override("separation", 4)
 	top_hbox.add_child(nav_hbox)
 
-	_btn_news.text = "신문"
 	_btn_locker_tab.text = "라커룸"
 	_btn_locker_tab.theme_type_variation = &"TabActive"
-	_btn_tactics.text = "전술실"
 	_btn_market.text = "이적시장"
+	_btn_news.text = "신문"
 	_btn_settings.text = "설정"
 	_btn_settings.theme_type_variation = &"SubtleButton"
 
 	for spec in [
-		{"b": _btn_news, "w": 36.0},
 		{"b": _btn_locker_tab, "w": 46.0},
-		{"b": _btn_tactics, "w": 46.0},
 		{"b": _btn_market, "w": 52.0},
+		{"b": _btn_news, "w": 36.0},
 		{"b": _btn_settings, "w": 36.0}
 	]:
 		var btn: Button = spec["b"] as Button
@@ -284,14 +283,10 @@ func _build_top_bar(parent_vbox: VBoxContainer) -> void:
 		btn.add_theme_constant_override("outline_size", 1)
 		nav_hbox.add_child(btn)
 
-	_btn_news.pressed.connect(_open_newspaper_manually)
 	_btn_locker_tab.pressed.connect(func() -> void:
 		var snd: Object = get_node_or_null("/root/SoundManager")
 		if snd != null:
 			snd.call("play_click")
-	)
-	_btn_tactics.pressed.connect(func() -> void:
-		_goto_scene("res://ui/Views/LockerRoomView.tscn")
 	)
 	_btn_market.pressed.connect(func() -> void:
 		var gs_m: Object = get_node_or_null("/root/GameState")
@@ -299,6 +294,7 @@ func _build_top_bar(parent_vbox: VBoxContainer) -> void:
 			gs_m.set("market_initial_tab", "fa")
 		_goto_scene("res://ui/Views/MarketView.tscn")
 	)
+	_btn_news.pressed.connect(_open_newspaper_manually)
 	_btn_settings.pressed.connect(func() -> void:
 		_settings_modal.open(true)
 	)
@@ -389,14 +385,36 @@ func _build_left_column(main_split: HBoxContainer) -> void:
 	_neon_lbl.add_theme_font_size_override("font_size", 8)
 	neon_banner.add_child(_neon_lbl)
 
+	# 우측 화이트보드 클릭 영역 → 경기 직전 라인업 브리핑(구 전술실) 열기
+	var wb_hotspot: Button = Button.new()
+	wb_hotspot.name = "WhiteboardHotspot"
+	wb_hotspot.flat = true
+	wb_hotspot.anchor_left = 0.76
+	wb_hotspot.anchor_right = 0.90
+	wb_hotspot.anchor_top = 0.18
+	wb_hotspot.anchor_bottom = 0.42
+	wb_hotspot.tooltip_text = "경기 직전 라인업 & 상대 약점 브리핑"
+	var wb_empty: StyleBoxEmpty = StyleBoxEmpty.new()
+	wb_hotspot.add_theme_stylebox_override("normal", wb_empty)
+	wb_hotspot.add_theme_stylebox_override("hover", wb_empty)
+	wb_hotspot.add_theme_stylebox_override("pressed", wb_empty)
+	wb_hotspot.add_theme_stylebox_override("focus", wb_empty)
+	wb_hotspot.pressed.connect(func() -> void:
+		var snd_w: Object = get_node_or_null("/root/SoundManager")
+		if snd_w != null:
+			snd_w.call("play_click")
+		_goto_scene("res://ui/Views/LockerRoomView.tscn")
+	)
+	stage_inner.add_child(wb_hotspot)
+
 	# 우측 화이트보드 앞 감독 NPC (클릭 시 한 줄 코치 조언)
 	_coach_portrait.name = "CoachNpcSprite"
 	_coach_portrait.show_bg = false
 	_coach_portrait.animate = true
-	_coach_portrait.anchor_left = 0.78
-	_coach_portrait.anchor_right = 0.78
-	_coach_portrait.anchor_top = 0.50
-	_coach_portrait.anchor_bottom = 0.50
+	_coach_portrait.anchor_left = 0.84
+	_coach_portrait.anchor_right = 0.84
+	_coach_portrait.anchor_top = 0.56
+	_coach_portrait.anchor_bottom = 0.56
 	_coach_portrait.offset_left = -17.0
 	_coach_portrait.offset_right = 17.0
 	_coach_portrait.offset_top = -17.0
@@ -407,35 +425,36 @@ func _build_left_column(main_split: HBoxContainer) -> void:
 	)
 	stage_inner.add_child(_coach_portrait)
 
-	# 주전 6인 인터랙티브 슬롯 (하단 타일 바닥)
+	# 주전 6인 인터랙티브 슬롯 (사물함 6칸 바로 앞 바닥 Y 52~68% 구간 1:1 정렬)
 	_starter_slots_row.name = "StarterSlotsRow"
-	_starter_slots_row.anchor_left = 0.0
-	_starter_slots_row.anchor_right = 1.0
-	_starter_slots_row.anchor_top = 1.0
-	_starter_slots_row.anchor_bottom = 1.0
-	_starter_slots_row.offset_left = 8.0
-	_starter_slots_row.offset_right = -8.0
-	_starter_slots_row.offset_top = -76.0
-	_starter_slots_row.offset_bottom = -6.0
+	_starter_slots_row.anchor_left = 0.14
+	_starter_slots_row.anchor_right = 0.80
+	_starter_slots_row.anchor_top = 0.58
+	_starter_slots_row.anchor_bottom = 0.58
+	_starter_slots_row.offset_left = 0.0
+	_starter_slots_row.offset_right = 0.0
+	_starter_slots_row.offset_top = -34.0
+	_starter_slots_row.offset_bottom = 36.0
 	_starter_slots_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_starter_slots_row.add_theme_constant_override("separation", 4)
+	_starter_slots_row.add_theme_constant_override("separation", 2)
 	stage_inner.add_child(_starter_slots_row)
 
 	for i in range(6):
 		var slot: LockerStarterSlot = LockerStarterSlot.new()
 		slot.name = "StarterSlot_%d" % (i + 1)
+		slot.custom_minimum_size = Vector2(54.0, 68.0)
 		slot.player_clicked.connect(func(d: Dictionary) -> void:
 			_detail_modal.open_player(d, false)
 		)
 		_starter_slots_row.add_child(slot)
 		_starter_slots.append(slot)
 
-	# 2. BenchPanel (하단 벤치/교체 선수 가로 스크롤)
+	# 2. BenchPanel (하단 [벤치 | 2군] 토글 통합 가로 스크롤)
 	var bench_panel: PanelContainer = PanelContainer.new()
 	bench_panel.name = "BenchPanel"
 	bench_panel.theme_type_variation = &"CardPanel"
-	bench_panel.custom_minimum_size = Vector2(0.0, 62.0)
-	var bp_sb: StyleBox = _clone_theme_panel_margin("CardPanel", 6.0, 4.0)
+	bench_panel.custom_minimum_size = Vector2(0.0, 68.0)
+	var bp_sb: StyleBox = _clone_theme_panel_margin("CardPanel", 6.0, 3.0)
 	if bp_sb != null:
 		bench_panel.add_theme_stylebox_override("panel", bp_sb)
 	left_col.add_child(bench_panel)
@@ -444,11 +463,45 @@ func _build_left_column(main_split: HBoxContainer) -> void:
 	bench_v.add_theme_constant_override("separation", 2)
 	bench_panel.add_child(bench_v)
 
-	var bench_hdr: Label = Label.new()
-	bench_hdr.text = "벤치 / 교체 선수 (터치 시 상세)"
-	bench_hdr.theme_type_variation = &"MutedLabel"
-	bench_hdr.add_theme_font_size_override("font_size", 7)
-	bench_v.add_child(bench_hdr)
+	var bench_hdr_row: HBoxContainer = HBoxContainer.new()
+	bench_hdr_row.add_theme_constant_override("separation", 4)
+	bench_v.add_child(bench_hdr_row)
+
+	_btn_bench_tab.text = "벤치 (0)"
+	_btn_bench_tab.theme_type_variation = &"TabActive"
+	InputHandler.ensure_touch_target(_btn_bench_tab, 52.0, 20.0)
+	_btn_bench_tab.add_theme_font_size_override("font_size", 7)
+	_apply_compact_button_margins(_btn_bench_tab, "TabActive", 4.0, 1.0)
+	_btn_bench_tab.pressed.connect(func() -> void:
+		var snd_bt: Object = get_node_or_null("/root/SoundManager")
+		if snd_bt != null:
+			snd_bt.call("play_click")
+		_bench_tab_mode = "bench"
+		_refresh_view()
+	)
+	bench_hdr_row.add_child(_btn_bench_tab)
+
+	_btn_reserve_tab.text = "2군 (0)"
+	_btn_reserve_tab.theme_type_variation = &"SubtleButton"
+	InputHandler.ensure_touch_target(_btn_reserve_tab, 46.0, 20.0)
+	_btn_reserve_tab.add_theme_font_size_override("font_size", 7)
+	_apply_compact_button_margins(_btn_reserve_tab, "SubtleButton", 4.0, 1.0)
+	_btn_reserve_tab.pressed.connect(func() -> void:
+		var snd_rt: Object = get_node_or_null("/root/SoundManager")
+		if snd_rt != null:
+			snd_rt.call("play_click")
+		_bench_tab_mode = "reserve"
+		_refresh_view()
+	)
+	bench_hdr_row.add_child(_btn_reserve_tab)
+
+	var bench_tip_lbl: Label = Label.new()
+	bench_tip_lbl.text = "터치 시 상세 · 콜업 / 강등"
+	bench_tip_lbl.theme_type_variation = &"MutedLabel"
+	bench_tip_lbl.add_theme_font_size_override("font_size", 7)
+	bench_tip_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bench_tip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	bench_hdr_row.add_child(bench_tip_lbl)
 
 	var bench_scroll: ScrollContainer = ScrollContainer.new()
 	bench_scroll.name = "BenchScroll"
@@ -492,14 +545,28 @@ func _build_right_column(main_split: HBoxContainer) -> void:
 	right_col.add_theme_constant_override("separation", 4)
 	main_split.add_child(right_col)
 
-	# 1. NextMatchBoard (다크 그린 전술 칠판)
+	# 1. NextMatchBoard (다크 그린 전술 칠판 — 클릭 시 경기 직전 라인업 브리핑 열기)
 	var next_board: PanelContainer = PanelContainer.new()
 	next_board.name = "NextMatchBoard"
 	next_board.theme_type_variation = &"BoardPanel"
-	next_board.custom_minimum_size = Vector2(0.0, 82.0)
+	next_board.custom_minimum_size = Vector2(0.0, 86.0)
+	next_board.tooltip_text = "터치 시 경기 직전 라인업 & 상대 약점 브리핑"
 	var nb_sb: StyleBox = _clone_theme_panel_margin("BoardPanel", 6.0, 4.0)
 	if nb_sb != null:
 		next_board.add_theme_stylebox_override("panel", nb_sb)
+	next_board.gui_input.connect(func(ev: InputEvent) -> void:
+		var tapped: bool = false
+		if ev is InputEventMouseButton:
+			var mb: InputEventMouseButton = ev as InputEventMouseButton
+			tapped = mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT
+		elif ev is InputEventScreenTouch:
+			tapped = (ev as InputEventScreenTouch).pressed
+		if tapped:
+			var snd_nb: Object = get_node_or_null("/root/SoundManager")
+			if snd_nb != null:
+				snd_nb.call("play_click")
+			_goto_scene("res://ui/Views/LockerRoomView.tscn")
+	)
 	right_col.add_child(next_board)
 
 	var board_v: VBoxContainer = VBoxContainer.new()
@@ -863,17 +930,77 @@ func _refresh_locker_stage(state: Dictionary) -> void:
 
 func _refresh_bench(state: Dictionary) -> void:
 	ThemePreset.clear_children(_bench_hbox)
+	var gs: Object = get_node_or_null("/root/GameState")
+	var ai: AiDirector = (gs.get("ai_director") as AiDirector) if gs != null else null
 	var roster: Dictionary = state.get("roster_management", {}) as Dictionary
 	var players: Dictionary = roster.get("players", {}) as Dictionary
 	var bench_ids: Array = roster.get("bench_ids", []) as Array
+	var reserves: Dictionary = roster.get("reserves", {}) as Dictionary
 	var libero_id: String = str(roster.get("libero_id", ""))
 
+	var bench_count: int = 0
+	var seen_bench: Dictionary = {}
+	if libero_id != "" and players.has(libero_id):
+		seen_bench[libero_id] = true
+		bench_count += 1
+	for b_c in bench_ids:
+		var bid_c: String = str(b_c)
+		if not seen_bench.has(bid_c) and players.has(bid_c):
+			seen_bench[bid_c] = true
+			bench_count += 1
+
+	_btn_bench_tab.text = "벤치 (%d)" % bench_count
+	_btn_reserve_tab.text = "2군 (%d)" % reserves.size()
+	var is_bench_mode: bool = (_bench_tab_mode != "reserve")
+	_btn_bench_tab.theme_type_variation = &"TabActive" if is_bench_mode else &"SubtleButton"
+	_btn_reserve_tab.theme_type_variation = &"TabActive" if not is_bench_mode else &"SubtleButton"
+	_apply_compact_button_margins(_btn_bench_tab, "TabActive" if is_bench_mode else "SubtleButton", 4.0, 1.0)
+	_apply_compact_button_margins(_btn_reserve_tab, "TabActive" if not is_bench_mode else "SubtleButton", 4.0, 1.0)
+
+	if not is_bench_mode:
+		if reserves.is_empty():
+			var empty_r: Label = Label.new()
+			empty_r.text = "2군 육성 선수가 없습니다."
+			empty_r.theme_type_variation = &"MutedLabel"
+			_bench_hbox.add_child(empty_r)
+			return
+		for rid_var in reserves.keys():
+			var rid: String = str(rid_var)
+			var rp: Dictionary = reserves[rid] as Dictionary
+			if rp.is_empty():
+				continue
+			var r_card: BenchPlayerCard = BenchPlayerCard.new()
+			r_card.configure(rp, false)
+			r_card.player_clicked.connect(func(d: Dictionary) -> void:
+				_detail_modal.open_player(d, false)
+				if ai != null and gs != null:
+					_detail_modal.configure_custom_action(
+						"1군 콜업↑",
+						&"ConfirmButton",
+						false,
+						func() -> void:
+							var res: Dictionary = ai.promote_from_reserve(state, rid)
+							if bool(res.get("ok", false)):
+								gs.call("save_current")
+								_show_toast("1군 콜업 완료: %s" % str(d.get("name", rid)), LockerHubFormatter.COL_GREEN)
+							else:
+								_show_toast(str(res.get("message", "콜업 실패")), LockerHubFormatter.COL_RED)
+							_refresh_view(),
+						"※ 2군 선수를 1군 벤치로 콜업합니다."
+					)
+			)
+			_bench_hbox.add_child(r_card)
+		return
+
 	var shown: Dictionary = {}
+	var can_demote: bool = (players.size() > 7)
 	if libero_id != "" and players.has(libero_id):
 		var lp: Dictionary = players.get(libero_id, {}) as Dictionary
 		var l_card: BenchPlayerCard = BenchPlayerCard.new()
 		l_card.configure(lp, true)
-		l_card.player_clicked.connect(func(d: Dictionary) -> void: _detail_modal.open_player(d, false))
+		l_card.player_clicked.connect(func(d: Dictionary) -> void:
+			_detail_modal.open_player(d, false)
+		)
 		_bench_hbox.add_child(l_card)
 		shown[libero_id] = true
 
@@ -886,7 +1013,24 @@ func _refresh_bench(state: Dictionary) -> void:
 			continue
 		var b_card: BenchPlayerCard = BenchPlayerCard.new()
 		b_card.configure(bp, bid == libero_id)
-		b_card.player_clicked.connect(func(d: Dictionary) -> void: _detail_modal.open_player(d, false))
+		b_card.player_clicked.connect(func(d: Dictionary) -> void:
+			_detail_modal.open_player(d, false)
+			if ai != null and gs != null and bid != libero_id:
+				_detail_modal.configure_custom_action(
+					"2군 강등↓",
+					&"SubtleButton",
+					not can_demote,
+					func() -> void:
+						var res: Dictionary = ai.demote_to_reserve(state, bid)
+						if bool(res.get("ok", false)):
+							gs.call("save_current")
+							_show_toast("2군 이동 완료: %s" % str(d.get("name", bid)), LockerHubFormatter.COL_CYAN)
+						else:
+							_show_toast(str(res.get("message", "2군 이동 불가")), LockerHubFormatter.COL_RED)
+						_refresh_view(),
+					"1군 최소 7명 유지 필요" if not can_demote else "※ 주급 50% 육성군으로 이동합니다."
+				)
+		)
 		_bench_hbox.add_child(b_card)
 		shown[bid] = true
 
@@ -954,12 +1098,12 @@ func _refresh_next_match_board(gs: Object, state: Dictionary, cur_week: int) -> 
 			)
 		)
 		var bd_c: Color = Color("#4DE2F7") if is_cur else LockerHubFormatter.COL_OUTLINE
-		pill.add_theme_stylebox_override("panel", LockerHubFormatter.make_chip_style(bg_c, bd_c, 1.0, 0.0))
+		pill.add_theme_stylebox_override("panel", LockerHubFormatter.make_chip_style(bg_c, bd_c, 2.0, 1.5))
 		var rl: Label = Label.new()
 		rl.text = "%dR" % r
 		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		rl.add_theme_font_override("font", ThemePreset.create_stat_font(true))
-		rl.add_theme_font_size_override("font_size", 6)
+		rl.add_theme_font_size_override("font_size", 7)
 		rl.add_theme_color_override("font_color", Color("#FFFFFF") if (is_cur or is_done) else LockerHubFormatter.COL_MUTED)
 		pill.add_child(rl)
 		_round_strip.add_child(pill)
@@ -1139,7 +1283,7 @@ func _show_coach_tip() -> void:
 	if buff_id == "":
 		_show_toast("감독: 이번 주 맞춤 훈련으로 버프를 챙기세요!", LockerHubFormatter.COL_GOLD)
 	else:
-		_show_toast("감독: 컨디션 양호! 전술실 확인 후 출전하세요.", LockerHubFormatter.COL_CYAN)
+		_show_toast("감독: 컨디션 양호! 칠판 터치로 브리핑 후 출전하세요.", LockerHubFormatter.COL_CYAN)
 
 
 func _show_toast(msg: String, col: Color = Color("#2FB36D")) -> void:
@@ -1263,8 +1407,7 @@ func _on_main_cta_pressed() -> void:
 	var cur_step: int = int(meta.get("ux_step", 4))
 	var next_scene: String = "res://ui/Views/LockerRoomView.tscn"
 	if str(meta.get("phase", "regular")) == "offseason":
-		gs.set("market_initial_tab", "draft")
-		next_scene = "res://ui/Views/MarketView.tscn"
+		next_scene = "res://ui/Views/DraftView.tscn"
 	elif cur_step >= 1 and cur_step <= 3:
 		next_scene = "res://ui/Views/PostMatchView.tscn"
 	elif cur_step == 11:

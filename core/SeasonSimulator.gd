@@ -1460,6 +1460,9 @@ func start_next_season(state: Dictionary) -> Dictionary:
 	for cid_var in ai_clubs.keys():
 		_apply_aging_to_roster(ai_clubs[cid_var] as Dictionary)
 
+	# 자유신분(FA) 풀 에이징 및 자연 은퇴 제어 (2시즌 연속 무소속 + 34세 이상만 은퇴 -> 명예의 전당 기록)
+	_process_free_agent_aging_and_retirement(state, league, int(meta.get("season", 1)))
+
 	var next_season: int = int(meta.get("season", 1)) + 1
 	meta["season"] = next_season
 	meta["week"] = 1
@@ -1518,6 +1521,47 @@ func _apply_aging_to_roster(roster: Dictionary) -> void:
 		gr["trend"] = GrowthSystem.trend_arrow(p)
 		p["growth"] = gr
 		players[pid_var] = p
+
+
+## 자유신분(FA) 풀 에이징 및 자연 은퇴 제어:
+## 2시즌 연속 무소속 + 34세 이상인 경우에만 은퇴(명예의 전당 은퇴 목록 이동) 처리
+func _process_free_agent_aging_and_retirement(state: Dictionary, league: Dictionary, finished_season: int) -> void:
+	var fa_free: Array = league.get("fa_free_pool", []) as Array
+	if fa_free.is_empty():
+		return
+	var narr: Dictionary = state.get("narrative_and_analytics", {}) as Dictionary
+	var retired_hof: Array = narr.get("retired_hall_of_fame", []) as Array
+	var survivors: Array = []
+	for p_var in fa_free:
+		if typeof(p_var) != TYPE_DICTIONARY:
+			continue
+		var p: Dictionary = (p_var as Dictionary).duplicate(true)
+		var next_age: int = int(p.get("age", 24)) + 1
+		var idle_seasons: int = int(p.get("free_agent_seasons", 0)) + 1
+		p["age"] = next_age
+		p["free_agent_seasons"] = idle_seasons
+		p["unavailable_matches"] = 0
+		p["stamina"] = 100.0
+		if next_age >= 30:
+			var st: Dictionary = p.get("stats", {}) as Dictionary
+			for phys_key in ["jmp", "spd", "sta"]:
+				st[phys_key] = maxi(40, int(st.get(phys_key, 70)) - 2)
+		if idle_seasons >= 2 and next_age >= 34:
+			retired_hof.append({
+				"id": str(p.get("id", "")),
+				"name": str(p.get("name", "")),
+				"pos": str(p.get("pos", "OH")),
+				"age": next_age,
+				"season_retired": finished_season,
+				"released_from": str(p.get("released_from", "FA")),
+				"ovr": roundi(_calc_player_ovr(p))
+			})
+			_append_news(state, "[은퇴 공시] 자유신분 %s(%s·%d세), 현역 은퇴 (전당 등재)" % [str(p.get("name", "")), str(p.get("pos", "OH")), next_age])
+		else:
+			survivors.append(p)
+	league["fa_free_pool"] = survivors
+	narr["retired_hall_of_fame"] = retired_hof
+	state["narrative_and_analytics"] = narr
 
 
 func _build_active_lineup(roster: Dictionary) -> Dictionary:

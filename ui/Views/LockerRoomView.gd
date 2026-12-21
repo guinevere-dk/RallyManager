@@ -23,11 +23,11 @@ var _font_bold: Font = ThemePreset.create_korean_font(true)
 var _font_px: Font = ThemePreset.create_pixel_font(true)
 
 var _scene_canvas: _LockerSceneCanvas = null
-var _btn_rot: _KairoGameButton = null
-var _btn_rec: _KairoGameButton = null
-var _btn_back: _KairoGameButton = null
-var _start_btn: _KairoGameButton = null
-var _intro_skip_toggle_btn: _KairoGameButton = null
+var _btn_rot: Button = null
+var _btn_rec: Button = null
+var _btn_back: Button = null
+var _start_btn: Button = null
+var _intro_skip_toggle_btn: Button = null
 var _detail_modal: PlayerDetailModal = PlayerDetailModal.new()
 
 var _selected_slot: int = -1
@@ -52,6 +52,10 @@ const MATCH_INTRO_DURATION: float = 4.0
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if ResourceLoader.exists("res://ui/theme/rally_pixel_theme.tres"):
+		var t_res: Resource = ResourceLoader.load("res://ui/theme/rally_pixel_theme.tres")
+		if t_res is Theme:
+			theme = t_res as Theme
 	_ensure_active_career()
 	_build_ui()
 	_refresh_locker()
@@ -190,31 +194,34 @@ func _build_ui() -> void:
 	_scene_canvas.empty_clicked.connect(_on_empty_clicked)
 	stage.add_child(_scene_canvas)
 
-	# 2. 상단 보조 버튼 3종 — 둥근 3D 어두운 남색 그라데이션 (위계 2단계, 84x24, r=8, 48dp 터치 영역)
-	_btn_rot = _KairoGameButton.new("rotate", _font_bold)
+	# 2. 상단 브리핑 제어 버튼 3종 — rally_pixel_theme.tres 다크 픽셀 규격 통일
+	_btn_rot = Button.new()
 	_btn_rot.text = "로테이션"
-	_btn_rot.position = Vector2(364.0, 4.0)
-	_btn_rot.size = Vector2(84.0, BTN_SUB_H)
-	InputHandler.ensure_touch_target(_btn_rot, 84.0, BTN_SUB_H)
-	_apply_kairo_game_button(_btn_rot, Color("#3E5D82"), Color("#21354E"), Color("#111D2D"), Color("#F1F5F9"), FONT_SUB, 8.0, 4.0, 0.22)
+	_btn_rot.theme_type_variation = &"Button"
+	_btn_rot.position = Vector2(368.0, 5.0)
+	_btn_rot.size = Vector2(82.0, 22.0)
+	InputHandler.ensure_touch_target(_btn_rot, 82.0, 22.0)
+	_btn_rot.add_theme_font_size_override("font_size", 8)
 	_btn_rot.pressed.connect(_on_rotate_pressed)
 	stage.add_child(_btn_rot)
 
-	_btn_rec = _KairoGameButton.new("star", _font_bold)
+	_btn_rec = Button.new()
 	_btn_rec.text = "추천 배치"
-	_btn_rec.position = Vector2(456.0, 4.0)
-	_btn_rec.size = Vector2(84.0, BTN_SUB_H)
-	InputHandler.ensure_touch_target(_btn_rec, 84.0, BTN_SUB_H)
-	_apply_kairo_game_button(_btn_rec, Color("#3E5D82"), Color("#21354E"), Color("#111D2D"), Color("#F1F5F9"), FONT_SUB, 8.0, 4.0, 0.22)
+	_btn_rec.theme_type_variation = &"Button"
+	_btn_rec.position = Vector2(456.0, 5.0)
+	_btn_rec.size = Vector2(82.0, 22.0)
+	InputHandler.ensure_touch_target(_btn_rec, 82.0, 22.0)
+	_btn_rec.add_theme_font_size_override("font_size", 8)
 	_btn_rec.pressed.connect(_on_recommend_lineup_pressed)
 	stage.add_child(_btn_rec)
 
-	_btn_back = _KairoGameButton.new("door", _font_bold)
-	_btn_back.text = "허브로"
-	_btn_back.position = Vector2(548.0, 4.0)
-	_btn_back.size = Vector2(84.0, BTN_SUB_H)
-	InputHandler.ensure_touch_target(_btn_back, 84.0, BTN_SUB_H)
-	_apply_kairo_game_button(_btn_back, Color("#394D65"), Color("#1F2D3E"), Color("#101924"), Color("#E2E8F0"), FONT_SUB, 8.0, 4.0, 0.18)
+	_btn_back = Button.new()
+	_btn_back.text = "← 라커룸"
+	_btn_back.theme_type_variation = &"SubtleButton"
+	_btn_back.position = Vector2(544.0, 5.0)
+	_btn_back.size = Vector2(84.0, 22.0)
+	InputHandler.ensure_touch_target(_btn_back, 84.0, 22.0)
+	_btn_back.add_theme_font_size_override("font_size", 8)
 	_btn_back.pressed.connect(func() -> void:
 		var sm_bk: Object = get_node_or_null("/root/SoundManager")
 		if sm_bk != null:
@@ -227,20 +234,23 @@ func _build_ui() -> void:
 	)
 	stage.add_child(_btn_back)
 
-	# 3. 하단 액션 도크 — 위계 1단계 Hero CTA [경기 출전!] (크고 밝은 주황 그라데이션, r=10, 4px 3D 립) + 위계 3단계 토글 (더 약한 슬레이트)
-	_start_btn = _KairoGameButton.new("ball", _font_bold)
+	# 3. 하단 액션 도크 — 유일한 오렌지 PrimaryCTA 픽셀 버튼 [경기 시작!] + SubtleButton 입장 연출 토글
+	_start_btn = Button.new()
 	_start_btn.position = Vector2(224.0, 327.0)
-	_start_btn.size = Vector2(248.0, 30.0)
-	_start_btn.text = "경기 출전!"
-	InputHandler.ensure_touch_target(_start_btn, 248.0, 30.0)
-	_apply_kairo_game_button(_start_btn, Color("#FF9B3D"), Color("#E0530A"), Color("#8F2B04"), Color("#FFFFFF"), FONT_TITLE, 10.0, 4.0, 0.36)
+	_start_btn.size = Vector2(248.0, 28.0)
+	_start_btn.text = "경기 시작!"
+	_start_btn.theme_type_variation = &"PrimaryCTA"
+	InputHandler.ensure_touch_target(_start_btn, 248.0, 28.0)
+	_start_btn.add_theme_font_size_override("font_size", 10)
 	_start_btn.pressed.connect(_start_match_intro)
 	stage.add_child(_start_btn)
 
-	_intro_skip_toggle_btn = _KairoGameButton.new("film", _font_bold)
-	_intro_skip_toggle_btn.position = Vector2(488.0, 332.0)
-	_intro_skip_toggle_btn.size = Vector2(144.0, BTN_SUB_H)
-	InputHandler.ensure_touch_target(_intro_skip_toggle_btn, 144.0, BTN_SUB_H)
+	_intro_skip_toggle_btn = Button.new()
+	_intro_skip_toggle_btn.position = Vector2(488.0, 330.0)
+	_intro_skip_toggle_btn.size = Vector2(140.0, 24.0)
+	_intro_skip_toggle_btn.theme_type_variation = &"SubtleButton"
+	InputHandler.ensure_touch_target(_intro_skip_toggle_btn, 140.0, 24.0)
+	_intro_skip_toggle_btn.add_theme_font_size_override("font_size", 8)
 	_intro_skip_toggle_btn.pressed.connect(_toggle_auto_skip_intro)
 	stage.add_child(_intro_skip_toggle_btn)
 
@@ -304,11 +314,8 @@ func _refresh_locker() -> void:
 	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
 	var can_play: bool = (str(meta.get("phase", "regular")) == "regular" and int(meta.get("ux_step", 4)) >= 8)
 	_start_btn.disabled = not can_play
-	_start_btn.text = "경기 출전!" if can_play else "분석·훈련 후 출전 가능"
-	if can_play:
-		_apply_kairo_game_button(_start_btn, Color("#FF6B1A"), Color("#B83808"), Color("#8F2B04"), Color("#FFFFFF"), FONT_TITLE, 10.0, 4.0, 0.36)
-	else:
-		_apply_kairo_game_button(_start_btn, Color("#4E6F99"), Color("#2D486B"), Color("#1E3557"), Color("#CBD5E1"), FONT_SUB, 8.0, 4.0, 0.18)
+	_start_btn.text = "경기 시작!" if can_play else "분석·훈련 후 출전 가능"
+	_start_btn.theme_type_variation = &"PrimaryCTA" if can_play else &"SubtleButton"
 
 	if _selected_bench_id != "" and not bench.has(_selected_bench_id):
 		_selected_bench_id = ""
@@ -586,12 +593,9 @@ func _refresh_intro_skip_toggles() -> void:
 	var skip_on: bool = _is_auto_skip_intro()
 	if _intro_skip_toggle_btn != null:
 		_intro_skip_toggle_btn.text = "입장연출: 스킵" if skip_on else "입장연출: ON"
-		if skip_on:
-			_apply_kairo_game_button(_intro_skip_toggle_btn, Color("#2E3D4F"), Color("#1E2937"), Color("#121A24"), Color("#94A3B8"), FONT_SUB, 8.0, 3.0, 0.10)
-		else:
-			_apply_kairo_game_button(_intro_skip_toggle_btn, Color("#354961"), Color("#223244"), Color("#131E2A"), Color("#CBD5E1"), FONT_SUB, 8.0, 3.0, 0.14)
+		_intro_skip_toggle_btn.theme_type_variation = &"SubtleButton" if skip_on else &"Button"
 	_intro_auto_skip_btn.text = "☑ 다음부터 입장 자동 스킵" if skip_on else "☐ 다음부터 입장 자동 스킵"
-	ThemePreset.apply_header_button_theme(_intro_auto_skip_btn, preset, skip_on, Color("#0284C7"))
+	_intro_auto_skip_btn.theme_type_variation = &"TabActive" if skip_on else &"SubtleButton"
 
 
 func _on_intro_sfx(tag: String) -> void:
@@ -1095,18 +1099,19 @@ class _LockerSceneCanvas extends Control:
 					draw_rect(Rect2(x0 + float(c), y0 + float(r), 1.0, 1.0), Color("#FFFFFF"))
 
 	func _draw_top_led_header() -> void:
-		draw_rect(Rect2(0.0, 32.0, 640.0, 4.0), Color(0.03, 0.05, 0.11, 0.35))
-		draw_rect(Rect2(0.0, 0.0, 640.0, 32.0), Color("#0B1528"))
-		draw_rect(Rect2(0.0, 30.0, 640.0, 2.0), Color("#38BDF8"))
+		draw_rect(Rect2(0.0, 32.0, 640.0, 3.0), Color("#1E1624"))
+		draw_rect(Rect2(0.0, 0.0, 640.0, 32.0), Color("#101827"))
+		draw_rect(Rect2(0.0, 30.0, 640.0, 2.0), Color("#22B8CF"))
 		var hp: Color = _data.get("home_prim", Color("#2563EB")) as Color
 		var hs: Color = _data.get("home_sec", Color("#38BDF8")) as Color
 		var hl: String = str(_data.get("home_letter", "W"))
 		var club_n: String = str(_data.get("club_name", "와일드카드 VC"))
 		var h_ovr: int = int(_data.get("home_avg_ovr", 75))
 		ThemePreset.draw_club_emblem(self, Vector2(20.0, 16.0), 10.0, hp, hs, hl, _font_px)
-		draw_string(_font_b, Vector2(36.0, 21.0), "%s · 전술실" % club_n, HORIZONTAL_ALIGNMENT_LEFT, 216.0, FONT_TITLE, Color("#F8FAFC"))
-		_draw_round_rect(Rect2(256.0, 7.0, 72.0, 18.0), 4.0, Color("#172744"), Color("#38BDF8"), 1.0)
-		draw_string(_font_b, Vector2(256.0, 19.0), "OVR %d" % h_ovr, HORIZONTAL_ALIGNMENT_CENTER, 72.0, FONT_SUB, Color("#FACC15"))
+		draw_string(_font_b, Vector2(36.0, 20.0), "%s · 경기 직전 브리핑" % club_n, HORIZONTAL_ALIGNMENT_LEFT, 232.0, 12, Color("#F1F5F9"))
+		draw_rect(Rect2(278.0, 7.0, 68.0, 18.0), Color("#1A2538"))
+		draw_rect(Rect2(278.0, 7.0, 68.0, 18.0), Color("#1E1624"), false, 1.5)
+		draw_string(_font_b, Vector2(278.0, 19.0), "OVR %d" % h_ovr, HORIZONTAL_ALIGNMENT_CENTER, 68.0, 9, Color("#F5B731"))
 
 	func _draw_locker_wall() -> void:
 		# 나이트 아레나 전술실 배경: 딥 네이비 벽 + 블루프린트 격자 + 스포트라이트

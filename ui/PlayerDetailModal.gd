@@ -132,11 +132,27 @@ func close() -> void:
 
 
 func configure_sell_action(label_txt: String, is_disabled: bool, on_sell: Callable, tip: String = "") -> void:
+	_sell_btn.theme_type_variation = &"DangerButton"
 	_sell_btn.text = label_txt
 	_sell_btn.disabled = is_disabled
 	_sell_btn.tooltip_text = tip
 	_sell_cb = on_sell
 	_action_row.visible = true
+	var hint_lbl: Label = _action_row.get_child(0) as Label
+	if hint_lbl != null:
+		hint_lbl.text = "※ 매각은 확인 팝업을 거쳐 진행됩니다."
+
+
+func configure_custom_action(label_txt: String, variation: StringName, is_disabled: bool, on_action: Callable, hint_txt: String = "", tip: String = "") -> void:
+	_sell_btn.theme_type_variation = variation
+	_sell_btn.text = label_txt
+	_sell_btn.disabled = is_disabled
+	_sell_btn.tooltip_text = tip
+	_sell_cb = on_action
+	_action_row.visible = true
+	var hint_lbl: Label = _action_row.get_child(0) as Label
+	if hint_lbl != null:
+		hint_lbl.text = hint_txt
 
 
 func open_player(p: Dictionary, is_away: bool = false, effective_stats: Dictionary = {}, hide_unscouted: bool = false, live_stat_text: String = "") -> void:

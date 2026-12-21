@@ -6,14 +6,14 @@ extends PanelContainer
 signal closed()
 signal choice_applied(feedback: String)
 
-const PAPER_BG: Color = Color("#F5EFE0")
-const PAPER_ALT_BG: Color = Color("#EFE7D3")
-const PAPER_RAIL_BG: Color = Color("#E7DFC9")
-const INK_DARK: Color = Color("#1C1917")
-const INK_MID: Color = Color("#44403C")
-const INK_MUTED: Color = Color("#57534E")
-const INK_RULE_LIGHT: Color = Color("#A8A29E")
-const DOCK_NAVY: Color = Color("#132038")
+const PAPER_BG: Color = Color("#1F2A3E")
+const PAPER_ALT_BG: Color = Color("#172031")
+const PAPER_RAIL_BG: Color = Color("#131C2B")
+const INK_DARK: Color = Color("#F1F5F9")
+const INK_MID: Color = Color("#CBD5E1")
+const INK_MUTED: Color = Color("#94A3B8")
+const INK_RULE_LIGHT: Color = Color("#334155")
+const DOCK_NAVY: Color = Color("#101827")
 
 var preset: Dictionary = ThemePreset.get_preset("hybrid_final")
 var _state_ref: Dictionary = {}
@@ -356,7 +356,7 @@ class _PressConferenceCanvas:
 		draw_rect(Rect2(0.0, 0.0, w, h), Color("#06B6D4"), false, 1.0)
 
 
-func _make_newsprint_box(bg: Color = PAPER_BG, border: Color = INK_DARK, border_w: int = 1, pad_h: int = 6, pad_v: int = 4) -> StyleBoxFlat:
+func _make_newsprint_box(bg: Color = PAPER_BG, border: Color = LockerHubFormatter.COL_OUTLINE, border_w: int = 2, pad_h: int = 6, pad_v: int = 4) -> StyleBoxFlat:
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_color = border
@@ -369,7 +369,7 @@ func _make_newsprint_box(bg: Color = PAPER_BG, border: Color = INK_DARK, border_
 	return sb
 
 
-func _make_ink_rule(thickness: float = 1.0, col: Color = INK_DARK) -> ColorRect:
+func _make_ink_rule(thickness: float = 1.0, col: Color = INK_RULE_LIGHT) -> ColorRect:
 	var r: ColorRect = ColorRect.new()
 	r.color = col
 	r.custom_minimum_size = Vector2(0.0, thickness)
@@ -380,20 +380,17 @@ func _make_ink_rule(thickness: float = 1.0, col: Color = INK_DARK) -> ColorRect:
 func _make_double_ink_rule() -> VBoxContainer:
 	var box: VBoxContainer = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 1)
-	box.add_child(_make_ink_rule(2.0, INK_DARK))
-	box.add_child(_make_ink_rule(1.0, INK_MID))
+	box.add_child(_make_ink_rule(2.0, LockerHubFormatter.COL_CYAN))
+	box.add_child(_make_ink_rule(1.0, INK_RULE_LIGHT))
 	return box
 
 
-func _make_decision_dock_style(accent: Color = Color("#F59E0B"), bg: Color = Color("#132038")) -> StyleBoxFlat:
+func _make_decision_dock_style(accent: Color = LockerHubFormatter.COL_GOLD, bg: Color = Color("#132038")) -> StyleBoxFlat:
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_color = accent
-	sb.border_width_top = 2
-	sb.border_width_left = 1
-	sb.border_width_right = 1
-	sb.border_width_bottom = 1
-	sb.set_corner_radius_all(4)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(1)
 	sb.content_margin_left = 10.0
 	sb.content_margin_right = 10.0
 	sb.content_margin_top = 6.0
@@ -410,27 +407,30 @@ func _init() -> void:
 	visible = false
 	z_index = 65
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var frame_sb: StyleBoxFlat = ThemePreset.make_dark_hud_style(DOCK_NAVY, Color("#2D466E"), 6)
-	frame_sb.content_margin_left = 8.0
-	frame_sb.content_margin_right = 8.0
-	frame_sb.content_margin_top = 7.0
-	frame_sb.content_margin_bottom = 8.0
-	add_theme_stylebox_override("panel", frame_sb)
-	ThemePreset.attach_modal_dimmer(self, 0.72)
+	add_theme_stylebox_override("panel", _make_newsprint_box(DOCK_NAVY, LockerHubFormatter.COL_OUTLINE, 2, 8, 7))
+	ThemePreset.attach_modal_dimmer(self, 0.78)
 
 	var root_v: VBoxContainer = VBoxContainer.new()
 	root_v.add_theme_constant_override("separation", 4)
 	add_child(root_v)
 
-	# 1. 상단 게임 내비게이션 바 (신문 지면과 분리된 다크 네이비 크롬)
+	# 1. 상단 게임 내비게이션 바 (다크 픽셀 TabActive 하이라이트 통일)
 	var nav_bar: HBoxContainer = HBoxContainer.new()
 	nav_bar.add_theme_constant_override("separation", 5)
 	root_v.add_child(nav_bar)
 
+	var nav_news_badge: Button = Button.new()
+	nav_news_badge.text = "신문"
+	nav_news_badge.theme_type_variation = &"TabActive"
+	nav_news_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	InputHandler.ensure_touch_target(nav_news_badge, 38.0, 22.0)
+	nav_news_badge.add_theme_font_size_override("font_size", 8)
+	nav_bar.add_child(nav_news_badge)
+
 	_tab_issue_btn.text = "오늘의 스포츠 신문"
 	_tab_arch_btn.text = "지난 기사 아카이브"
 	for tb in [_tab_issue_btn, _tab_arch_btn]:
-		InputHandler.ensure_touch_target(tb, 130.0, 22.0)
+		InputHandler.ensure_touch_target(tb, 118.0, 22.0)
 		tb.add_theme_font_size_override("font_size", 8)
 		nav_bar.add_child(tb)
 	_tab_issue_btn.pressed.connect(func() -> void: _switch_tab("issue"))
@@ -440,13 +440,13 @@ func _init() -> void:
 	_date_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_date_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ThemePreset.apply_font_token(_date_lbl, "stat", 8)
-	_date_lbl.add_theme_color_override("font_color", Color("#CBD5E1"))
+	_date_lbl.add_theme_color_override("font_color", LockerHubFormatter.COL_MUTED)
 	nav_bar.add_child(_date_lbl)
 
 	_close_btn.text = "닫기 [X]"
-	InputHandler.ensure_touch_target(_close_btn, 60.0, 22.0)
+	_close_btn.theme_type_variation = &"SubtleButton"
+	InputHandler.ensure_touch_target(_close_btn, 58.0, 22.0)
 	_close_btn.add_theme_font_size_override("font_size", 8)
-	ThemePreset.apply_header_button_theme(_close_btn, preset, false)
 	_close_btn.pressed.connect(close)
 	nav_bar.add_child(_close_btn)
 
@@ -457,7 +457,7 @@ func _init() -> void:
 
 	var broadsheet: PanelContainer = PanelContainer.new()
 	broadsheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	broadsheet.add_theme_stylebox_override("panel", _make_newsprint_box(PAPER_BG, INK_DARK, 1, 9, 7))
+	broadsheet.add_theme_stylebox_override("panel", _make_newsprint_box(PAPER_BG, LockerHubFormatter.COL_OUTLINE, 2, 9, 7))
 	_issue_wrap.add_child(broadsheet)
 
 	var sheet_v: VBoxContainer = VBoxContainer.new()
@@ -543,7 +543,7 @@ func _init() -> void:
 	_issue_photo_cap_lbl.add_theme_color_override("font_color", INK_MUTED)
 	l_vbox.add_child(_issue_photo_cap_lbl)
 
-	l_vbox.add_child(_make_ink_rule(1.0, Color("#D6D3D1")))
+	l_vbox.add_child(_make_ink_rule(1.0, INK_RULE_LIGHT))
 
 	_articles_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_articles_vbox.add_theme_constant_override("separation", 4)
@@ -558,7 +558,7 @@ func _init() -> void:
 	var r_panel: PanelContainer = PanelContainer.new()
 	r_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	r_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	r_panel.add_theme_stylebox_override("panel", _make_newsprint_box(PAPER_ALT_BG, Color("#78716C"), 1, 6, 4))
+	r_panel.add_theme_stylebox_override("panel", _make_newsprint_box(PAPER_ALT_BG, LockerHubFormatter.COL_OUTLINE, 2, 6, 4))
 	cols.add_child(r_panel)
 
 	_right_col_vbox.add_theme_constant_override("separation", 3)
@@ -604,7 +604,7 @@ func _init() -> void:
 	_breaking_wrap.add_child(_press_stage)
 
 	var brk_paper: PanelContainer = PanelContainer.new()
-	brk_paper.add_theme_stylebox_override("panel", _make_newsprint_box(PAPER_BG, INK_DARK, 1, 7, 5))
+	brk_paper.add_theme_stylebox_override("panel", _make_newsprint_box(PAPER_BG, LockerHubFormatter.COL_OUTLINE, 2, 7, 5))
 	_breaking_wrap.add_child(brk_paper)
 
 	var brk_pv: VBoxContainer = VBoxContainer.new()
@@ -673,7 +673,7 @@ func _init() -> void:
 	var arch_rail: PanelContainer = PanelContainer.new()
 	arch_rail.custom_minimum_size = Vector2(156.0, 0.0)
 	arch_rail.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	arch_rail.add_theme_stylebox_override("panel", _make_newsprint_box(PAPER_RAIL_BG, Color("#78716C"), 1, 4, 4))
+	arch_rail.add_theme_stylebox_override("panel", _make_newsprint_box(PAPER_RAIL_BG, LockerHubFormatter.COL_OUTLINE, 2, 4, 4))
 	_archive_wrap.add_child(arch_rail)
 
 	var arch_l_v: VBoxContainer = VBoxContainer.new()
@@ -699,7 +699,7 @@ func _init() -> void:
 	var arch_paper: PanelContainer = PanelContainer.new()
 	arch_paper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	arch_paper.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	arch_paper.add_theme_stylebox_override("panel", _make_newsprint_box(PAPER_BG, INK_DARK, 1, 9, 7))
+	arch_paper.add_theme_stylebox_override("panel", _make_newsprint_box(PAPER_BG, LockerHubFormatter.COL_OUTLINE, 2, 9, 7))
 	_archive_wrap.add_child(arch_paper)
 
 	var reader_scroll: ScrollContainer = ScrollContainer.new()
@@ -791,8 +791,8 @@ func _switch_tab(tab_key: String) -> void:
 	_issue_wrap.visible = (resolved_key == "issue")
 	_breaking_wrap.visible = (resolved_key == "breaking")
 	_archive_wrap.visible = (resolved_key == "archive")
-	ThemePreset.apply_segment_button_theme(_tab_issue_btn, preset, resolved_key == "issue" or resolved_key == "breaking", Color("#06B6D4"), true)
-	ThemePreset.apply_segment_button_theme(_tab_arch_btn, preset, resolved_key == "archive", Color("#06B6D4"), true)
+	_tab_issue_btn.theme_type_variation = &"TabActive" if (resolved_key == "issue" or resolved_key == "breaking") else &"SubtleButton"
+	_tab_arch_btn.theme_type_variation = &"TabActive" if resolved_key == "archive" else &"SubtleButton"
 	if resolved_key == "archive":
 		_render_archive()
 
@@ -808,7 +808,7 @@ func _render_articles_and_decision(issue: Dictionary) -> void:
 	for idx in range(arts.size()):
 		var art: Dictionary = arts[idx] as Dictionary
 		if idx > 0:
-			_articles_vbox.add_child(_make_ink_rule(1.0, Color("#D6D3D1")))
+			_articles_vbox.add_child(_make_ink_rule(1.0, INK_RULE_LIGHT))
 		var sec_box: VBoxContainer = VBoxContainer.new()
 		sec_box.add_theme_constant_override("separation", 1)
 		_articles_vbox.add_child(sec_box)
@@ -817,7 +817,7 @@ func _render_articles_and_decision(issue: Dictionary) -> void:
 		t_lbl.text = "■ [%s] %s" % [str(art.get("tag", "뉴스")), str(art.get("title", ""))]
 		t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		ThemePreset.apply_font_token(t_lbl, "section", 8)
-		t_lbl.add_theme_color_override("font_color", Color("#9A3412") if art.has("interview") else INK_DARK)
+		t_lbl.add_theme_color_override("font_color", LockerHubFormatter.COL_GOLD if art.has("interview") else LockerHubFormatter.COL_CYAN)
 		sec_box.add_child(t_lbl)
 
 		var b_lbl: Label = Label.new()
@@ -867,10 +867,7 @@ func _populate_issue_choice_buttons(box: HBoxContainer, container: Dictionary) -
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		InputHandler.ensure_touch_target(btn, 224.0, 26.0)
 		btn.add_theme_font_size_override("font_size", 8)
-		if idx == 0:
-			ThemePreset.apply_button_theme(btn, preset, true, true, false)
-		else:
-			ThemePreset.apply_tactic_button_theme(btn, preset, false, Color("#38BDF8"))
+		btn.theme_type_variation = &"ConfirmButton" if idx == 0 else &"Button"
 		var c_idx: int = idx
 		btn.pressed.connect(func() -> void:
 			var msg: String = NewsService.apply_news_choice(_state_ref, container, c_idx)
@@ -898,7 +895,7 @@ func _render_breaking_choices(breaking: Dictionary) -> void:
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		InputHandler.ensure_touch_target(btn, 360.0, 23.0)
 		btn.add_theme_font_size_override("font_size", 8)
-		ThemePreset.apply_tactic_button_theme(btn, preset, idx == 0, Color("#F59E0B"))
+		btn.theme_type_variation = &"ConfirmButton" if idx == 0 else &"Button"
 		var c_idx: int = idx
 		btn.pressed.connect(func() -> void:
 			var msg: String = NewsService.apply_news_choice(_state_ref, breaking, c_idx)
@@ -931,7 +928,7 @@ func _render_right_col(issue: Dictionary) -> void:
 		]
 		row_l.add_theme_font_override("font", ThemePreset.create_stat_font(is_h))
 		row_l.add_theme_font_size_override("font_size", 8)
-		row_l.add_theme_color_override("font_color", Color("#B91C1C") if is_h else INK_DARK)
+		row_l.add_theme_color_override("font_color", LockerHubFormatter.COL_GOLD if is_h else INK_DARK)
 		_right_col_vbox.add_child(row_l)
 
 	_right_col_vbox.add_child(_make_ink_rule(1.0, INK_RULE_LIGHT))
@@ -939,7 +936,7 @@ func _render_right_col(issue: Dictionary) -> void:
 	var pv_title: Label = Label.new()
 	pv_title.text = "■ 다음 라운드 예고"
 	ThemePreset.apply_font_token(pv_title, "section", 9)
-	pv_title.add_theme_color_override("font_color", Color("#9A3412"))
+	pv_title.add_theme_color_override("font_color", LockerHubFormatter.COL_CYAN)
 	_right_col_vbox.add_child(pv_title)
 
 	var pv_lbl: Label = Label.new()
@@ -979,19 +976,19 @@ func _render_archive() -> void:
 		btn.add_theme_font_override("font", ThemePreset.create_korean_font(is_sel))
 		btn.add_theme_font_size_override("font_size", 7)
 		var st_n: StyleBoxFlat = _make_newsprint_box(
-			INK_DARK if is_sel else PAPER_BG,
-			INK_DARK if is_sel else INK_RULE_LIGHT,
-			1, 5, 3
+			Color("#163954") if is_sel else PAPER_ALT_BG,
+			LockerHubFormatter.COL_CYAN if is_sel else LockerHubFormatter.COL_OUTLINE,
+			2 if is_sel else 1, 5, 3
 		)
 		var st_h: StyleBoxFlat = _make_newsprint_box(
-			Color("#292524") if is_sel else PAPER_ALT_BG,
-			INK_DARK,
+			Color("#1F4B6E") if is_sel else Color("#24344D"),
+			LockerHubFormatter.COL_CYAN,
 			1, 5, 3
 		)
 		btn.add_theme_stylebox_override("normal", st_n)
 		btn.add_theme_stylebox_override("hover", st_h)
 		btn.add_theme_stylebox_override("pressed", st_h)
-		var tc: Color = Color("#FFFDF7") if is_sel else INK_DARK
+		var tc: Color = Color("#FFFFFF") if is_sel else INK_DARK
 		btn.add_theme_color_override("font_color", tc)
 		btn.add_theme_color_override("font_hover_color", tc)
 		btn.add_theme_color_override("font_pressed_color", tc)
@@ -1082,7 +1079,7 @@ func _render_archive_broadsheet(entry: Dictionary) -> void:
 	# 주간 신문 하위 기사 섹션
 	var sub_arts: Array = entry.get("articles", []) as Array
 	if not sub_arts.is_empty():
-		_archive_reader_vbox.add_child(_make_ink_rule(1.0, Color("#D6D3D1")))
+		_archive_reader_vbox.add_child(_make_ink_rule(1.0, INK_RULE_LIGHT))
 		for a_var in sub_arts:
 			var a: Dictionary = a_var as Dictionary
 			var al: Label = Label.new()

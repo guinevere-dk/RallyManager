@@ -127,7 +127,18 @@ func sign_fa_player(state: Dictionary, fa_player: Dictionary) -> Dictionary:
 	var clean_player: Dictionary = fa_player.duplicate(true)
 	clean_player.erase("signing_fee")
 	clean_player.erase("req_owner_trust")
+	clean_player.erase("free_agent_seasons")
+	clean_player.erase("released_from")
 	clean_player["id"] = pid
+
+	# league_state.fa_free_pool 에 있던 자유신분 선수라면 영입 시 제거
+	var league_s: Dictionary = state.get("league_state", {}) as Dictionary
+	var fa_free_s: Array = league_s.get("fa_free_pool", []) as Array
+	for idx in range(fa_free_s.size() - 1, -1, -1):
+		if typeof(fa_free_s[idx]) == TYPE_DICTIONARY and str((fa_free_s[idx] as Dictionary).get("id", "")) == pid:
+			fa_free_s.remove_at(idx)
+	league_s["fa_free_pool"] = fa_free_s
+	state["league_state"] = league_s
 
 	club["funds"] = funds - fee
 	players[pid] = clean_player
@@ -182,8 +193,11 @@ func release_player(state: Dictionary, player_id: String) -> Dictionary:
 		bench.erase(player_id)
 		roster["bench_ids"] = bench
 
-	var pname: String = str((players[player_id] as Dictionary).get("name", player_id))
+	var released_player: Dictionary = (players[player_id] as Dictionary).duplicate(true)
+	var pname: String = str(released_player.get("name", player_id))
 	players.erase(player_id)
+	# 방출 선수는 삭제하지 않고 자유신분(FA) 풀에 65% 할인 몸값으로 유지
+	_move_player_to_free_agent_pool(state, released_player, str(club.get("club_name", "와일드카드 VC")))
 
 	var tpl: String = _get_news_template("fa_release", "[방출 공시] {team_name}, {player_name} 방출")
 	_append_news(state, tpl.format({
@@ -192,6 +206,32 @@ func release_player(state: Dictionary, player_id: String) -> Dictionary:
 	}))
 
 	return {"ok": true, "released_id": player_id, "roster_count": players.size()}
+
+
+## 방출/매각된 선수를 삭제하지 않고 자유신분(FA) 풀에 65% 할인 몸값으로 편입
+func _move_player_to_free_agent_pool(state: Dictionary, p_data: Dictionary, from_club_name: String) -> void:
+	if p_data.is_empty():
+		return
+	var league: Dictionary = state.get("league_state", {}) as Dictionary
+	var fa_free: Array = league.get("fa_free_pool", []) as Array
+	var pid: String = str(p_data.get("id", ""))
+	if pid == "":
+		return
+	for existing_v in fa_free:
+		if typeof(existing_v) == TYPE_DICTIONARY and str((existing_v as Dictionary).get("id", "")) == pid:
+			return
+	var orig_wage: int = maxi(10, int(p_data.get("wage", 20)))
+	var orig_fee: int = int(p_data.get("signing_fee", estimate_sale_price(p_data)))
+	p_data["wage"] = maxi(8, roundi(float(orig_wage) * 0.65))
+	p_data["signing_fee"] = maxi(80, roundi(float(orig_fee) * 0.65))
+	p_data["free_agent_seasons"] = 0
+	p_data["released_from"] = from_club_name
+	p_data["unavailable_matches"] = 0
+	p_data["stamina"] = 100.0
+	p_data["req_owner_trust"] = 0
+	fa_free.append(p_data)
+	league["fa_free_pool"] = fa_free
+	state["league_state"] = league
 
 
 ## 2군 선수 1군 콜업 (승격)
@@ -296,11 +336,12 @@ func sell_player(state: Dictionary, player_id: String, from_reserve: bool = fals
 		var reserve_ids: Array = roster.get("reserve_ids", []) as Array
 		if not reserves.has(player_id):
 			return {"ok": false, "message": "존재하지 않는 2군 선수입니다."}
-		var rp: Dictionary = reserves[player_id] as Dictionary
+		var rp: Dictionary = (reserves[player_id] as Dictionary).duplicate(true)
 		var price: int = estimate_sale_price(rp)
 		var pname: String = str(rp.get("name", player_id))
 		reserves.erase(player_id)
 		reserve_ids.erase(player_id)
+		_move_player_to_free_agent_pool(state, rp, cname)
 		club["funds"] = int(club.get("funds", 0)) + price
 		_append_news(state, "[이적 매각] %s, 2군 %s 매각 (+%d만 원)" % [cname, pname, price])
 		return {"ok": true, "price": price, "funds_after": int(club["funds"]), "player_name": pname}

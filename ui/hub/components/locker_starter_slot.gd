@@ -46,13 +46,25 @@ func _build_ui() -> void:
 	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(vbox)
 
-	# 1. SD 캐릭터
+	# 1. SD 캐릭터 + 발밑 작은 타원형 픽셀 그림자
+	var char_wrap: Control = Control.new()
+	char_wrap.custom_minimum_size = Vector2(40.0, 42.0)
+	char_wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	char_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_child(char_wrap)
+
+	var shadow: _FootShadow = _FootShadow.new()
+	shadow.position = Vector2(6.0, 34.0)
+	shadow.size = Vector2(28.0, 8.0)
+	shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	char_wrap.add_child(shadow)
+
 	_portrait.show_bg = false
 	_portrait.animate = true
 	_portrait.clickable = false
 	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	vbox.add_child(_portrait)
+	_portrait.position = Vector2(0.0, 0.0)
+	char_wrap.add_child(_portrait)
 
 	# 2. 이름 바 (어두운 반투명 픽셀 필)
 	var plate: PanelContainer = PanelContainer.new()
@@ -175,3 +187,13 @@ func _gui_input(event: InputEvent) -> void:
 			snd.call("play_click")
 		player_clicked.emit(_player)
 		accept_event()
+
+
+class _FootShadow extends Control:
+	func _draw() -> void:
+		var cx: float = size.x * 0.5
+		var cy: float = size.y * 0.55
+		# 계단식 타원 픽셀 그림자
+		draw_rect(Rect2(cx - 10.0, cy - 1.0, 20.0, 2.0), Color(0.08, 0.06, 0.14, 0.34))
+		draw_rect(Rect2(cx - 7.0, cy - 2.0, 14.0, 4.0), Color(0.08, 0.06, 0.14, 0.28))
+		draw_rect(Rect2(cx - 4.0, cy - 3.0, 8.0, 6.0), Color(0.08, 0.06, 0.14, 0.18))

@@ -497,9 +497,8 @@ func _proceed_to_offseason() -> void:
 	var meta: Dictionary = state.get("save_meta", {}) as Dictionary
 	meta["phase"] = "offseason"
 	state["save_meta"] = meta
-	gs.set("market_initial_tab", "draft")
 	gs.call("save_current")
-	get_tree().change_scene_to_file("res://ui/Views/MarketView.tscn")
+	get_tree().change_scene_to_file("res://ui/Views/DraftView.tscn")
 
 
 class _GoldConfetti extends Control:

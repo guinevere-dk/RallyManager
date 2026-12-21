@@ -213,7 +213,26 @@ func get_or_create_fa_pool() -> Array[Dictionary]:
 				if pn != "":
 					used[pn] = true
 		fa_pool_cache = ai_director.generate_fa_pool(maxi(1, get_season()), 8, get_league_division(), used)
-	return fa_pool_cache
+	# 방출/매각으로 자유신분(FA) 풀에 내려온 선수들을 중복 없이 상단에 병합
+	var out: Array[Dictionary] = []
+	var seen_ids: Dictionary = {}
+	var league: Dictionary = current_state.get("league_state", {}) as Dictionary
+	var fa_free: Array = league.get("fa_free_pool", []) as Array
+	for ff_v in fa_free:
+		if typeof(ff_v) != TYPE_DICTIONARY:
+			continue
+		var ff: Dictionary = ff_v as Dictionary
+		var fid: String = str(ff.get("id", ""))
+		if fid != "" and not seen_ids.has(fid):
+			seen_ids[fid] = true
+			out.append(ff)
+	for gen_p in fa_pool_cache:
+		var gid: String = str(gen_p.get("id", ""))
+		if gid == "" or not seen_ids.has(gid):
+			if gid != "":
+				seen_ids[gid] = true
+			out.append(gen_p)
+	return out
 
 
 func get_or_create_draft_state() -> Dictionary:
@@ -379,41 +398,53 @@ func handle_back_request() -> bool:
 func _ensure_exit_confirm_ui() -> void:
 	if _exit_layer != null and is_instance_valid(_exit_layer):
 		return
-	var preset: Dictionary = ThemePreset.get_preset("hybrid_final")
 	_exit_layer = CanvasLayer.new()
 	_exit_layer.layer = 120
 	_exit_layer.visible = false
 	add_child(_exit_layer)
 
+	var root_ctrl: Control = Control.new()
+	root_ctrl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root_ctrl.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if ResourceLoader.exists("res://ui/theme/rally_pixel_theme.tres"):
+		var t_res: Resource = ResourceLoader.load("res://ui/theme/rally_pixel_theme.tres")
+		if t_res is Theme:
+			root_ctrl.theme = t_res as Theme
+	_exit_layer.add_child(root_ctrl)
+
 	var dim: ColorRect = ColorRect.new()
-	dim.color = Color(0.04, 0.08, 0.16, 0.76)
+	dim.color = Color(0.06, 0.09, 0.15, 0.80)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	_exit_layer.add_child(dim)
+	root_ctrl.add_child(dim)
 
 	var card: PanelContainer = PanelContainer.new()
 	card.set_anchors_preset(Control.PRESET_CENTER)
-	card.offset_left = -136.0
-	card.offset_right = 136.0
-	card.offset_top = -81.0
-	card.offset_bottom = 81.0
-	card.add_theme_stylebox_override("panel", ThemePreset.make_modal_style(preset, Color("#FFFDF7"), Color("#132038")))
-	_exit_layer.add_child(card)
+	card.offset_left = -148.0
+	card.offset_right = 148.0
+	card.offset_top = -82.0
+	card.offset_bottom = 82.0
+	root_ctrl.add_child(card)
 
 	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 8)
+	vbox.add_theme_constant_override("separation", 6)
 	card.add_child(vbox)
 
 	var hdr: PanelContainer = PanelContainer.new()
-	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#38BDF8")))
+	hdr.theme_type_variation = &"HudPanel"
 	vbox.add_child(hdr)
 
 	_exit_title_lbl = Label.new()
 	_exit_title_lbl.text = "게임 종료"
+	_exit_title_lbl.theme_type_variation = &"SectionHeader"
 	_exit_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ThemePreset.apply_font_token(_exit_title_lbl, "heading", 11)
-	_exit_title_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+	_exit_title_lbl.add_theme_font_size_override("font_size", 10)
 	hdr.add_child(_exit_title_lbl)
+
+	var body_card: PanelContainer = PanelContainer.new()
+	body_card.theme_type_variation = &"CardPanel"
+	body_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_child(body_card)
 
 	_exit_body_lbl = Label.new()
 	_exit_body_lbl.text = "RallyManager를 종료하시겠습니까?"
@@ -421,9 +452,9 @@ func _ensure_exit_confirm_ui() -> void:
 	_exit_body_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_exit_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_exit_body_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	ThemePreset.apply_font_token(_exit_body_lbl, "body", 9)
-	_exit_body_lbl.add_theme_color_override("font_color", Color("#1E293B"))
-	vbox.add_child(_exit_body_lbl)
+	_exit_body_lbl.add_theme_font_size_override("font_size", 8)
+	_exit_body_lbl.add_theme_color_override("font_color", Color("#F1F5F9"))
+	body_card.add_child(_exit_body_lbl)
 
 	var brow: HBoxContainer = HBoxContainer.new()
 	brow.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -432,9 +463,9 @@ func _ensure_exit_confirm_ui() -> void:
 
 	_exit_cancel_btn = Button.new()
 	_exit_cancel_btn.text = "취소"
-	InputHandler.ensure_touch_target(_exit_cancel_btn, 104.0, 28.0)
-	_exit_cancel_btn.add_theme_font_size_override("font_size", 9)
-	ThemePreset.apply_button_theme(_exit_cancel_btn, preset, false)
+	_exit_cancel_btn.theme_type_variation = &"SubtleButton"
+	InputHandler.ensure_touch_target(_exit_cancel_btn, 102.0, 24.0)
+	_exit_cancel_btn.add_theme_font_size_override("font_size", 8)
 	_exit_cancel_btn.pressed.connect(func() -> void:
 		var snd: Object = get_node_or_null("/root/SoundManager")
 		if snd != null:
@@ -445,9 +476,9 @@ func _ensure_exit_confirm_ui() -> void:
 
 	_exit_confirm_btn = Button.new()
 	_exit_confirm_btn.text = "종료"
-	InputHandler.ensure_touch_target(_exit_confirm_btn, 112.0, 28.0)
-	_exit_confirm_btn.add_theme_font_size_override("font_size", 9)
-	ThemePreset.apply_button_theme(_exit_confirm_btn, preset, true, true, false)
+	_exit_confirm_btn.theme_type_variation = &"DangerButton"
+	InputHandler.ensure_touch_target(_exit_confirm_btn, 108.0, 24.0)
+	_exit_confirm_btn.add_theme_font_size_override("font_size", 8)
 	_exit_confirm_btn.pressed.connect(func() -> void:
 		var snd: Object = get_node_or_null("/root/SoundManager")
 		if snd != null:

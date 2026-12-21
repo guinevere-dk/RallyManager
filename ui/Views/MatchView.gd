@@ -581,9 +581,10 @@ func _build_ui_layout() -> void:
 	_ticker_label.add_theme_color_override("font_color", Color("#F8FAFC"))
 	ticker_hbox.add_child(_ticker_label)
 
-	_hint_label.text = "전술·배속 제어 | 선수 터치 시 상세" if _is_mobile_ui() else "[Space] 정지 · [1/2/3] 배속 · [Q/W/E] 전술"
+	_hint_label.visible = not _is_mobile_ui()
+	_hint_label.text = "[Space] 정지  [1/2/3] 배속  [Q/W/E] 전술"
 	_hint_label.add_theme_font_override("font", _font_reg)
-	_hint_label.add_theme_font_size_override("font_size", 8)
+	_hint_label.add_theme_font_size_override("font_size", 7)
 	_hint_label.add_theme_color_override("font_color", Color("#94A3B8"))
 	ticker_hbox.add_child(_hint_label)
 
@@ -602,10 +603,22 @@ func _build_ui_layout() -> void:
 	for b in [_btn_serve, _btn_attack, _btn_block]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		b.theme_type_variation = &"SubtleButton"
+		b.theme_type_variation = &"Button"
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		InputHandler.ensure_touch_target(b, 48.0, 22.0)
 		b.add_theme_font_override("font", _font_bold)
 		b.add_theme_font_size_override("font_size", 8)
+		var led: Panel = Panel.new()
+		led.name = "StatusLed"
+		led.custom_minimum_size = Vector2(5.0, 5.0)
+		led.size = Vector2(5.0, 5.0)
+		led.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+		led.offset_left = 4.0
+		led.offset_right = 9.0
+		led.offset_top = -2.5
+		led.offset_bottom = 2.5
+		led.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(led)
 		tactic_group.add_child(b)
 
 	var group_div: VSeparator = VSeparator.new()
@@ -671,37 +684,31 @@ func _build_timeout_popup() -> void:
 	_timeout_popup.offset_bottom = 114.0
 	_timeout_popup.visible = false
 	_timeout_popup.z_index = 66
-	_timeout_popup.add_theme_stylebox_override("panel", ThemePreset.make_flush_modal_style(
-		Color("#F8FAFC"), Color("#0284C7")
-	))
 	add_child(_timeout_popup)
 
 	var root_v: VBoxContainer = VBoxContainer.new()
-	root_v.add_theme_constant_override("separation", 0)
+	root_v.add_theme_constant_override("separation", 5)
 	_timeout_popup.add_child(root_v)
 
 	var hdr: PanelContainer = PanelContainer.new()
-	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#38BDF8"), true))
+	hdr.theme_type_variation = &"HudPanel"
 	root_v.add_child(hdr)
 
 	var title: Label = Label.new()
 	title.text = "작전타임 · 5랠리 전술 지시"
+	title.theme_type_variation = &"SectionHeader"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ThemePreset.apply_font_token(title, "heading", 10)
-	title.add_theme_color_override("font_color", Color("#FFFFFF"))
+	title.add_theme_font_size_override("font_size", 9)
 	hdr.add_child(title)
 
-	var body_m: MarginContainer = MarginContainer.new()
-	body_m.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body_m.add_theme_constant_override("margin_left", 10)
-	body_m.add_theme_constant_override("margin_right", 10)
-	body_m.add_theme_constant_override("margin_top", 8)
-	body_m.add_theme_constant_override("margin_bottom", 8)
-	root_v.add_child(body_m)
+	var body_card: PanelContainer = PanelContainer.new()
+	body_card.theme_type_variation = &"CardPanel"
+	body_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_v.add_child(body_card)
 
 	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 6)
-	body_m.add_child(vbox)
+	vbox.add_theme_constant_override("separation", 5)
+	body_card.add_child(vbox)
 
 	var specs: Array[Dictionary] = [
 		{"id": "receive_defense", "label": "1. 리시브·수비 재정비 (리시브·디그 +15%)"},
@@ -713,10 +720,10 @@ func _build_timeout_popup() -> void:
 		var btn: Button = Button.new()
 		btn.text = str(sp["label"])
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.theme_type_variation = &"Button"
 		InputHandler.ensure_touch_target(btn, 256.0, 26.0)
 		btn.add_theme_font_override("font", _font_bold)
 		btn.add_theme_font_size_override("font_size", 8)
-		_style_button(btn, false)
 		var instr_id: String = str(sp["id"])
 		btn.pressed.connect(func() -> void: _execute_timeout_instruction(instr_id))
 		vbox.add_child(btn)
@@ -725,12 +732,12 @@ func _build_timeout_popup() -> void:
 	var close_btn: Button = Button.new()
 	close_btn.text = "취소" if _is_mobile_ui() else "취소 [Esc]"
 	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close_btn.theme_type_variation = &"SubtleButton"
 	InputHandler.ensure_touch_target(close_btn, 104.0, 24.0)
 	close_btn.add_theme_font_override("font", _font_bold)
-	close_btn.add_theme_font_size_override("font_size", 9)
-	ThemePreset.apply_ghost_button_theme(close_btn, preset, false)
+	close_btn.add_theme_font_size_override("font_size", 8)
 	close_btn.pressed.connect(_close_overlays)
-	vbox.add_child(close_btn)
+	root_v.add_child(close_btn)
 
 
 func _build_sub_drawer() -> void:
@@ -742,18 +749,15 @@ func _build_sub_drawer() -> void:
 	_sub_drawer.visible = false
 	_sub_drawer.z_index = 68
 	_sub_drawer.mouse_filter = Control.MOUSE_FILTER_STOP
-	_sub_drawer.add_theme_stylebox_override("panel", ThemePreset.make_flush_modal_style(
-		Color("#F8FAFC"), Color("#1E3A5F")
-	))
 	add_child(_sub_drawer)
-	ThemePreset.attach_modal_dimmer(_sub_drawer, 0.72)
+	ThemePreset.attach_modal_dimmer(_sub_drawer, 0.78)
 
 	var root_v: VBoxContainer = VBoxContainer.new()
-	root_v.add_theme_constant_override("separation", 0)
+	root_v.add_theme_constant_override("separation", 5)
 	_sub_drawer.add_child(root_v)
 
 	var hdr_bar: PanelContainer = PanelContainer.new()
-	hdr_bar.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#06B6D4"), true))
+	hdr_bar.theme_type_variation = &"HudPanel"
 	root_v.add_child(hdr_bar)
 
 	var head_row: HBoxContainer = HBoxContainer.new()
@@ -761,54 +765,52 @@ func _build_sub_drawer() -> void:
 	hdr_bar.add_child(head_row)
 
 	_sub_header_label.text = "1:1 벤치 선수 교체 (0 / 6회)"
+	_sub_header_label.theme_type_variation = &"SectionHeader"
 	_sub_header_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_sub_header_label.add_theme_font_override("font", _font_bold)
-	_sub_header_label.add_theme_font_size_override("font_size", 10)
-	_sub_header_label.add_theme_color_override("font_color", Color("#F8FAFC"))
+	_sub_header_label.add_theme_font_size_override("font_size", 9)
 	head_row.add_child(_sub_header_label)
 
 	var close_btn: Button = Button.new()
 	close_btn.text = "닫기" if _is_mobile_ui() else "닫기 [Esc]"
+	close_btn.theme_type_variation = &"SubtleButton"
 	InputHandler.ensure_touch_target(close_btn, 64.0, 22.0)
 	close_btn.add_theme_font_override("font", _font_bold)
 	close_btn.add_theme_font_size_override("font_size", 8)
-	ThemePreset.apply_header_button_theme(close_btn, preset, false)
 	close_btn.pressed.connect(_close_overlays)
 	head_row.add_child(close_btn)
 
-	var body_m: MarginContainer = MarginContainer.new()
-	body_m.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body_m.add_theme_constant_override("margin_left", 10)
-	body_m.add_theme_constant_override("margin_right", 10)
-	body_m.add_theme_constant_override("margin_top", 7)
-	body_m.add_theme_constant_override("margin_bottom", 8)
-	root_v.add_child(body_m)
-
 	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 5)
-	body_m.add_child(vbox)
+	vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 4)
+	root_v.add_child(vbox)
 
 	_sub_warning_label.visible = false
 	_sub_warning_label.add_theme_font_override("font", _font_bold)
 	_sub_warning_label.add_theme_font_size_override("font_size", 8)
-	_sub_warning_label.add_theme_color_override("font_color", Color("#B45309"))
+	_sub_warning_label.add_theme_color_override("font_color", LockerHubFormatter.COL_GOLD)
 	vbox.add_child(_sub_warning_label)
 
 	var cols: HBoxContainer = HBoxContainer.new()
 	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	cols.add_theme_constant_override("separation", 8)
+	cols.add_theme_constant_override("separation", 6)
 	vbox.add_child(cols)
+
+	var left_panel: PanelContainer = PanelContainer.new()
+	left_panel.theme_type_variation = &"CardPanel"
+	left_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(left_panel)
 
 	var left_box: VBoxContainer = VBoxContainer.new()
 	left_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left_box.add_theme_constant_override("separation", 3)
-	cols.add_child(left_box)
+	left_panel.add_child(left_box)
 
 	var l_title: Label = Label.new()
 	l_title.text = "① 아웃할 코트 주전 (전위/후위 · 체력 · 오늘 기록)"
+	l_title.theme_type_variation = &"MutedLabel"
 	l_title.add_theme_font_override("font", _font_bold)
-	l_title.add_theme_font_size_override("font_size", 9)
-	l_title.add_theme_color_override("font_color", Color("#334155"))
+	l_title.add_theme_font_size_override("font_size", 8)
+	l_title.add_theme_color_override("font_color", LockerHubFormatter.COL_CYAN)
 	left_box.add_child(l_title)
 
 	var l_scroll: ScrollContainer = ScrollContainer.new()
@@ -820,16 +822,22 @@ func _build_sub_drawer() -> void:
 	_sub_starters_vbox.add_theme_constant_override("separation", 3)
 	l_scroll.add_child(_sub_starters_vbox)
 
+	var right_panel: PanelContainer = PanelContainer.new()
+	right_panel.theme_type_variation = &"CardPanel"
+	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(right_panel)
+
 	var right_box: VBoxContainer = VBoxContainer.new()
 	right_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_box.add_theme_constant_override("separation", 3)
-	cols.add_child(right_box)
+	right_panel.add_child(right_box)
 
 	var r_title: Label = Label.new()
 	r_title.text = "② 투입할 벤치 선수 (선택 주전 대비 능력치 비교)"
+	r_title.theme_type_variation = &"MutedLabel"
 	r_title.add_theme_font_override("font", _font_bold)
-	r_title.add_theme_font_size_override("font_size", 9)
-	r_title.add_theme_color_override("font_color", Color("#334155"))
+	r_title.add_theme_font_size_override("font_size", 8)
+	r_title.add_theme_color_override("font_color", LockerHubFormatter.COL_GREEN)
 	right_box.add_child(r_title)
 
 	var r_scroll: ScrollContainer = ScrollContainer.new()
@@ -852,17 +860,14 @@ func _build_inspector_panel() -> void:
 	_inspector_panel.offset_top = 46.0
 	_inspector_panel.offset_bottom = 254.0
 	_inspector_panel.visible = false
-	_inspector_panel.add_theme_stylebox_override("panel", ThemePreset.make_flush_modal_style(
-		Color("#F8FAFC"), Color("#0284C7")
-	))
 	add_child(_inspector_panel)
 
 	var root_v: VBoxContainer = VBoxContainer.new()
-	root_v.add_theme_constant_override("separation", 0)
+	root_v.add_theme_constant_override("separation", 4)
 	_inspector_panel.add_child(root_v)
 
 	var hdr_bar: PanelContainer = PanelContainer.new()
-	hdr_bar.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#38BDF8"), true))
+	hdr_bar.theme_type_variation = &"HudPanel"
 	root_v.add_child(hdr_bar)
 
 	var top_r: HBoxContainer = HBoxContainer.new()
@@ -871,17 +876,16 @@ func _build_inspector_panel() -> void:
 
 	_insp_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_insp_title_label.clip_text = true
-	_insp_title_label.add_theme_font_override("font", _font_bold)
-	_insp_title_label.add_theme_font_size_override("font_size", 9)
-	_insp_title_label.add_theme_color_override("font_color", Color("#F8FAFC"))
+	_insp_title_label.theme_type_variation = &"SectionHeader"
+	_insp_title_label.add_theme_font_size_override("font_size", 8)
 	top_r.add_child(_insp_title_label)
 
 	var x_btn: Button = Button.new()
 	x_btn.text = "X"
-	InputHandler.ensure_touch_target(x_btn, 22.0, 18.0)
+	x_btn.theme_type_variation = &"SubtleButton"
+	InputHandler.ensure_touch_target(x_btn, 22.0, 20.0)
 	x_btn.add_theme_font_override("font", _font_bold)
 	x_btn.add_theme_font_size_override("font_size", 8)
-	ThemePreset.apply_header_button_theme(x_btn, preset, false)
 	x_btn.pressed.connect(func() -> void:
 		_inspector_panel.visible = false
 		_inspected_pid = ""
@@ -889,26 +893,24 @@ func _build_inspector_panel() -> void:
 	)
 	top_r.add_child(x_btn)
 
-	var body_m: MarginContainer = MarginContainer.new()
-	body_m.add_theme_constant_override("margin_left", 8)
-	body_m.add_theme_constant_override("margin_right", 8)
-	body_m.add_theme_constant_override("margin_top", 6)
-	body_m.add_theme_constant_override("margin_bottom", 6)
-	root_v.add_child(body_m)
+	var body_card: PanelContainer = PanelContainer.new()
+	body_card.theme_type_variation = &"CardPanel"
+	body_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_v.add_child(body_card)
 
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 4)
-	body_m.add_child(vbox)
+	body_card.add_child(vbox)
 
 	_insp_meta_label.add_theme_font_override("font", _font_bold)
 	_insp_meta_label.add_theme_font_size_override("font_size", 8)
-	_insp_meta_label.add_theme_color_override("font_color", preset["hud_text"] as Color)
+	_insp_meta_label.add_theme_color_override("font_color", LockerHubFormatter.COL_TEXT)
 	vbox.add_child(_insp_meta_label)
 
 	_insp_traits_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_insp_traits_label.add_theme_font_override("font", _font_reg)
 	_insp_traits_label.add_theme_font_size_override("font_size", 8)
-	_insp_traits_label.add_theme_color_override("font_color", Color("#B45309"))
+	_insp_traits_label.add_theme_color_override("font_color", LockerHubFormatter.COL_GOLD)
 	vbox.add_child(_insp_traits_label)
 
 	_insp_stats_grid.columns = 2
@@ -925,41 +927,30 @@ func _build_intermission_panel() -> void:
 	_intermission_panel.offset_bottom = 128.0
 	_intermission_panel.visible = false
 	_intermission_panel.z_index = 60
-	_intermission_panel.add_theme_stylebox_override("panel", ThemePreset.make_flush_modal_style(
-		Color("#F8FAFC"), Color("#1E3A5F")
-	))
 	add_child(_intermission_panel)
-	ThemePreset.attach_modal_dimmer(_intermission_panel, 0.72)
+	ThemePreset.attach_modal_dimmer(_intermission_panel, 0.78)
 
 	var root_v: VBoxContainer = VBoxContainer.new()
-	root_v.add_theme_constant_override("separation", 0)
+	root_v.add_theme_constant_override("separation", 6)
 	_intermission_panel.add_child(root_v)
 
 	var hdr: PanelContainer = PanelContainer.new()
-	hdr.add_theme_stylebox_override("panel", ThemePreset.make_broadcast_header_style(Color("#06B6D4"), true))
+	hdr.theme_type_variation = &"HudPanel"
 	root_v.add_child(hdr)
 
 	_interm_title_lbl.text = "제 1세트 종료 — 세트 사이 작전 조정"
+	_interm_title_lbl.theme_type_variation = &"SectionHeader"
 	_interm_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_interm_title_lbl.add_theme_font_override("font", _font_bold)
-	_interm_title_lbl.add_theme_font_size_override("font_size", 11)
-	_interm_title_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+	_interm_title_lbl.add_theme_font_size_override("font_size", 10)
 	hdr.add_child(_interm_title_lbl)
 
-	var body_m: MarginContainer = MarginContainer.new()
-	body_m.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body_m.add_theme_constant_override("margin_left", 14)
-	body_m.add_theme_constant_override("margin_right", 14)
-	body_m.add_theme_constant_override("margin_top", 10)
-	body_m.add_theme_constant_override("margin_bottom", 10)
-	root_v.add_child(body_m)
-
 	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 8)
-	body_m.add_child(vbox)
+	vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 6)
+	root_v.add_child(vbox)
 
 	var sum_card: PanelContainer = PanelContainer.new()
-	sum_card.add_theme_stylebox_override("panel", ThemePreset.make_subcard_style(false, Color("#FFFFFF"), Color("#E2E8F0")))
+	sum_card.theme_type_variation = &"CardPanel"
 	vbox.add_child(sum_card)
 
 	var sum_v: VBoxContainer = VBoxContainer.new()
@@ -969,27 +960,27 @@ func _build_intermission_panel() -> void:
 	_interm_stats_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_interm_stats_lbl.add_theme_font_override("font", _font_stat)
 	_interm_stats_lbl.add_theme_font_size_override("font_size", 9)
-	_interm_stats_lbl.add_theme_color_override("font_color", Color("#0F172A"))
+	_interm_stats_lbl.add_theme_color_override("font_color", LockerHubFormatter.COL_TEXT)
 	sum_v.add_child(_interm_stats_lbl)
 
 	_interm_mvp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_interm_mvp_lbl.add_theme_font_override("font", _font_bold)
 	_interm_mvp_lbl.add_theme_font_size_override("font_size", 9)
-	_interm_mvp_lbl.add_theme_color_override("font_color", Color("#EA580C"))
+	_interm_mvp_lbl.add_theme_color_override("font_color", LockerHubFormatter.COL_GOLD)
 	sum_v.add_child(_interm_mvp_lbl)
 
 	_interm_tip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_interm_tip_lbl.add_theme_font_override("font", _font_bold)
 	_interm_tip_lbl.add_theme_font_size_override("font_size", 8)
-	_interm_tip_lbl.add_theme_color_override("font_color", Color("#0F766E"))
+	_interm_tip_lbl.add_theme_color_override("font_color", LockerHubFormatter.COL_CYAN)
 	sum_v.add_child(_interm_tip_lbl)
 
 	var tac_lbl: Label = Label.new()
 	tac_lbl.text = "다음 세트 기본 전술 기조 & 선수단 재정비"
 	tac_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tac_lbl.add_theme_font_override("font", _font_bold)
-	tac_lbl.add_theme_font_size_override("font_size", 9)
-	tac_lbl.add_theme_color_override("font_color", Color("#0369A1"))
+	tac_lbl.add_theme_font_size_override("font_size", 8)
+	tac_lbl.add_theme_color_override("font_color", LockerHubFormatter.COL_MUTED)
 	vbox.add_child(tac_lbl)
 
 	var tac_row: HBoxContainer = HBoxContainer.new()
@@ -1004,10 +995,10 @@ func _build_intermission_panel() -> void:
 		var tb: Button = pair["btn"] as Button
 		var tkey: String = str(pair["key"])
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tb.theme_type_variation = &"Button"
 		InputHandler.ensure_touch_target(tb, 120.0, 26.0)
 		tb.add_theme_font_override("font", _font_bold)
-		tb.add_theme_font_size_override("font_size", 9)
-		ThemePreset.apply_segment_button_theme(tb, preset, false, Color("#0284C7"), false)
+		tb.add_theme_font_size_override("font_size", 8)
 		tb.pressed.connect(func() -> void:
 			_cycle_tactic(tkey)
 			_refresh_intermission_tactics()
@@ -1021,10 +1012,10 @@ func _build_intermission_panel() -> void:
 
 	var sub_btn: Button = Button.new()
 	sub_btn.text = "벤치 선수 교체"
-	InputHandler.ensure_touch_target(sub_btn, 140.0, 30.0)
+	sub_btn.theme_type_variation = &"Button"
+	InputHandler.ensure_touch_target(sub_btn, 140.0, 28.0)
 	sub_btn.add_theme_font_override("font", _font_bold)
-	sub_btn.add_theme_font_size_override("font_size", 10)
-	_style_button(sub_btn, false)
+	sub_btn.add_theme_font_size_override("font_size", 9)
 	sub_btn.pressed.connect(func() -> void:
 		_return_to_intermission = true
 		_intermission_panel.visible = false
@@ -1033,10 +1024,10 @@ func _build_intermission_panel() -> void:
 	bot_row.add_child(sub_btn)
 
 	_interm_next_btn.text = "제 2세트 시작 ▶"
-	InputHandler.ensure_touch_target(_interm_next_btn, 210.0, 30.0)
+	_interm_next_btn.theme_type_variation = &"PrimaryCTA"
+	InputHandler.ensure_touch_target(_interm_next_btn, 210.0, 28.0)
 	_interm_next_btn.add_theme_font_override("font", _font_bold)
-	_interm_next_btn.add_theme_font_size_override("font_size", 10)
-	ThemePreset.apply_button_theme(_interm_next_btn, preset, true, true, false)
+	_interm_next_btn.add_theme_font_size_override("font_size", 9)
 	_interm_next_btn.pressed.connect(_on_intermission_resume)
 	bot_row.add_child(_interm_next_btn)
 
@@ -1206,7 +1197,7 @@ func _populate_inspector(pid: String, team_hint: String) -> void:
 		lbl.text = "%s %d (%d)" % [lbl_name, eff_v, base_v]
 		lbl.add_theme_font_override("font", _font_reg)
 		lbl.add_theme_font_size_override("font_size", 8)
-		var col: Color = Color("#16A34A") if eff_v > base_v else (Color("#DC2626") if eff_v < base_v else (preset["hud_text"] as Color))
+		var col: Color = LockerHubFormatter.COL_GREEN if eff_v > base_v else (LockerHubFormatter.COL_RED if eff_v < base_v else LockerHubFormatter.COL_TEXT)
 		lbl.add_theme_color_override("font_color", col)
 		_insp_stats_grid.add_child(lbl)
 
@@ -1460,8 +1451,9 @@ func _open_sub_drawer() -> void:
 
 
 func _make_sub_card_style(is_selected: bool, border_col: Color = Color(0, 0, 0, 0)) -> StyleBoxFlat:
-	var bg_col: Color = Color("#EFF6FF") if is_selected else Color("#FFFFFF")
-	var sb: StyleBoxFlat = ThemePreset.make_subcard_style(is_selected, bg_col, border_col)
+	var bg_col: Color = Color("#163954") if is_selected else LockerHubFormatter.COL_ELEVATED
+	var bd_col: Color = LockerHubFormatter.COL_CYAN if is_selected else (border_col if border_col.a > 0.01 else LockerHubFormatter.COL_OUTLINE)
+	var sb: StyleBoxFlat = LockerHubFormatter.make_dark_row_style(bg_col, bd_col, 2 if is_selected else 1)
 	sb.content_margin_left = 6.0
 	sb.content_margin_right = 6.0
 	sb.content_margin_top = 3.0
@@ -1475,16 +1467,11 @@ func _make_stamina_bar(stam: float) -> ProgressBar:
 	bar.max_value = 100.0
 	bar.value = clampf(stam, 0.0, 100.0)
 	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0.0, 4.0)
+	bar.custom_minimum_size = Vector2(0.0, 5.0)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var bg_sb: StyleBoxFlat = StyleBoxFlat.new()
-	bg_sb.bg_color = Color("#E2E8F0")
-	bg_sb.set_corner_radius_all(1)
-	var fill_sb: StyleBoxFlat = StyleBoxFlat.new()
-	fill_sb.bg_color = Color("#16A34A") if stam >= 70.0 else (Color("#D97706") if stam >= 45.0 else Color("#DC2626"))
-	fill_sb.set_corner_radius_all(1)
-	bar.add_theme_stylebox_override("background", bg_sb)
-	bar.add_theme_stylebox_override("fill", fill_sb)
+	var st_pair: Dictionary = LockerHubFormatter.make_stamina_bar_style(LockerHubFormatter.get_stamina_color(stam))
+	bar.add_theme_stylebox_override("background", st_pair["bg"] as StyleBoxFlat)
+	bar.add_theme_stylebox_override("fill", st_pair["fill"] as StyleBoxFlat)
 	return bar
 
 
@@ -1570,11 +1557,11 @@ func _refresh_sub_drawer() -> void:
 		mid_v.add_child(top_r)
 
 		var zone_name: String = "1서브" if i == 0 else ("전위" if i in [1, 2, 3] else "후위")
-		var zone_col: Color = Color("#D97706") if i == 0 else (Color("#0284C7") if i in [1, 2, 3] else Color("#475569"))
+		var zone_col: Color = LockerHubFormatter.COL_GOLD if i == 0 else (LockerHubFormatter.COL_CYAN if i in [1, 2, 3] else LockerHubFormatter.COL_MUTED)
 		var z_lbl: Label = Label.new()
 		z_lbl.text = "[%s%d·%s]" % [zone_name, i + 1, str(p.get("pos", "OH"))]
 		z_lbl.add_theme_font_override("font", _font_stat)
-		z_lbl.add_theme_font_size_override("font_size", 8)
+		z_lbl.add_theme_font_size_override("font_size", 7)
 		z_lbl.add_theme_color_override("font_color", zone_col)
 		top_r.add_child(z_lbl)
 
@@ -1583,34 +1570,34 @@ func _refresh_sub_drawer() -> void:
 		n_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		n_lbl.clip_text = true
 		n_lbl.add_theme_font_override("font", _font_bold)
-		n_lbl.add_theme_font_size_override("font_size", 9)
-		n_lbl.add_theme_color_override("font_color", Color("#0F172A"))
+		n_lbl.add_theme_font_size_override("font_size", 8)
+		n_lbl.add_theme_color_override("font_color", LockerHubFormatter.COL_TEXT)
 		top_r.add_child(n_lbl)
 
 		if shake_v >= 50:
 			var w_lbl: Label = Label.new()
 			w_lbl.text = "⚠흔들림%d" % shake_v
 			w_lbl.add_theme_font_override("font", _font_stat)
-			w_lbl.add_theme_font_size_override("font_size", 8)
-			w_lbl.add_theme_color_override("font_color", Color("#DC2626"))
+			w_lbl.add_theme_font_size_override("font_size", 7)
+			w_lbl.add_theme_color_override("font_color", LockerHubFormatter.COL_RED)
 			top_r.add_child(w_lbl)
 
 		var info_lbl: Label = Label.new()
 		info_lbl.text = "%s · %s" % [live_line, _lv_cond_text(p)]
 		info_lbl.clip_text = true
 		info_lbl.add_theme_font_override("font", _font_stat)
-		info_lbl.add_theme_font_size_override("font_size", 8)
-		info_lbl.add_theme_color_override("font_color", Color("#475569"))
+		info_lbl.add_theme_font_size_override("font_size", 7)
+		info_lbl.add_theme_color_override("font_color", LockerHubFormatter.COL_MUTED)
 		mid_v.add_child(info_lbl)
 
 		mid_v.add_child(_make_stamina_bar(stam))
 
 		var sel_btn: Button = Button.new()
 		sel_btn.text = "선택됨" if is_sel else "선택"
+		sel_btn.theme_type_variation = &"TabActive" if is_sel else &"Button"
 		InputHandler.ensure_touch_target(sel_btn, 44.0, 24.0)
 		sel_btn.add_theme_font_override("font", _font_bold)
 		sel_btn.add_theme_font_size_override("font_size", 8)
-		ThemePreset.apply_segment_button_theme(sel_btn, preset, is_sel, Color("#0284C7"), false)
 		var slot_idx: int = i
 		sel_btn.pressed.connect(func() -> void:
 			_selected_sub_slot = slot_idx
@@ -1637,7 +1624,7 @@ func _refresh_sub_drawer() -> void:
 
 		var card: PanelContainer = PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var card_bd: Color = Color("#16A34A") if is_same_pos else Color(0, 0, 0, 0)
+		var card_bd: Color = LockerHubFormatter.COL_GREEN if is_same_pos else LockerHubFormatter.COL_OUTLINE
 		card.add_theme_stylebox_override("panel", _make_sub_card_style(false, card_bd))
 		_sub_bench_vbox.add_child(card)
 
@@ -1646,6 +1633,7 @@ func _refresh_sub_drawer() -> void:
 		card.add_child(row)
 
 		var b_portrait: SdPortrait = SdPortrait.new(24.0)
+		b_portrait.show_bg = false
 		b_portrait.configure_player(bp, false, "idle")
 		b_portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var click_bid: String = bid
@@ -1666,8 +1654,8 @@ func _refresh_sub_drawer() -> void:
 		n_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		n_lbl.clip_text = true
 		n_lbl.add_theme_font_override("font", _font_bold)
-		n_lbl.add_theme_font_size_override("font_size", 9)
-		n_lbl.add_theme_color_override("font_color", Color("#0F172A"))
+		n_lbl.add_theme_font_size_override("font_size", 8)
+		n_lbl.add_theme_color_override("font_color", LockerHubFormatter.COL_TEXT)
 		top_r.add_child(n_lbl)
 
 		if is_same_pos:
@@ -1675,42 +1663,42 @@ func _refresh_sub_drawer() -> void:
 			sp_lbl.text = "✓동일"
 			sp_lbl.add_theme_font_override("font", _font_bold)
 			sp_lbl.add_theme_font_size_override("font_size", 7)
-			sp_lbl.add_theme_color_override("font_color", Color("#15803D"))
+			sp_lbl.add_theme_color_override("font_color", LockerHubFormatter.COL_GREEN)
 			top_r.add_child(sp_lbl)
 		if lib_front_blocked:
 			var lib_lbl: Label = Label.new()
 			lib_lbl.text = "후위만"
 			lib_lbl.add_theme_font_override("font", _font_bold)
 			lib_lbl.add_theme_font_size_override("font_size", 7)
-			lib_lbl.add_theme_color_override("font_color", Color("#DC2626"))
+			lib_lbl.add_theme_color_override("font_color", LockerHubFormatter.COL_RED)
 			top_r.add_child(lib_lbl)
 		if is_lib:
 			var lib_lbl: Label = Label.new()
 			lib_lbl.text = "∞무제한"
 			lib_lbl.add_theme_font_override("font", _font_bold)
 			lib_lbl.add_theme_font_size_override("font_size", 7)
-			lib_lbl.add_theme_color_override("font_color", Color("#0D9488"))
+			lib_lbl.add_theme_color_override("font_color", LockerHubFormatter.COL_CYAN)
 			top_r.add_child(lib_lbl)
 		if has_op:
 			var op_lbl: Label = Label.new()
 			op_lbl.text = "⚡원포인트"
 			op_lbl.add_theme_font_override("font", _font_bold)
 			op_lbl.add_theme_font_size_override("font_size", 7)
-			op_lbl.add_theme_color_override("font_color", Color("#D97706"))
+			op_lbl.add_theme_color_override("font_color", LockerHubFormatter.COL_GOLD)
 			top_r.add_child(op_lbl)
 		if is_reentry_ok:
 			var re_ok_lbl: Label = Label.new()
 			re_ok_lbl.text = "↩복귀"
 			re_ok_lbl.add_theme_font_override("font", _font_bold)
 			re_ok_lbl.add_theme_font_size_override("font_size", 7)
-			re_ok_lbl.add_theme_color_override("font_color", Color("#0284C7"))
+			re_ok_lbl.add_theme_color_override("font_color", LockerHubFormatter.COL_CYAN)
 			top_r.add_child(re_ok_lbl)
 		elif reentry_blocked and reentry_tag != "" and reentry_tag != "한도초과":
 			var re_blk_lbl: Label = Label.new()
 			re_blk_lbl.text = "⛔%s" % reentry_tag
 			re_blk_lbl.add_theme_font_override("font", _font_bold)
 			re_blk_lbl.add_theme_font_size_override("font_size", 7)
-			re_blk_lbl.add_theme_color_override("font_color", Color("#DC2626"))
+			re_blk_lbl.add_theme_color_override("font_color", LockerHubFormatter.COL_RED)
 			top_r.add_child(re_blk_lbl)
 
 		var d_stam: int = roundi(b_stam - sel_stam)
@@ -1737,28 +1725,28 @@ func _refresh_sub_drawer() -> void:
 		var stam_cmp: Label = Label.new()
 		stam_cmp.text = "%s (%s)" % [_lv_cond_text(bp), _fmt_stat_delta(d_stam)]
 		stam_cmp.add_theme_font_override("font", _font_bold)
-		stam_cmp.add_theme_font_size_override("font_size", 9)
-		stam_cmp.add_theme_color_override("font_color", Color("#15803D") if d_stam > 0 else (Color("#DC2626") if d_stam < 0 else Color("#334155")))
+		stam_cmp.add_theme_font_size_override("font_size", 8)
+		stam_cmp.add_theme_color_override("font_color", LockerHubFormatter.COL_GREEN if d_stam > 0 else (LockerHubFormatter.COL_RED if d_stam < 0 else LockerHubFormatter.COL_MUTED))
 		cmp_row.add_child(stam_cmp)
 
 		var key_cmp: Label = Label.new()
 		key_cmp.text = "%s %d (%s)" % [key_lbl, b_key_val, _fmt_stat_delta(d_key_val)]
 		key_cmp.add_theme_font_override("font", _font_bold)
-		key_cmp.add_theme_font_size_override("font_size", 9)
-		key_cmp.add_theme_color_override("font_color", Color("#15803D") if d_key_val > 0 else (Color("#DC2626") if d_key_val < 0 else Color("#334155")))
+		key_cmp.add_theme_font_size_override("font_size", 8)
+		key_cmp.add_theme_color_override("font_color", LockerHubFormatter.COL_GREEN if d_key_val > 0 else (LockerHubFormatter.COL_RED if d_key_val < 0 else LockerHubFormatter.COL_MUTED))
 		cmp_row.add_child(key_cmp)
 
 		mid_v.add_child(_make_stamina_bar(b_stam))
 
 		var in_btn: Button = Button.new()
 		in_btn.text = "복귀" if is_reentry_ok else "투입"
+		in_btn.theme_type_variation = &"ConfirmButton" if not blocked else &"SubtleButton"
 		if reentry_blocked:
 			in_btn.tooltip_text = str(reentry_check.get("reason", ""))
-		InputHandler.ensure_touch_target(in_btn, 44.0, 26.0)
+		InputHandler.ensure_touch_target(in_btn, 44.0, 24.0)
 		in_btn.add_theme_font_override("font", _font_bold)
 		in_btn.add_theme_font_size_override("font_size", 8)
 		in_btn.disabled = blocked
-		ThemePreset.apply_segment_button_theme(in_btn, preset, not blocked, Color("#059669"), false)
 		var bench_pid: String = bid
 		var bench_is_designated_libero: bool = is_lib
 		in_btn.pressed.connect(func() -> void:
@@ -1854,9 +1842,9 @@ func _refresh_intermission_tactics() -> void:
 	_interm_serve_btn.text = "서브: %s" % str(labels.get(srv_k, "자동"))
 	_interm_atk_btn.text = "공격: %s" % str(labels.get(atk_k, "자동"))
 	_interm_blk_btn.text = "블록: %s" % str(labels.get(blk_k, "자동"))
-	ThemePreset.apply_segment_button_theme(_interm_serve_btn, preset, srv_k != "auto", Color("#0284C7"), false)
-	ThemePreset.apply_segment_button_theme(_interm_atk_btn, preset, atk_k != "auto", Color("#0284C7"), false)
-	ThemePreset.apply_segment_button_theme(_interm_blk_btn, preset, blk_k != "auto", Color("#0284C7"), false)
+	_interm_serve_btn.theme_type_variation = &"TabActive" if srv_k != "auto" else &"Button"
+	_interm_atk_btn.theme_type_variation = &"TabActive" if atk_k != "auto" else &"Button"
+	_interm_blk_btn.theme_type_variation = &"TabActive" if blk_k != "auto" else &"Button"
 
 
 func _on_intermission_resume() -> void:
@@ -2270,12 +2258,15 @@ func _refresh_tactic_buttons() -> void:
 	var srv_k: String = str(t.get("serve", "auto"))
 	var atk_k: String = str(t.get("attack", "auto"))
 	var blk_k: String = str(t.get("block", "auto"))
-	_btn_serve.text = ("%s:%s" % ["서브" if mob else "[Q] 서브", str(labels.get(srv_k, "자동"))])
-	_btn_attack.text = ("%s:%s" % ["공격" if mob else "[W] 공격", str(labels.get(atk_k, "자동"))])
-	_btn_block.text = ("%s:%s" % ["블록" if mob else "[E] 블록", str(labels.get(blk_k, "자동"))])
-	_btn_serve.theme_type_variation = &"TabActive" if srv_k != "auto" else &"SubtleButton"
-	_btn_attack.theme_type_variation = &"TabActive" if atk_k != "auto" else &"SubtleButton"
-	_btn_block.theme_type_variation = &"TabActive" if blk_k != "auto" else &"SubtleButton"
+	_btn_serve.text = ("  %s:%s" % ["서브" if mob else "[Q]서브", str(labels.get(srv_k, "자동"))])
+	_btn_attack.text = ("  %s:%s" % ["공격" if mob else "[W]공격", str(labels.get(atk_k, "자동"))])
+	_btn_block.text = ("  %s:%s" % ["블록" if mob else "[E]블록", str(labels.get(blk_k, "자동"))])
+	_btn_serve.theme_type_variation = &"TabActive" if srv_k != "auto" else &"Button"
+	_btn_attack.theme_type_variation = &"TabActive" if atk_k != "auto" else &"Button"
+	_btn_block.theme_type_variation = &"TabActive" if blk_k != "auto" else &"Button"
+	_update_tactic_led(_btn_serve, srv_k == "auto")
+	_update_tactic_led(_btn_attack, atk_k == "auto")
+	_update_tactic_led(_btn_block, blk_k == "auto")
 
 	_btn_timeout.text = "작전타임(%d)" % director.engine.home_timeouts
 	_btn_timeout.disabled = (director.engine.home_timeouts <= 0)
@@ -2292,6 +2283,18 @@ func _refresh_tactic_buttons() -> void:
 	var ds_highlight: bool = rot.is_double_switched or bool(ds_eval.get("recommend_now", false))
 	_btn_ds.theme_type_variation = &"PrimaryCTA" if ds_highlight else &"Button"
 	_btn_sub.theme_type_variation = &"Button"
+
+
+func _update_tactic_led(btn: Button, is_auto: bool) -> void:
+	var led: Panel = btn.get_node_or_null("StatusLed") as Panel
+	if led == null:
+		return
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = LockerHubFormatter.COL_GREEN if is_auto else Color("#F9691A")
+	sb.border_color = LockerHubFormatter.COL_OUTLINE
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(3)
+	led.add_theme_stylebox_override("panel", sb)
 
 
 func _refresh_speed_buttons() -> void:

@@ -247,3 +247,30 @@ static func build_player_from_entry(
 		"stats": st,
 		"appearance": app_out
 	}
+
+
+## 시즌 선수 풀 2단계 업데이트 확장 포인트 (세이브 호환 ID Append 방식)
+## - 1차 정규 확정 (FA 종료 직후): 8개 구단 기본 로스터 + FA/자유신분 풀 확정
+## - 2차 중간 추가 업데이트 (시즌 중 1회): 신인 드래프트 지명자 + 외부 영입(외국인·아시아쿼터·실업 특채 등)
+##   신규 선수를 기존 선수 ID를 덮어쓰지 않고 신규 ID만 추가(Append)해 진행 중인 세이브와 충돌하지 않게 병합합니다.
+static func append_external_players(
+	state_players_db: Dictionary,
+	new_entries: Array[Dictionary],
+	division: String,
+	id_prefix: String = "ext"
+) -> Array[String]:
+	var added_ids: Array[String] = []
+	var div: String = normalize_division(division)
+	var next_idx: int = state_players_db.size() + 1
+	for entry in new_entries:
+		var raw_id: String = str(entry.get("id", "")).strip_edges()
+		var pid: String = raw_id if raw_id != "" else ("%s_%s_%d" % [id_prefix, div, next_idx])
+		if state_players_db.has(pid):
+			# 기존 세이브에 존재하는 ID는 절대 덮어쓰지 않고 건너뜀 (세이브 호환 보장)
+			continue
+		var player_num: int = int(entry.get("num", next_idx))
+		var built: Dictionary = build_player_from_entry(pid, player_num, entry, div)
+		state_players_db[pid] = built
+		added_ids.append(pid)
+		next_idx += 1
+	return added_ids
