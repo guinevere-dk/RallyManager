@@ -81,6 +81,10 @@ const COVER_CLAMP_PX: float = 24.0
 const BLOCKER_SLOT_OFFSET_Y_PX: float = 18.0
 const FACING_DEADZONE_PX: float = 12.0
 const RESET_WALK_DURATION_SEC: float = 0.60
+const SERVE_ZONE_OFFSET_PX: float = 28.0
+const SERVE_ARRIVAL_EPS_PX: float = 6.0
+const SERVE_WAIT_TIMEOUT_SEC: float = 1.20
+const SERVE_WALK_SPEED_PX: float = 220.0
 const ARRIVAL_DECEL_PX: float = 18.0
 const SPEED_WALK_PX: float = 105.0
 const SPEED_COVER_PX: float = 135.0
@@ -106,6 +110,12 @@ var _locked_blocker_plan: Dictionary = {}
 var _locked_blocker_beat_key: String = ""
 var _reset_walk_active: bool = false
 var _reset_walk_timer: float = 0.0
+var _serve_ready_waiting: bool = false
+var _serve_ready_wait_timer: float = 0.0
+var _serve_ready_pid: String = ""
+var _serve_ready_team: String = ""
+var _serve_zone_pos: Vector2 = Vector2.ZERO
+var _serve_zone_norm: Vector2 = Vector2.ZERO
 var _beat_seq: int = 0
 
 var _rally_queue: Array[Dictionary] = []
@@ -191,8 +201,19 @@ var _timeout_active: bool = false
 var _timeout_anim_time: float = 0.0
 var _timeout_bubble_timer: float = 0.0
 var _timeout_bubble_step: int = 0
+var _timeout_req_team: String = "home"
+var _timeout_req_name: String = ""
+var _timeout_req_color: Color = Color("#22B8CF")
 var _timeout_home_pids: Array[String] = []
+var _timeout_away_pids: Array[String] = []
 var _timeout_huddle_pos: Dictionary = {}
+var _timeout_away_huddle_pos: Dictionary = {}
+var _timeout_gather_pos: Dictionary = {}
+var _timeout_gather_speed: Dictionary = {}
+var _timeout_home_coach_cur: Vector2 = Vector2(54.0, 276.0)
+var _timeout_away_coach_cur: Vector2 = Vector2(586.0, 276.0)
+var _timeout_home_coach_spd: float = 120.0
+var _timeout_away_coach_spd: float = 120.0
 var _timeout_moppers: Array[Dictionary] = []
 
 var _placed_nameplates: Array[Rect2] = []
@@ -278,34 +299,105 @@ func trigger_coach_callout(text: String, pose: String = "shout", duration: float
 	queue_redraw()
 
 
-func set_timeout_mode(active: bool) -> void:
+func set_timeout_mode(
+	active: bool,
+	requesting_team: String = "home",
+	club_name: String = "",
+	team_color: Color = Color("#22B8CF")
+) -> void:
 	_timeout_active = active
 	if active:
 		_timeout_anim_time = 0.0
 		_timeout_bubble_timer = 0.0
 		_timeout_bubble_step = 0
+		_timeout_req_team = "away" if requesting_team == "away" else "home"
+		_timeout_req_name = club_name
+		_timeout_req_color = team_color
 		_timeout_home_pids.clear()
+		_timeout_away_pids.clear()
 		_timeout_huddle_pos.clear()
+		_timeout_away_huddle_pos.clear()
+		_timeout_gather_pos.clear()
+		_timeout_gather_speed.clear()
+		_timeout_home_coach_cur = Vector2(_home_coach_x, 276.0)
+		_timeout_away_coach_cur = Vector2(_away_coach_x, 276.0)
+		var h_coach_goal: Vector2 = Vector2(98.0, 258.0)
+		var a_coach_goal: Vector2 = Vector2(542.0, 258.0)
+		_timeout_home_coach_spd = maxf(60.0, _timeout_home_coach_cur.distance_to(h_coach_goal) / 0.72)
+		_timeout_away_coach_spd = maxf(60.0, _timeout_away_coach_cur.distance_to(a_coach_goal) / 0.72)
+
+		var home_angles: Array[float] = [-2.55, -2.05, -1.55, -1.05, -0.55, -0.18]
+		var rx: float = 62.0
+		var ry: float = 50.0
 		if engine != null:
 			var h_court: Array[String] = engine.home_rot.get_active_court_ids(engine.players_db, engine.serving_team == "home")
-			var center_pt: Vector2 = Vector2(148.0, 202.0)
-			var angles: Array[float] = [-1.25, -0.55, 0.15, 0.85, 1.55, 2.45]
+			var h_center: Vector2 = Vector2(98.0, 252.0)
 			for i in range(mini(6, h_court.size())):
 				var pid: String = h_court[i]
 				_timeout_home_pids.append(pid)
-				var ang: float = angles[i % angles.size()]
-				var rx: float = 38.0
-				var ry: float = 34.0
-				var pt: Vector2 = center_pt + Vector2(cos(ang) * rx, sin(ang) * ry)
-				_timeout_huddle_pos[pid] = Vector2(clampf(pt.x, 114.0, 198.0), clampf(pt.y, 150.0, 240.0))
+				var ang: float = home_angles[i % home_angles.size()]
+				var tgt: Vector2 = Vector2(
+					clampf(h_center.x + cos(ang) * rx, 36.0, 178.0),
+					clampf(h_center.y + sin(ang) * ry, 188.0, 246.0)
+				)
+				_timeout_huddle_pos[pid] = tgt
+				var cur_p: Vector2 = tgt if _showcase_frozen else _get_slot_screen_pos("home", i, pid)
+				_timeout_gather_pos[pid] = cur_p
+				_timeout_gather_speed[pid] = clampf(cur_p.distance_to(tgt) / 0.80, 110.0, 520.0)
+
+			var a_court: Array[String] = engine.away_rot.get_active_court_ids(engine.players_db, engine.serving_team == "away")
+			var a_center: Vector2 = Vector2(542.0, 252.0)
+			for j in range(mini(6, a_court.size())):
+				var apid: String = a_court[j]
+				_timeout_away_pids.append(apid)
+				var h_ang: float = home_angles[j % home_angles.size()]
+				var mir_x: float = h_center.x + cos(h_ang) * rx
+				var a_tgt: Vector2 = Vector2(
+					clampf(640.0 - mir_x, 462.0, 604.0),
+					clampf(a_center.y + sin(h_ang) * ry, 188.0, 246.0)
+				)
+				_timeout_away_huddle_pos[apid] = a_tgt
+				var a_cur_p: Vector2 = a_tgt if _showcase_frozen else _get_slot_screen_pos("away", j, apid)
+				_timeout_gather_pos[apid] = a_cur_p
+				_timeout_gather_speed[apid] = clampf(a_cur_p.distance_to(a_tgt) / 0.80, 110.0, 520.0)
+
+		if _showcase_frozen:
+			_timeout_home_coach_cur = h_coach_goal
+			_timeout_away_coach_cur = a_coach_goal
+
 		_timeout_moppers = [
 			{"id": "mop1", "x": 248.0, "base_y": 140.0, "x_min": 218.0, "x_max": 312.0, "speed": 1.7, "phase": 0.2, "dir": 1.0, "shirt": Color("#0D9488"), "hair": 0, "hair_col": Color("#1E2430")},
 			{"id": "mop2", "x": 292.0, "base_y": 214.0, "x_min": 236.0, "x_max": 318.0, "speed": 2.0, "phase": 1.8, "dir": -1.0, "shirt": Color("#0284C7"), "hair": 2, "hair_col": Color("#5C3622")}
 		]
 	else:
+		# 복귀 시 RESET_WALK가 허들 위치에서 코트 제자리로 걸어가도록 현재 좌표를 보존
+		for pid in _timeout_gather_pos.keys():
+			_player_norm_pos[pid] = _screen_to_court_norm(_timeout_gather_pos[pid] as Vector2)
 		_timeout_home_pids.clear()
+		_timeout_away_pids.clear()
 		_timeout_huddle_pos.clear()
+		_timeout_away_huddle_pos.clear()
+		_timeout_gather_pos.clear()
+		_timeout_gather_speed.clear()
 		_timeout_moppers.clear()
+	queue_redraw()
+
+
+func snap_timeout_huddle() -> void:
+	if not _timeout_active:
+		return
+	for pid in _timeout_home_pids:
+		if _timeout_huddle_pos.has(pid):
+			var pt: Vector2 = _timeout_huddle_pos[pid] as Vector2
+			_timeout_gather_pos[pid] = pt
+			_player_norm_pos[pid] = _screen_to_court_norm(pt)
+	for apid in _timeout_away_pids:
+		if _timeout_away_huddle_pos.has(apid):
+			var apt: Vector2 = _timeout_away_huddle_pos[apid] as Vector2
+			_timeout_gather_pos[apid] = apt
+			_player_norm_pos[apid] = _screen_to_court_norm(apt)
+	_timeout_home_coach_cur = Vector2(98.0, 258.0)
+	_timeout_away_coach_cur = Vector2(542.0, 258.0)
 	queue_redraw()
 
 
@@ -360,6 +452,25 @@ func _update_timeout_visuals(delta: float) -> void:
 	if _timeout_bubble_timer >= 1.85:
 		_timeout_bubble_timer = 0.0
 		_timeout_bubble_step = (_timeout_bubble_step + 1) % 3
+	if not _showcase_frozen:
+		for pid in _timeout_home_pids:
+			if _timeout_huddle_pos.has(pid):
+				var tgt_h: Vector2 = _timeout_huddle_pos[pid] as Vector2
+				var cur_h: Vector2 = _timeout_gather_pos.get(pid, tgt_h) as Vector2
+				var spd_h: float = float(_timeout_gather_speed.get(pid, 240.0))
+				var nxt_h: Vector2 = cur_h.move_toward(tgt_h, spd_h * delta)
+				_timeout_gather_pos[pid] = nxt_h
+				_player_norm_pos[pid] = _screen_to_court_norm(nxt_h)
+		for apid in _timeout_away_pids:
+			if _timeout_away_huddle_pos.has(apid):
+				var tgt_a: Vector2 = _timeout_away_huddle_pos[apid] as Vector2
+				var cur_a: Vector2 = _timeout_gather_pos.get(apid, tgt_a) as Vector2
+				var spd_a: float = float(_timeout_gather_speed.get(apid, 240.0))
+				var nxt_a: Vector2 = cur_a.move_toward(tgt_a, spd_a * delta)
+				_timeout_gather_pos[apid] = nxt_a
+				_player_norm_pos[apid] = _screen_to_court_norm(nxt_a)
+		_timeout_home_coach_cur = _timeout_home_coach_cur.move_toward(Vector2(98.0, 258.0), _timeout_home_coach_spd * delta)
+		_timeout_away_coach_cur = _timeout_away_coach_cur.move_toward(Vector2(542.0, 258.0), _timeout_away_coach_spd * delta)
 	for mp_var in _timeout_moppers:
 		var mp: Dictionary = mp_var as Dictionary
 		var spd: float = float(mp.get("speed", 1.7))
@@ -479,12 +590,82 @@ func trigger_cutin(
 	queue_redraw()
 
 
+## 코트 엔드라인 바깥 전용 서브 존 절대 좌표 (외곽 ±28px 강제 고정)
+func get_serve_zone_pos(team: String) -> Vector2:
+	var slot1_norm: Vector2 = _get_base_slot_norm(team, 0)
+	var ny: float = clampf(slot1_norm.y, 0.18, 0.82)
+	var endline_pt: Vector2 = _court_point(-1.0 if team == "home" else 1.0, ny)
+	var off_x: float = -SERVE_ZONE_OFFSET_PX if team == "home" else SERVE_ZONE_OFFSET_PX
+	return Vector2(endline_pt.x + off_x, endline_pt.y)
+
+
+func get_serve_zone_norm(team: String) -> Vector2:
+	return _screen_to_court_norm(get_serve_zone_pos(team))
+
+
+func is_serve_ready_waiting() -> bool:
+	return _serve_ready_waiting
+
+
+func _get_current_server_pid() -> String:
+	if engine == null:
+		return ""
+	if _choreography_active and str(_active_beat.get("type", "")) == "serve":
+		var b_act: String = str(_active_beat.get("actor", ""))
+		if b_act != "":
+			return b_act
+	var srv_team: String = engine.serving_team
+	var court: Array[String] = (
+		engine.home_rot.get_active_court_ids(engine.players_db, true)
+		if srv_team == "home"
+		else engine.away_rot.get_active_court_ids(engine.players_db, true)
+	)
+	return court[0] if not court.is_empty() else ""
+
+
+func reset_positions_for_new_set() -> void:
+	_player_norm_pos.clear()
+	if engine == null:
+		return
+	var h_court: Array[String] = engine.home_rot.get_active_court_ids(engine.players_db, engine.serving_team == "home")
+	var a_court: Array[String] = engine.away_rot.get_active_court_ids(engine.players_db, engine.serving_team == "away")
+	for i in range(mini(6, h_court.size())):
+		var hpid: String = h_court[i]
+		if engine.serving_team == "home" and i == 0:
+			_player_norm_pos[hpid] = get_serve_zone_norm("home")
+		else:
+			_player_norm_pos[hpid] = _get_base_slot_norm("home", i)
+	for j in range(mini(6, a_court.size())):
+		var apid: String = a_court[j]
+		if engine.serving_team == "away" and j == 0:
+			_player_norm_pos[apid] = get_serve_zone_norm("away")
+		else:
+			_player_norm_pos[apid] = _get_base_slot_norm("away", j)
+
+
+func start_reset_walk(duration: float = RESET_WALK_DURATION_SEC) -> void:
+	_reset_walk_active = true
+	_reset_walk_timer = maxf(0.15, duration)
+	_celebration_team = ""
+	_celebration_timer = 0.0
+	_serve_ready_waiting = false
+	_serve_ready_wait_timer = 0.0
+	queue_redraw()
+
+
 func start_opening_ready_beat(duration: float = 1.2, set_num: int = 1, subtitle: String = "", play_whistle_sfx: bool = true) -> void:
 	if _showcase_frozen:
 		return
 	_opening_hold_timer = maxf(0.4, duration)
 	_opening_whistle_delay = 0.18
 	_opening_whistle_played = not play_whistle_sfx
+	_serve_ready_waiting = false
+	_serve_ready_wait_timer = 0.0
+	_serve_ready_pid = ""
+	_serve_ready_team = ""
+	_serve_zone_pos = Vector2.ZERO
+	_serve_zone_norm = Vector2.ZERO
+	reset_positions_for_new_set()
 	_ball_active = false
 	_bounce_active = false
 	_ref_signal_team = engine.serving_team if engine != null else "home"
@@ -580,13 +761,23 @@ func bind_engine(p_engine: MatchEngine) -> void:
 	_locked_blocker_beat_key = ""
 	_reset_walk_active = false
 	_reset_walk_timer = 0.0
+	_serve_ready_waiting = false
+	_serve_ready_wait_timer = 0.0
+	_serve_ready_pid = ""
+	_serve_ready_team = ""
+	_serve_zone_pos = Vector2.ZERO
+	_serve_zone_norm = Vector2.ZERO
 	_celebration_team = ""
 	_celebration_timer = 0.0
 	_celebration_lines.clear()
 	_loser_callout.clear()
 	_timeout_active = false
 	_timeout_home_pids.clear()
+	_timeout_away_pids.clear()
 	_timeout_huddle_pos.clear()
+	_timeout_away_huddle_pos.clear()
+	_timeout_gather_pos.clear()
+	_timeout_gather_speed.clear()
 	_timeout_moppers.clear()
 	_opening_hold_timer = 0.0
 	_opening_whistle_delay = 0.0
@@ -615,6 +806,10 @@ func flush_choreography() -> void:
 	_choreography_active = false
 	_reset_walk_active = false
 	_reset_walk_timer = 0.0
+	_serve_ready_waiting = false
+	_serve_ready_wait_timer = 0.0
+	_serve_ready_pid = ""
+	_serve_ready_team = ""
 	if was_busy:
 		rally_visual_finished.emit()
 	queue_redraw()
@@ -822,6 +1017,21 @@ func _process(delta: float) -> void:
 		_penetration_progress = maxf(0.0, _penetration_progress - delta * 4.0)
 		if _penetration_progress <= 0.0:
 			_penetration_pid = ""
+
+	if _serve_ready_waiting:
+		_update_all_player_targets(delta)
+		_serve_ready_wait_timer += delta
+		var srv_cur_pt: Vector2 = _find_player_screen_pos(_serve_ready_team, _serve_ready_pid)
+		var arrived: bool = srv_cur_pt.distance_to(_serve_zone_pos) < SERVE_ARRIVAL_EPS_PX
+		var timed_out: bool = _serve_ready_wait_timer >= SERVE_WAIT_TIMEOUT_SEC
+		if arrived or timed_out:
+			if not arrived and _serve_ready_pid != "":
+				_player_norm_pos[_serve_ready_pid] = _serve_zone_norm
+			_serve_ready_waiting = false
+			_serve_ready_wait_timer = 0.0
+			_start_serve_routine_after_arrival(_serve_ready_pid, _serve_ready_team, _active_beat)
+		queue_redraw()
+		return
 
 	if _ball_active:
 		if _choreography_active and not _active_beat.is_empty() and _beat_duration > 0.01:
@@ -1187,17 +1397,25 @@ func _on_ai_tactical_event(team: String, action: String, message: String) -> voi
 	if _showcase_frozen:
 		return
 	if team == "away":
+		var short_bubble: String = ""
+		if engine != null:
+			short_bubble = str(engine.last_ai_bubble_text.get("away", ""))
 		_away_coach_pose = "shout"
-		_away_coach_pose_timer = 2.0
+		_away_coach_pose_timer = 2.1
 		if action == "timeout":
-			_away_coach_callout_text = "작전타임! 흐름 끊자!"
+			_away_coach_callout_text = short_bubble if short_bubble != "" else "작전타임! 흐름 끊자!"
 		elif action == "double_switch":
-			_away_coach_callout_text = "더블 스위치 투입!"
+			_away_coach_callout_text = short_bubble if short_bubble != "" else "더블 스위치 투입!"
+		elif action == "tactic":
+			_away_coach_callout_text = short_bubble if short_bubble != "" else "전술 변경! 집중해!"
+		elif action == "sub":
+			_away_coach_callout_text = short_bubble if short_bubble != "" else "선수 교체! 집중해!"
 		else:
-			_away_coach_callout_text = "선수 교체! 집중해!"
-		_away_coach_callout_timer = 2.2
-		if playback_speed < 2.9:
-			var banner_title: String = "AWAY TIME OUT!" if action == "timeout" else ("DOUBLE SWITCH!" if action == "double_switch" else "AWAY SUB!")
+			_away_coach_callout_text = short_bubble if short_bubble != "" else "작전 지시!"
+		_away_coach_callout_timer = 2.3
+		# 작전타임 중앙 배너는 MatchView의 통합 시퀀스가 담당하므로 중복 컷인 생략
+		if playback_speed < 2.9 and action != "timeout" and action != "tactic":
+			var banner_title: String = "DOUBLE SWITCH!" if action == "double_switch" else "AWAY SUB!"
 			trigger_cutin(banner_title, message, Color("#F43F5E"), 0.85)
 		queue_redraw()
 
@@ -1510,6 +1728,37 @@ func _serve_routine_label(kind: String) -> String:
 	return ""
 
 
+func _start_serve_routine_after_arrival(actor: String, team: String, beat: Dictionary) -> void:
+	var routine_dur: float = 0.12 if playback_speed >= 2.9 else (0.38 if playback_speed >= 1.9 else 0.90)
+	_beat_duration = routine_dur + 0.74
+	_beat_launch_delay = routine_dur + 0.24
+	_beat_timer = _beat_duration
+	_beat_launched = false
+	var srv_pt: Vector2 = _find_player_screen_pos(team, actor)
+	var srv_norm: Vector2 = _screen_to_court_norm(srv_pt)
+	_serve_routine = {
+		"pid": actor, "team": team, "kind": _pick_serve_routine(actor),
+		"timer": routine_dur, "max_time": routine_dur, "pt": srv_pt, "jump_started": false
+	}
+	_player_poses[actor] = "receive"
+	_ball_start_norm = srv_norm
+	var c_srv0: Dictionary = _player_ball_contact(team, actor, srv_pt, "serve")
+	_ball_start = c_srv0["ground"] as Vector2
+	_ball_start_z = float(c_srv0["z"])
+	var srv_outcome: String = str(beat.get("outcome", "ok"))
+	var target_actor: String = str(beat.get("target_actor", ""))
+	var target_team: String = str(beat.get("target_team", "away" if team == "home" else "home"))
+	if srv_outcome == "error" or srv_outcome == "ace":
+		_ball_target = _court_point(_ball_target_norm.x, _ball_target_norm.y)
+		_ball_end_z = 0.0
+	else:
+		var c_rcv0: Dictionary = _player_ball_contact(target_team, target_actor, _court_point(_ball_target_norm.x, _ball_target_norm.y), "receive")
+		_ball_target = c_rcv0["ground"] as Vector2
+		_ball_end_z = float(c_rcv0["z"])
+	_ball_t = 0.0
+	_ball_active = true
+
+
 func _play_beat(beat: Dictionary) -> void:
 	var b_type: String = str(beat.get("type", ""))
 	var team: String = str(beat.get("team", "home"))
@@ -1531,22 +1780,14 @@ func _play_beat(beat: Dictionary) -> void:
 		_callouts = {"home": {}, "away": {}}
 	if b_type == "serve":
 		_last_was_rcv_err = false
-		# 서브 루틴: 득점 후 텀을 만드는 준비 동작. 배속일수록 짧게.
-		var routine_dur: float = 0.12 if playback_speed >= 2.9 else (0.38 if playback_speed >= 1.9 else 0.90)
-		_beat_duration = routine_dur + 0.74
-		_beat_launch_delay = routine_dur + 0.24
-		_beat_launched = false
-		# 엔드라인(±1.0) 뒤 코트 밖 서브 위치 — 최초 프레임 외에는 순간이동(Snap) 없이 걸어서 이동
-		var srv_base: Vector2 = _get_player_norm_or_base(team, actor)
-		var srv_norm: Vector2 = Vector2(-1.09 if team == "home" else 1.09, clampf(srv_base.y, 0.18, 0.82))
-		if not _player_norm_pos.has(actor):
-			_player_norm_pos[actor] = srv_norm
-		var srv_pt: Vector2 = _court_point(srv_norm.x, srv_norm.y)
-		_serve_routine = {
-			"pid": actor, "team": team, "kind": _pick_serve_routine(actor),
-			"timer": routine_dur, "max_time": routine_dur, "pt": srv_pt, "jump_started": false
-		}
-		_player_poses[actor] = "receive"
+		# 엔드라인 바깥 전용 serve_zone_pos(±28px) 강제 지정 + 도착 확인(< 6px, 최대 1.2s 스냅) 후 서브 토스 개시
+		_serve_zone_pos = get_serve_zone_pos(team)
+		_serve_zone_norm = _screen_to_court_norm(_serve_zone_pos)
+		_serve_ready_pid = actor
+		_serve_ready_team = team
+		if actor != "" and not _player_norm_pos.has(actor):
+			_player_norm_pos[actor] = _serve_zone_norm
+		var cur_srv_pt: Vector2 = _find_player_screen_pos(team, actor)
 		var srv_outcome: String = str(beat.get("outcome", "ok"))
 		if srv_outcome == "ace":
 			_last_was_rcv_err = true
@@ -1555,11 +1796,11 @@ func _play_beat(beat: Dictionary) -> void:
 				var side_shift: float = 0.14 if r_base.y < 0.5 else -0.14
 				_ball_target_norm = Vector2(clampf(r_base.x + (0.06 if team == "home" else -0.06), -0.92, 0.92), clampf(r_base.y + side_shift, 0.12, 0.88))
 			else:
-				_ball_target_norm = _pick_open_court_space(target_team, srv_norm.y)
+				_ball_target_norm = _pick_open_court_space(target_team, _serve_zone_norm.y)
 		elif target_actor != "":
 			_ball_target_norm = _get_player_norm_or_base(target_team, target_actor)
 		else:
-			_ball_target_norm = Vector2(1.08 if team == "home" else -1.08, clampf(srv_norm.y + randf_range(-0.18, 0.18), 0.18, 0.82))
+			_ball_target_norm = Vector2(1.08 if team == "home" else -1.08, clampf(_serve_zone_norm.y + randf_range(-0.18, 0.18), 0.18, 0.82))
 		# 예측 이동(Anticipation): 서브 타격 직후 가장 가까운 담당 리시버 1명을 선행 배정
 		_assigned_serve_receiver_pid = _pick_nearest_receiver(target_team, target_actor, _ball_target_norm)
 		_anticipated_mover = {
@@ -1569,26 +1810,31 @@ func _play_beat(beat: Dictionary) -> void:
 		}
 		_locked_blocker_plan.clear()
 		_locked_blocker_beat_key = ""
-		_ball_start_norm = srv_norm
-		var c_srv0: Dictionary = _player_ball_contact(team, actor, srv_pt, "serve")
-		_ball_start = c_srv0["ground"] as Vector2
-		_ball_start_z = float(c_srv0["z"])
-		if srv_outcome == "error" or srv_outcome == "ace":
-			_ball_target = _court_point(_ball_target_norm.x, _ball_target_norm.y)
-			_ball_end_z = 0.0
-		else:
-			var c_rcv0: Dictionary = _player_ball_contact(target_team, target_actor, _court_point(_ball_target_norm.x, _ball_target_norm.y), "receive")
-			_ball_target = c_rcv0["ground"] as Vector2
-			_ball_end_z = float(c_rcv0["z"])
-		_ball_t = 0.0
 		_ball_peak = 34.0
-		_ball_active = true
 		_ball_fast = (srv_outcome == "ace")
 		_bounce_active = false
 		_bounce_stage = 0
 		_beat_pending_callout = {"team": team, "channel": ch, "pid": actor, "text": c_txt, "style": c_sty}
 		_beat_pending_sfx = "serve"
 		_beat_pending_sfx_team = team
+		if cur_srv_pt.distance_to(_serve_zone_pos) < SERVE_ARRIVAL_EPS_PX:
+			_serve_ready_waiting = false
+			_serve_ready_wait_timer = 0.0
+			_start_serve_routine_after_arrival(actor, team, beat)
+			return
+		_serve_ready_waiting = true
+		_serve_ready_wait_timer = 0.0
+		_serve_routine = {}
+		_ball_start_norm = _screen_to_court_norm(cur_srv_pt)
+		_ball_start = cur_srv_pt
+		_ball_start_z = 11.0
+		_ball_t = 0.0
+		_ball_active = true
+		_beat_launched = false
+		_beat_duration = 1.64
+		_beat_launch_delay = 1.14
+		_beat_timer = _beat_duration
+		return
 
 	elif b_type == "receive":
 		_beat_duration = 0.52
@@ -2009,7 +2255,7 @@ func _resolve_converging_blockers(def_team: String, def_court: Array[String], sp
 func _screen_to_court_norm(pt: Vector2) -> Vector2:
 	var ny: float = clampf((pt.y - COURT_TOP_Y) / maxf(1.0, COURT_BOT_Y - COURT_TOP_Y), -0.15, 1.15)
 	var half_w: float = lerpf(TOP_HALF_W, BOT_HALF_W, clampf(ny, 0.0, 1.0))
-	var nx: float = clampf((pt.x - CENTER_X) / maxf(1.0, half_w), -1.16, 1.16)
+	var nx: float = clampf((pt.x - CENTER_X) / maxf(1.0, half_w), -1.24, 1.24)
 	return Vector2(nx, ny)
 
 
@@ -2113,12 +2359,12 @@ func _get_serve_receive_anchor_norm(team: String, court: Array[String], rcv_form
 	return _get_base_slot_norm(team, slot_idx)
 
 
-func _apply_team_anti_overlap(court: Array[String], team: String, active_pid: String, converging_blockers: Array[String] = []) -> void:
+func _apply_team_anti_overlap(court: Array[String], team: String, active_pid: String, converging_blockers: Array[String] = [], pinned_pid: String = "") -> void:
 	var n: int = mini(6, court.size())
 	if n < 2:
 		return
-	var min_x: float = -1.12 if team == "home" else 0.07
-	var max_x: float = -0.07 if team == "home" else 1.12
+	var min_x: float = -1.00 if team == "home" else 0.07
+	var max_x: float = -0.07 if team == "home" else 1.00
 	for _iter in range(2):
 		for i in range(n):
 			var pi: String = court[i]
@@ -2152,12 +2398,15 @@ func _apply_team_anti_overlap(court: Array[String], team: String, active_pid: St
 					var sep_len: float = Vector2(sep.x * 229.0, sep.y * 152.0).length()
 					if sep_len > 2.5:
 						sep *= (2.5 / sep_len)
-					var wi: float = 0.15 if pi == active_pid else (0.85 if pj == active_pid else 0.50)
+					# 서버(pinned_pid)는 코트 경계 클램프·밀어내기 예외 처리
+					var wi: float = 0.0 if pi == pinned_pid else (1.0 if pj == pinned_pid else (0.15 if pi == active_pid else (0.85 if pj == active_pid else 0.50)))
 					var wj: float = 1.0 - wi
-					pos_i = Vector2(clampf(pos_i.x - sep.x * wi, min_x, max_x), clampf(pos_i.y - sep.y * wi, 0.12, 0.88))
-					pos_j = Vector2(clampf(pos_j.x + sep.x * wj, min_x, max_x), clampf(pos_j.y + sep.y * wj, 0.12, 0.88))
-					_player_norm_pos[pi] = pos_i
-					_player_norm_pos[pj] = pos_j
+					if pi != pinned_pid:
+						pos_i = Vector2(clampf(pos_i.x - sep.x * wi, min_x, max_x), clampf(pos_i.y - sep.y * wi, 0.12, 0.88))
+						_player_norm_pos[pi] = pos_i
+					if pj != pinned_pid:
+						pos_j = Vector2(clampf(pos_j.x + sep.x * wj, min_x, max_x), clampf(pos_j.y + sep.y * wj, 0.12, 0.88))
+						_player_norm_pos[pj] = pos_j
 
 
 func _update_all_player_targets(delta: float) -> void:
@@ -2214,14 +2463,17 @@ func _update_all_player_targets(delta: float) -> void:
 			var ty: float = base.y
 			var move_spd: float = SPEED_WALK_PX
 
+			var is_serving_wait_slot: bool = (team == engine.serving_team and slot_idx == 0 and not is_live_rally)
 			if _reset_walk_active:
-				# RESET_WALK 트랜지션: 다음 로테이션 기본 포메이션 위치로 자연스럽게 걸어 복귀 (스냅 없음)
+				# RESET_WALK 트랜지션: 다음 로테이션 기본 포메이션 위치로 자연스럽게 걸어 복귀 (서버는 엔드라인 외곽 ±28px)
 				var next_slot: Vector2 = _get_base_slot_norm(team, slot_idx)
 				if team == engine.serving_team and slot_idx == 0:
-					next_slot = Vector2(1.09 * sign_x, clampf(next_slot.y, 0.18, 0.82))
+					next_slot = get_serve_zone_norm(team)
+					move_spd = SERVE_WALK_SPEED_PX
+				else:
+					move_spd = SPEED_RESET_PX
 				tx = next_slot.x
 				ty = next_slot.y
-				move_spd = SPEED_RESET_PX
 			elif in_celebration:
 				var c_team: String = _celebration_team if _celebration_team != "" else b_winner
 				if team == c_team:
@@ -2235,9 +2487,10 @@ func _update_all_player_targets(delta: float) -> void:
 			elif _choreography_active and b_type != "":
 				if pid == b_actor:
 					if b_type == "serve":
-						tx = 1.09 * sign_x
-						ty = clampf(ty, 0.18, 0.82)
-						move_spd = SPEED_RESET_PX
+						var sz_n: Vector2 = _serve_zone_norm if (_serve_zone_pos != Vector2.ZERO and _serve_ready_team == team) else get_serve_zone_norm(team)
+						tx = sz_n.x
+						ty = sz_n.y
+						move_spd = SERVE_WALK_SPEED_PX
 					elif b_type == "receive" or b_type == "dig":
 						tx = clampf(_ball_start_norm.x, -0.92, -0.14) if team == "home" else clampf(_ball_start_norm.x, 0.14, 0.92)
 						ty = clampf(_ball_start_norm.y, 0.14, 0.86)
@@ -2340,7 +2593,13 @@ func _update_all_player_targets(delta: float) -> void:
 					ty = cov_clamped.y
 					move_spd = SPEED_WALK_PX
 			else:
-				move_spd = SPEED_WALK_PX
+				if is_serving_wait_slot:
+					var idle_sz: Vector2 = get_serve_zone_norm(team)
+					tx = idle_sz.x
+					ty = idle_sz.y
+					move_spd = SERVE_WALK_SPEED_PX
+				else:
+					move_spd = SPEED_WALK_PX
 
 			# 리베로 고정 가드: 디그 다이빙 순간 외에는 절대 3m 어택라인 안쪽으로 넘어가지 않음
 			var is_active_dig: bool = (pid == b_actor and b_type == "dig") or (pid == b_target and b_type == "spike" and b_outcome == "dug")
@@ -2352,7 +2611,10 @@ func _update_all_player_targets(delta: float) -> void:
 
 		if not in_celebration and not _reset_walk_active:
 			var prio_pid: String = b_actor if team == b_team else (serve_rcv_pid if b_type == "serve" else b_target)
-			_apply_team_anti_overlap(court, team, prio_pid, conv_blockers)
+			var pinned_srv_pid: String = ""
+			if not is_live_rally and team == engine.serving_team:
+				pinned_srv_pid = b_actor if (b_type == "serve" and b_actor != "") else (court[0] if not court.is_empty() else "")
+			_apply_team_anti_overlap(court, team, prio_pid, conv_blockers, pinned_srv_pid)
 
 
 func _draw() -> void:
@@ -2493,10 +2755,10 @@ func _draw_court_surface(char_style: String) -> void:
 	var c_line: Color = preset["court_line"] as Color
 
 	var apron_poly: PackedVector2Array = PackedVector2Array([
-		_court_point(-1.14, -0.10),
-		_court_point(1.14, -0.10),
-		_court_point(1.14, 1.10),
-		_court_point(-1.14, 1.10)
+		_court_point(-1.17, -0.10),
+		_court_point(1.17, -0.10),
+		_court_point(1.17, 1.10),
+		_court_point(-1.17, 1.10)
 	])
 	draw_colored_polygon(apron_poly, apron)
 
@@ -2568,7 +2830,8 @@ func _draw_players_and_net(char_style: String) -> void:
 		Rect2(_away_coach_x - 24.0, 246.0, 48.0, 46.0)
 	]
 	if _timeout_active:
-		_placed_nameplates.append(Rect2(90.0, 212.0, 56.0, 62.0))
+		_placed_nameplates.append(Rect2(72.0, 224.0, 56.0, 62.0))
+		_placed_nameplates.append(Rect2(512.0, 224.0, 56.0, 62.0))
 	var h_court: Array[String] = []
 	var a_court: Array[String] = []
 	var h_serving: bool = true
@@ -2592,14 +2855,18 @@ func _draw_players_and_net(char_style: String) -> void:
 	var draw_list: Array[Dictionary] = []
 	for idx in range(mini(6, h_court.size())):
 		var pid: String = h_court[idx]
-		var pos: Vector2 = (_timeout_huddle_pos[pid] as Vector2) if (_timeout_active and _timeout_huddle_pos.has(pid)) else _get_slot_screen_pos("home", idx, pid)
+		var pos: Vector2
+		if _timeout_active:
+			pos = _timeout_gather_pos.get(pid, _timeout_huddle_pos.get(pid, _get_slot_screen_pos("home", idx, pid))) as Vector2
+		else:
+			pos = _get_slot_screen_pos("home", idx, pid)
 		draw_list.append({"kind": "player", "team": "home", "pid": pid, "pos": pos, "slot": idx, "weak_blk": false, "is_target": false})
 
 	for idx in range(mini(6, a_court.size())):
 		var pid: String = a_court[idx]
 		var pos: Vector2
 		if _timeout_active:
-			pos = _court_point(0.68 + float(idx % 2) * 0.14, 0.20 + float(idx) * 0.12)
+			pos = _timeout_gather_pos.get(pid, _timeout_away_huddle_pos.get(pid, _get_slot_screen_pos("away", idx, pid))) as Vector2
 		else:
 			pos = _get_slot_screen_pos("away", idx, pid)
 		var is_front: bool = (idx == 1 or idx == 2 or idx == 3)
@@ -2743,11 +3010,10 @@ func _draw_single_player(
 	var default_dir: float = 1.0 if team == "home" else -1.0
 	var dir_x: float = float(_player_facing.get(pid, default_dir))
 	if _timeout_active:
-		var huddle_x: float = 112.0
-		if team == "home" and absf(huddle_x - base_pos.x) > FACING_DEADZONE_PX:
-			dir_x = 1.0 if base_pos.x < huddle_x else -1.0
+		if team == "home":
+			dir_x = 1.0 if base_pos.x < 98.0 else -1.0
 		elif team == "away":
-			dir_x = -1.0
+			dir_x = 1.0 if base_pos.x < 542.0 else -1.0
 	elif _celebration_timer > 0.0 and team == _celebration_team:
 		var c_pt: Vector2 = _court_point(-0.44 if team == "home" else 0.44, 0.50)
 		if absf(c_pt.x - base_pos.x) > FACING_DEADZONE_PX:
@@ -2836,7 +3102,8 @@ func _draw_single_player(
 		draw_rect(Rect2(base_pos.x - 7.0, base_pos.y + 3.0, 14.0 * stam_ratio, 2.0), stam_col)
 
 		# 이름표는 Y-정렬 패스 중 수집 후 _draw_player_nameplates()에서 겹침 회피 솔버로 일괄 렌더
-		if not (_timeout_active and team == "away"):
+		var hide_np_team: String = "away" if _timeout_req_team == "home" else "home"
+		if not (_timeout_active and team == hide_np_team):
 			_draw_inline_player_nameplate(team, role, str(pdata.get("name", pid)), base_pos, jump_h, pid)
 
 		# 4종 픽셀 상태 아이콘 (탈진 / 흔들림 / 블록약점 / 목적타)
@@ -3038,7 +3305,9 @@ func _draw_ball_and_trajectory(char_style: String) -> void:
 		var actor_pt: Vector2 = _find_player_screen_pos(team, actor) if actor != "" else _ball_start
 		var pre_u: float = clampf((_beat_duration - _beat_timer) / maxf(0.01, _beat_launch_delay), 0.0, 1.0)
 		ground_pos = actor_pt
-		if str(_active_beat.get("type", "")) == "serve" and not _serve_routine.is_empty() and float(_serve_routine.get("timer", 0.0)) > 0.0:
+		if str(_active_beat.get("type", "")) == "serve" and _serve_ready_waiting:
+			z_h = 11.0
+		elif str(_active_beat.get("type", "")) == "serve" and not _serve_routine.is_empty() and float(_serve_routine.get("timer", 0.0)) > 0.0:
 			# 루틴 중: 공은 서버 손에. 종류별 공 움직임
 			var r_kind: String = str(_serve_routine.get("kind", "bounce"))
 			var r_elapsed: float = float(_serve_routine.get("max_time", 0.9)) - float(_serve_routine.get("timer", 0.0))
@@ -3354,9 +3623,9 @@ func _draw_referee_and_stand() -> void:
 
 
 func _draw_sideline_coaches() -> void:
-	# 1. 좌하단 홈 감독 (작전타임 시 허들 앞 x=96으로 이동, 평시 좌우 순찰)
-	var h_x: float = 96.0 if _timeout_active else _home_coach_x
-	var c_y: float = 248.0 if _timeout_active else 276.0
+	# 1. 좌하단 홈 감독 (작전타임 시 허들 앞 (98, 258)로 이동, 평시 좌우 순찰)
+	var h_x: float = _timeout_home_coach_cur.x if _timeout_active else _home_coach_x
+	var c_y: float = _timeout_home_coach_cur.y if _timeout_active else 276.0
 	var h_dir: float = 1.0 if _timeout_active else _home_coach_dir
 	var h_hop: float = -absf(sin(_anim_time * 9.0)) * 2.5 if (not _timeout_active and _coach_pose == "cheer" and _coach_pose_timer > 0.0) else 0.0
 	var h_pose: String = "set" if (_timeout_active and _timeout_bubble_step != 1) else ("block" if (_coach_pose == "cheer" and _coach_pose_timer > 0.0) else ("receive" if (_coach_pose == "frustrated" and _coach_pose_timer > 0.0) else "idle"))
@@ -3392,11 +3661,11 @@ func _draw_sideline_coaches() -> void:
 		var c_alpha: float = 1.0 if _showcase_frozen else clampf(_coach_callout_timer / 0.25, 0.0, 1.0)
 		_draw_speech_bubble(Vector2(h_x, c_y + h_hop - 29.0), _coach_callout_text, Color("#0284C7"), Color("#38BDF8"), Color("#0F172A"), c_alpha, 8)
 
-	# 2. 우하단 원정 감독 (작전타임 패널 뒤를 피하거나 평시 우하단 순찰)
-	var a_x: float = _away_coach_x
-	var a_y: float = 276.0
+	# 2. 우하단 원정 감독 (작전타임 시 허들 앞 (542, 258)로 이동, 평시 우하단 순찰)
+	var a_x: float = _timeout_away_coach_cur.x if _timeout_active else _away_coach_x
+	var a_y: float = _timeout_away_coach_cur.y if _timeout_active else 276.0
 	var a_hop: float = -absf(sin(_anim_time * 9.0 + 0.6)) * 2.5 if (not _timeout_active and _away_coach_pose == "cheer" and _away_coach_pose_timer > 0.0) else 0.0
-	var a_pose: String = "block" if (not _timeout_active and _away_coach_pose == "cheer" and _away_coach_pose_timer > 0.0) else ("receive" if (not _timeout_active and _away_coach_pose == "frustrated" and _away_coach_pose_timer > 0.0) else "idle")
+	var a_pose: String = "set" if (_timeout_active and _timeout_req_team == "away" and _timeout_bubble_step != 1) else ("block" if (not _timeout_active and _away_coach_pose == "cheer" and _away_coach_pose_timer > 0.0) else ("receive" if (not _timeout_active and _away_coach_pose == "frustrated" and _away_coach_pose_timer > 0.0) else "idle"))
 	var a_col: Color = (preset["away_primary"] as Color).darkened(0.18)
 	var a_shad: Color = preset["away_shadow"] as Color
 	CourtRenderer.draw_sd_character_sprite(
@@ -3525,12 +3794,38 @@ func _draw_timeout_huddle_dialogue() -> void:
 	var scripts: Array[Dictionary] = [
 		{"coach": "모여! 지금 리시브 라인 좀 더 붙자!", "player": "네! 수비 간격 좁힐게요!"},
 		{"coach": "세터! 상대 미들 역동작을 노려!", "player": "알겠습니다, 속공 섞을게요!"},
-		{"coach": "체력 아끼지 말고 5랠리만 몰아치자!", "player": "할 수 있습니다! 파이팅!"}
+		{"coach": "체력 아끼지 말고 집중해서 몰아치자!", "player": "할 수 있습니다! 파이팅!"}
 	]
 	var cur: Dictionary = scripts[_timeout_bubble_step % scripts.size()]
 	var placed: Array[Rect2] = []
+	if _timeout_req_team == "away":
+		var ac_box: Rect2 = _draw_speech_bubble(
+			_timeout_away_coach_cur + Vector2(0.0, -30.0),
+			str(cur["coach"]),
+			Color("#E11D48"),
+			Color("#FB7185"),
+			Color("#0F172A"),
+			1.0,
+			8,
+			placed
+		)
+		placed.append(ac_box)
+		if not _timeout_away_pids.is_empty():
+			var a_talk_pid: String = _timeout_away_pids[_timeout_bubble_step % _timeout_away_pids.size()]
+			var ap_pos: Vector2 = _timeout_gather_pos.get(a_talk_pid, _timeout_away_huddle_pos.get(a_talk_pid, Vector2(510.0, 210.0))) as Vector2
+			_draw_speech_bubble(
+				ap_pos + Vector2(0.0, -28.0),
+				str(cur["player"]),
+				Color("#E11D48"),
+				Color("#FDA4AF"),
+				Color("#0F172A"),
+				1.0,
+				8,
+				placed
+			)
+		return
 	var c_box: Rect2 = _draw_speech_bubble(
-		Vector2(96.0, 248.0 - 30.0),
+		_timeout_home_coach_cur + Vector2(0.0, -30.0),
 		str(cur["coach"]),
 		Color("#0284C7"),
 		Color("#38BDF8"),
@@ -3543,7 +3838,7 @@ func _draw_timeout_huddle_dialogue() -> void:
 	if not _timeout_home_pids.is_empty():
 		var talk_idx: int = _timeout_bubble_step % _timeout_home_pids.size()
 		var talk_pid: String = _timeout_home_pids[talk_idx]
-		var p_pos: Vector2 = _timeout_huddle_pos.get(talk_pid, Vector2(174.0, 198.0)) as Vector2
+		var p_pos: Vector2 = _timeout_gather_pos.get(talk_pid, _timeout_huddle_pos.get(talk_pid, Vector2(129.0, 209.0))) as Vector2
 		_draw_speech_bubble(
 			p_pos + Vector2(0.0, -28.0),
 			str(cur["player"]),

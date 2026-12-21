@@ -14,6 +14,11 @@ var wait_check: Callable = Callable()
 var _elapsed_timer: float = 0.0
 var _last_advice_key: String = ""
 var last_advice_meta: Dictionary = {}
+var _advice_set_num: int = -1
+var _ds_activate_advised_this_set: bool = false
+var _ds_reverse_advised_this_set: bool = false
+var _last_tactic_advice_rally: int = -10
+var _last_tactic_advice_kind: String = ""
 
 
 func _process(delta: float) -> void:
@@ -33,8 +38,33 @@ func set_speed(new_speed: float) -> void:
 	playback_speed = new_speed
 
 
+func reset_advice_state() -> void:
+	_last_advice_key = ""
+	last_advice_meta = {}
+	_advice_set_num = engine.set_num if engine != null else -1
+	_ds_activate_advised_this_set = false
+	_ds_reverse_advised_this_set = false
+	_last_tactic_advice_rally = -10
+	_last_tactic_advice_kind = ""
+
+
+func evaluate_touchline_advice() -> void:
+	_evaluate_touchline_advice()
+
+
 ## FM 스타일 비차단형 수석코치 터치라인 조언 조건 검사
 func _evaluate_touchline_advice() -> void:
+	if engine == null or engine.is_match_over:
+		return
+	if engine.set_num != _advice_set_num:
+		_advice_set_num = engine.set_num
+		_ds_activate_advised_this_set = false
+		_ds_reverse_advised_this_set = false
+		_last_tactic_advice_rally = -10
+		_last_tactic_advice_kind = ""
+		_last_advice_key = ""
+
+	# 1) 3연속 실점 시 작전타임/공격 전환 제안 (전 구간 우선)
 	if engine.away_streak >= 3 and engine.away_streak % 3 == 0:
 		var key: String = "streak_%d_%d" % [engine.set_num, engine.away_streak]
 		if _last_advice_key != key:
@@ -57,27 +87,138 @@ func _evaluate_touchline_advice() -> void:
 			)
 		return
 
-	# 더블 스위치 타이밍 포착
+	# 2) 더블 스위치 스마트 트리거 (초반 남발 방지 · 세트당 투입 1회 / 복귀 1회)
 	var ds_eval: Dictionary = engine.home_rot.evaluate_double_switch_state(engine.players_db)
-	if bool(ds_eval.get("recommend_now", false)):
-		var ds_mode: String = str(ds_eval.get("mode", ""))
-		var ds_key: String = "ds_%d_%s_%d" % [engine.set_num, ds_mode, engine.home_rot.subs_used_this_set]
-		if _last_advice_key != ds_key:
-			_last_advice_key = ds_key
+	var ds_mode: String = str(ds_eval.get("mode", ""))
+	var ds_enabled: bool = bool(ds_eval.get("enabled", false))
+	var ds_recommend: bool = bool(ds_eval.get("recommend_now", false))
+	var max_score: int = maxi(engine.home_score, engine.away_score)
+	var score_diff: int = absi(engine.home_score - engine.away_score)
+	var rem_subs: int = engine.home_rot.get_remaining_subs()
+
+	if ds_mode == "REVERSE" and engine.home_rot.is_double_switched:
+		if ds_enabled and ds_recommend and not _ds_reverse_advised_this_set:
+			_ds_reverse_advised_this_set = true
+			_last_advice_key = "ds_rev_%d" % engine.set_num
 			last_advice_meta = {
 				"kind": "double_switch",
 				"set_num": engine.set_num,
-				"ds_mode": ds_mode
+				"ds_mode": "REVERSE"
 			}
-			var msg: String = (
-				"감독님, 세터가 전위로 올라왔어요. 지금 더블 스위치 쓰는 게 어때요?"
-				if ds_mode == "ACTIVATE"
-				else "감독님, 백업 세터가 후위로 내려갔습니다. 주전으로 역교체할까요?"
+			emit_signal(
+				"coach_advice_triggered",
+				"💡 수석코치 조언",
+				"감독님, 백업 세터가 후위로 돌아왔습니다. 주전으로 복귀시킬까요?",
+				"double_switch"
 			)
-			emit_signal("coach_advice_triggered", "💡 수석코치 조언", msg, "double_switch")
-		return
+			return
+	elif ds_mode == "ACTIVATE" and not engine.home_rot.is_double_switched:
+		var ds_smart_ok: bool = (
+			ds_enabled
+			and ds_recommend
+			and max_score >= 14
+			and score_diff <= 3
+			and rem_subs >= 4
+			and not _ds_activate_advised_this_set
+		)
+		if ds_smart_ok:
+			_ds_activate_advised_this_set = true
+			_last_advice_key = "ds_act_%d" % engine.set_num
+			last_advice_meta = {
+				"kind": "double_switch",
+				"set_num": engine.set_num,
+				"ds_mode": "ACTIVATE"
+			}
+			emit_signal(
+				"coach_advice_triggered",
+				"💡 수석코치 조언",
+				"감독님, 승부처에 세터가 전위로 올라왔어요. 지금 더블 스위치를 가동할까요?",
+				"double_switch"
+			)
+			return
 
-	# 주전 체력 저하 교체 제안 (벤치에 체력 75%+ 선수 존재 시)
+	# 3) 교체권 미소모 전술 변경 조언 풀 (세트 초반 0~13점 중심 & 리시브/공격 막힘 즉시 대응)
+	var set_rally_num: int = engine.home_score + engine.away_score
+	if engine.home_rcv_loss_streak >= 2 and str(engine.tactics.get("receive", "auto")) != "stable":
+		var rcv_key: String = "tac_rcv_%d_%d" % [engine.set_num, engine.home_rcv_loss_streak]
+		if _last_advice_key != rcv_key:
+			_last_tactic_advice_rally = set_rally_num
+			_last_tactic_advice_kind = "tactic_stable_receive"
+			_last_advice_key = rcv_key
+			last_advice_meta = {"kind": "tactic_stable_receive", "set_num": engine.set_num}
+			emit_signal(
+				"coach_advice_triggered",
+				"💡 전술 조언",
+				"감독님, 상대 강서브에 연속 실점 중이에요! 안정 리시브로 전환할까요?",
+				"tactic_stable_receive"
+			)
+			return
+
+	if engine.home_atk_block_loss_streak >= 2:
+		var atk_key: String = "tac_atk_%d_%d" % [engine.set_num, engine.home_atk_block_loss_streak]
+		if _last_advice_key != atk_key:
+			var cur_atk: String = str(engine.tactics.get("attack", "auto"))
+			var next_atk: String = "cross" if cur_atk == "straight" else "straight"
+			var next_kor: String = "크로스" if next_atk == "cross" else "스트레이트"
+			_last_tactic_advice_rally = set_rally_num
+			_last_tactic_advice_kind = "tactic_switch_attack"
+			_last_advice_key = atk_key
+			last_advice_meta = {"kind": "tactic_switch_attack", "set_num": engine.set_num, "target_attack": next_atk}
+			emit_signal(
+				"coach_advice_triggered",
+				"💡 전술 조언",
+				"감독님, 공격이 연속으로 막히고 있어요! [%s] 루트로 전환할까요?" % next_kor,
+				"tactic_switch_attack"
+			)
+			return
+
+	if max_score <= 13 and set_rally_num >= 3 and (set_rally_num - _last_tactic_advice_rally) >= 4:
+			var a_court: Array[String] = engine.away_rot.get_active_court_ids(engine.players_db, engine.serving_team == "away")
+			var away_weak_rcv: bool = false
+			for bi in [0, 4, 5]:
+				if bi < a_court.size():
+					var ap: Dictionary = engine.players_db.get(a_court[bi], {}) as Dictionary
+					if int(ap.get("shake_gauge", 0)) >= 35 or engine.get_effective_stat(a_court[bi], "rcv") < 68.0:
+						away_weak_rcv = true
+						break
+			if away_weak_rcv and str(engine.tactics.get("serve", "auto")) != "target" and _last_tactic_advice_kind != "tactic_target_serve":
+				_last_tactic_advice_rally = set_rally_num
+				_last_tactic_advice_kind = "tactic_target_serve"
+				_last_advice_key = "tac_srv_%d_%d" % [engine.set_num, set_rally_num]
+				last_advice_meta = {"kind": "tactic_target_serve", "set_num": engine.set_num}
+				emit_signal(
+					"coach_advice_triggered",
+					"💡 전술 조언",
+					"감독님, 상대 리시브 빈틈이 보여요! 교체 없이 [목적타 서브]로 흔들까요?",
+					"tactic_target_serve"
+				)
+				return
+			if float(engine.decoy_threat.get("away", 0.0)) >= 1.0 and str(engine.tactics.get("block", "auto")) != "commit" and _last_tactic_advice_kind != "tactic_commit_block":
+				_last_tactic_advice_rally = set_rally_num
+				_last_tactic_advice_kind = "tactic_commit_block"
+				_last_advice_key = "tac_blk_%d_%d" % [engine.set_num, set_rally_num]
+				last_advice_meta = {"kind": "tactic_commit_block", "set_num": engine.set_num}
+				emit_signal(
+					"coach_advice_triggered",
+					"💡 전술 조언",
+					"감독님, 상대 속공 위협이 커요! [선점 블로킹]으로 중앙을 막아볼까요?",
+					"tactic_commit_block"
+				)
+				return
+			if engine.away_streak >= 2 and str(engine.tactics.get("block", "auto")) != "delay" and _last_tactic_advice_kind != "tactic_read_block":
+				_last_tactic_advice_rally = set_rally_num
+				_last_tactic_advice_kind = "tactic_read_block"
+				_last_advice_key = "tac_rblk_%d_%d" % [engine.set_num, set_rally_num]
+				last_advice_meta = {"kind": "tactic_read_block", "set_num": engine.set_num}
+				emit_signal(
+					"coach_advice_triggered",
+					"💡 전술 조언",
+					"감독님, 초반 흐름이 흔들려요! [리딩 블로킹]으로 수비를 안정시킬까요?",
+					"tactic_read_block"
+				)
+				return
+
+	# 4) 주전 체력 저하 교체 제안 (벤치에 체력 75%+ 선수 존재 시)
 	if engine.home_rot.subs_used_this_set < engine.home_rot.max_subs_per_set:
 		var has_fresh_bench: bool = false
 		for bid in engine.home_rot.bench_ids:
@@ -186,6 +327,12 @@ func start_demo_match(speed: float = 1.0) -> void:
 		a_bench_ids = ["aBS", "aBOP"]
 
 	engine.setup_match(demo_db, ["h1", "h4", "h3", "h2", "h5", "h6"], "hL", ["hBS", "hBOP"], ["a1", "a4", "a3", "a2", "a5", "a6"], "aL", a_bench_ids)
+	var h_club_name: String = str((w_clubs[0] as Dictionary).get("name", "서울 썬더킥스")) if w_clubs.size() >= 1 else "서울 썬더킥스"
+	var a_club_name: String = str((w_clubs[1] as Dictionary).get("name", "수원 스카이라인즈")) if w_clubs.size() >= 2 else "수원 스카이라인즈"
+	var a_club_tier: String = str((w_clubs[1] as Dictionary).get("ai_tier", "strong")) if w_clubs.size() >= 2 else "strong"
+	engine.set_team_profile("home", "mid", "balanced", h_club_name)
+	engine.set_team_profile("away", a_club_tier, "tactical" if a_club_tier == "strong" else "", a_club_name)
+	reset_advice_state()
 	print("\n🏐 [MatchDirector] Godot 4 실전 매치 엔진 가동! (배속: %.1fx)\n" % speed)
 
 	engine.callout_emitted.connect(func(team: String, ch: String, pid: String, txt: String, _sty: String) -> void:

@@ -75,9 +75,24 @@ var _active_advice_action: String = ""
 var _active_advice_meta: Dictionary = {}
 var _last_weak_advice_set: int = -1
 
-# 작전타임 4대 긴급 지시 팝업
+# 작전타임 4대 긴급 지시 팝업 & 통합 연출 시퀀스 (홈 · 원정 공통)
 var _timeout_popup: PanelContainer = PanelContainer.new()
+var _timeout_hdr_panel: PanelContainer = PanelContainer.new()
+var _timeout_title_lbl: Label = Label.new()
+var _timeout_cancel_btn: Button = Button.new()
 var _timeout_buttons: Array[Button] = []
+var _to_seq_banner: PanelContainer = PanelContainer.new()
+var _to_seq_banner_lbl: Label = Label.new()
+var _to_seq_banner_sub: Label = Label.new()
+var _to_seq_skip_btn: Button = Button.new()
+var _to_seq_banner_tween: Tween = null
+var _to_seq_active: bool = false
+var _to_seq_stage: String = ""  # "" | "gather" | "modal" | "reset"
+var _to_seq_timer: float = 0.0
+var _to_seq_team: String = "home"
+var _to_seq_saved_speed: float = 1.0
+var _to_seq_away_msg: String = ""
+var _pending_away_timeout: Dictionary = {}
 
 # 1:1 벤치 선수 교체 서랍
 var _sub_drawer: PanelContainer = PanelContainer.new()
@@ -179,10 +194,20 @@ func _is_mobile_ui() -> bool:
 
 
 func _is_any_modal_open() -> bool:
-	return _timeout_popup.visible or _sub_drawer.visible or _intermission_panel.visible or _detail_modal.visible
+	return _to_seq_active or _timeout_popup.visible or _sub_drawer.visible or _intermission_panel.visible or _detail_modal.visible
 
 
 func _process(delta: float) -> void:
+	if _to_seq_active:
+		if _to_seq_stage == "gather":
+			_to_seq_timer -= delta
+			if _to_seq_timer <= 0.0:
+				_open_timeout_instruction_modal()
+		elif _to_seq_stage == "reset":
+			_to_seq_timer -= delta
+			if _to_seq_timer <= 0.0 and not court_renderer.is_choreography_busy():
+				_finish_timeout_sequence()
+		return
 	if _coach_timer > 0.0:
 		if not _is_active_advice_still_valid():
 			_dismiss_coach_advice()
@@ -691,16 +716,14 @@ func _build_timeout_popup() -> void:
 	root_v.add_theme_constant_override("separation", 5)
 	_timeout_popup.add_child(root_v)
 
-	var hdr: PanelContainer = PanelContainer.new()
-	hdr.theme_type_variation = &"HudPanel"
-	root_v.add_child(hdr)
+	_timeout_hdr_panel.theme_type_variation = &"HudPanel"
+	root_v.add_child(_timeout_hdr_panel)
 
-	var title: Label = Label.new()
-	title.text = "작전타임 · 5랠리 전술 지시"
-	title.theme_type_variation = &"SectionHeader"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 9)
-	hdr.add_child(title)
+	_timeout_title_lbl.text = "작전타임 · 6랠리 전술 지시"
+	_timeout_title_lbl.theme_type_variation = &"SectionHeader"
+	_timeout_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_timeout_title_lbl.add_theme_font_size_override("font_size", 9)
+	_timeout_hdr_panel.add_child(_timeout_title_lbl)
 
 	var body_card: PanelContainer = PanelContainer.new()
 	body_card.theme_type_variation = &"CardPanel"
@@ -712,9 +735,9 @@ func _build_timeout_popup() -> void:
 	body_card.add_child(vbox)
 
 	var specs: Array[Dictionary] = [
-		{"id": "receive_defense", "label": "1. 리시브·수비 재정비 (리시브·디그 +15%)"},
-		{"id": "wing_ace", "label": "2. 윙 에이스 집중 돌파 (파워·테크닉 +14%)"},
-		{"id": "block_wall", "label": "3. 블로킹 벽 재구축 (전위 블로킹 +18%)"},
+		{"id": "receive_defense", "label": "1. 리시브·수비 재정비 (리시브·디그 +18%)"},
+		{"id": "wing_ace", "label": "2. 윙 에이스 집중 돌파 (파워·테크닉 +17%)"},
+		{"id": "block_wall", "label": "3. 블로킹 벽 재구축 (전위 블로킹 +22%)"},
 		{"id": "mental_care", "label": "4. 체력 회복 & 멘탈 케어 (체력 +10% · 평정심↑)"}
 	]
 	for sp in specs:
@@ -730,15 +753,75 @@ func _build_timeout_popup() -> void:
 		vbox.add_child(btn)
 		_timeout_buttons.append(btn)
 
-	var close_btn: Button = Button.new()
-	close_btn.text = "취소" if _is_mobile_ui() else "취소 [Esc]"
-	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	close_btn.theme_type_variation = &"SubtleButton"
-	InputHandler.ensure_touch_target(close_btn, 104.0, 24.0)
-	close_btn.add_theme_font_override("font", _font_bold)
-	close_btn.add_theme_font_size_override("font_size", 8)
-	close_btn.pressed.connect(_close_overlays)
-	root_v.add_child(close_btn)
+	_timeout_cancel_btn.text = "취소" if _is_mobile_ui() else "취소 [Esc]"
+	_timeout_cancel_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_timeout_cancel_btn.theme_type_variation = &"SubtleButton"
+	InputHandler.ensure_touch_target(_timeout_cancel_btn, 108.0, 24.0)
+	_timeout_cancel_btn.add_theme_font_override("font", _font_bold)
+	_timeout_cancel_btn.add_theme_font_size_override("font_size", 8)
+	_timeout_cancel_btn.pressed.connect(_on_timeout_cancel_pressed)
+	root_v.add_child(_timeout_cancel_btn)
+
+	# 작전타임 0.0~1.0초 화면 터치 스킵 캐처 & 정중앙 굵은 픽셀 배너
+	_to_seq_skip_btn.name = "TimeoutGatherSkipButton"
+	_to_seq_skip_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_to_seq_skip_btn.focus_mode = Control.FOCUS_NONE
+	_to_seq_skip_btn.flat = true
+	_to_seq_skip_btn.visible = false
+	_to_seq_skip_btn.z_index = 69
+	_to_seq_skip_btn.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	_to_seq_skip_btn.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+	_to_seq_skip_btn.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+	_to_seq_skip_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	_to_seq_skip_btn.pressed.connect(_skip_timeout_gather_to_modal)
+	add_child(_to_seq_skip_btn)
+
+	_to_seq_banner.name = "TimeoutCenterBanner"
+	_to_seq_banner.set_anchors_preset(Control.PRESET_CENTER)
+	_to_seq_banner.offset_left = -168.0
+	_to_seq_banner.offset_right = 168.0
+	_to_seq_banner.offset_top = -42.0
+	_to_seq_banner.offset_bottom = 42.0
+	_to_seq_banner.pivot_offset = Vector2(168.0, 42.0)
+	_to_seq_banner.visible = false
+	_to_seq_banner.z_index = 70
+	_to_seq_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_to_seq_banner)
+
+	var b_vbox: VBoxContainer = VBoxContainer.new()
+	b_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	b_vbox.add_theme_constant_override("separation", 3)
+	b_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_to_seq_banner.add_child(b_vbox)
+
+	_to_seq_banner_lbl.text = "⏱ 작전타임!"
+	_to_seq_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_to_seq_banner_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_to_seq_banner_lbl.add_theme_font_override("font", _font_bold)
+	_to_seq_banner_lbl.add_theme_font_size_override("font_size", 18)
+	_to_seq_banner_lbl.add_theme_color_override("font_color", Color("#F1F5F9"))
+	_to_seq_banner_lbl.add_theme_color_override("font_outline_color", Color("#1E1624"))
+	_to_seq_banner_lbl.add_theme_constant_override("outline_size", 2)
+	b_vbox.add_child(_to_seq_banner_lbl)
+
+	_to_seq_banner_sub.text = ""
+	_to_seq_banner_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_to_seq_banner_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_to_seq_banner_sub.add_theme_font_override("font", _font_bold)
+	_to_seq_banner_sub.add_theme_font_size_override("font_size", 10)
+	_to_seq_banner_sub.add_theme_color_override("font_color", Color("#22B8CF"))
+	_to_seq_banner_sub.add_theme_color_override("font_outline_color", Color("#1E1624"))
+	_to_seq_banner_sub.add_theme_constant_override("outline_size", 1)
+	b_vbox.add_child(_to_seq_banner_sub)
+
+	var skip_hint: Label = Label.new()
+	skip_hint.text = "화면 터치 시 지시 선택으로 즉시 이동"
+	skip_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	skip_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skip_hint.add_theme_font_override("font", _font_reg)
+	skip_hint.add_theme_font_size_override("font_size", 7)
+	skip_hint.add_theme_color_override("font_color", Color("#94A3B8"))
+	b_vbox.add_child(skip_hint)
 
 
 func _build_sub_drawer() -> void:
@@ -1053,9 +1136,18 @@ func _connect_signals() -> void:
 			_refresh_scoreboard(true)
 	)
 	court_renderer.rally_visual_finished.connect(func() -> void:
+		if _to_seq_active and _to_seq_stage == "reset":
+			if _to_seq_timer <= 0.0:
+				_finish_timeout_sequence()
+			return
 		if not director.engine.is_match_over:
 			_refresh_scoreboard()
 			_refresh_tactic_buttons()
+			if not _pending_away_timeout.is_empty() and not _to_seq_active and _get_capture_arg() == "":
+				var to_req: Dictionary = _pending_away_timeout.duplicate(true)
+				_pending_away_timeout.clear()
+				_start_timeout_sequence("away", str(to_req.get("message", "")))
+				return
 			if _coach_timer > 0.0 and not _is_active_advice_still_valid():
 				_dismiss_coach_advice()
 			if _inspector_panel.visible and _inspected_pid != "":
@@ -1102,10 +1194,13 @@ func _connect_signals() -> void:
 		director.engine.ai_tactical_event.connect(func(team: String, action: String, message: String) -> void:
 			if team == "away":
 				_ticker_label.text = message
-				if action == "timeout":
-					_play_sfx("play_whistle")
 				_refresh_scoreboard()
 				_refresh_tactic_buttons()
+				if action == "timeout" and _get_capture_arg() == "" and not director.engine.is_match_over:
+					if court_renderer.is_choreography_busy():
+						_pending_away_timeout = {"team": "away", "message": message}
+					elif not _to_seq_active:
+						_start_timeout_sequence("away", message)
 		)
 
 	input_handler.toggle_pause_requested.connect(_toggle_pause)
@@ -1302,6 +1397,18 @@ func _is_active_advice_still_valid() -> bool:
 					return false
 		return true
 
+	if _active_advice_action == "tactic_stable_receive":
+		return str(e.tactics.get("receive", "auto")) != "stable"
+
+	if _active_advice_action == "tactic_target_serve":
+		return str(e.tactics.get("serve", "auto")) != "target"
+
+	if _active_advice_action == "tactic_commit_block":
+		return str(e.tactics.get("block", "auto")) != "commit"
+
+	if _active_advice_action == "tactic_read_block":
+		return str(e.tactics.get("block", "auto")) != "delay"
+
 	return true
 
 
@@ -1338,6 +1445,17 @@ func _show_coach_advice(badge: String, msg: String, action_id: String, meta: Dic
 		_coach_accept_btn.text = "교체창"
 	elif action_id == "attack_straight":
 		_coach_accept_btn.text = "실행"
+	elif action_id == "tactic_stable_receive":
+		_coach_accept_btn.text = "안정 리시브"
+	elif action_id == "tactic_switch_attack":
+		var t_atk: String = str(_active_advice_meta.get("target_attack", "straight"))
+		_coach_accept_btn.text = "크로스 전환" if t_atk == "cross" else "스트레이트 전환"
+	elif action_id == "tactic_target_serve":
+		_coach_accept_btn.text = "목적타 서브"
+	elif action_id == "tactic_commit_block":
+		_coach_accept_btn.text = "선점 블로킹"
+	elif action_id == "tactic_read_block":
+		_coach_accept_btn.text = "리딩 블로킹"
 	else:
 		_coach_accept_btn.text = "실행"
 
@@ -1391,6 +1509,29 @@ func _on_accept_coach_advice() -> void:
 		_ticker_label.text = "수석코치 조언 수락! 공격 코스를 [스트레이트]로 전환했습니다."
 		court_renderer.trigger_coach_callout("좋아! 스트레이트 집중 공략해!", "shout", 1.7)
 		_refresh_tactic_buttons()
+	elif action_taken == "tactic_stable_receive":
+		director.engine.tactics["receive"] = "stable"
+		director.engine.tactics["block"] = "delay"
+		_ticker_label.text = "수석코치 조언 수락! [안정 리시브 + 리딩 블로킹] 수비 집중 전환!"
+		court_renderer.trigger_coach_callout("리시브 자세 낮춰! 안정 연결!", "shout", 1.8)
+		_refresh_tactic_buttons()
+	elif action_taken == "tactic_switch_attack":
+		_switch_attack_course_by_advice()
+	elif action_taken == "tactic_target_serve":
+		director.engine.tactics["serve"] = "target"
+		_ticker_label.text = "수석코치 조언 수락! 서브를 [목적타]로 전환했습니다."
+		court_renderer.trigger_coach_callout("약점 리시버 노려! 목적타 서브!", "shout", 1.8)
+		_refresh_tactic_buttons()
+	elif action_taken == "tactic_commit_block":
+		director.engine.tactics["block"] = "commit"
+		_ticker_label.text = "수석코치 조언 수락! 블로킹을 [선점]으로 전환했습니다."
+		court_renderer.trigger_coach_callout("상대 속공 먼저 따라붙어!", "shout", 1.8)
+		_refresh_tactic_buttons()
+	elif action_taken == "tactic_read_block":
+		director.engine.tactics["block"] = "delay"
+		_ticker_label.text = "수석코치 조언 수락! 블로킹을 [리딩(지연)]으로 전환했습니다."
+		court_renderer.trigger_coach_callout("공 보고 뛰어! 리딩 블로킹!", "shout", 1.8)
+		_refresh_tactic_buttons()
 
 	if was_paused_by_adv and not opened_modal and _is_paused and not _is_any_modal_open():
 		_set_match_speed(_last_speed if _last_speed > 0.0 else 1.0)
@@ -1408,20 +1549,110 @@ func _on_alt_coach_advice() -> void:
 
 
 func _open_timeout_popup() -> void:
+	if _to_seq_active:
+		return
 	if director.engine.home_timeouts <= 0:
 		_ticker_label.text = "이번 세트 작전타임(2회)을 모두 소진했습니다."
 		return
-	_set_coach_panel_shown(false)
+	_start_timeout_sequence("home")
+
+
+## 홈 · 원정 공통 작전타임 연출 시퀀스 (0.0s 부저·휘슬·배너 -> 0~1.0s 양팀 집합 -> 1.0s 모달 -> 0.6s RESET_WALK)
+func _start_timeout_sequence(requesting_team: String, away_msg: String = "") -> void:
+	if _to_seq_active or director.engine.is_match_over:
+		return
+	_pending_away_timeout.clear()
+	_to_seq_active = true
+	_to_seq_stage = "gather"
+	_to_seq_timer = 1.0
+	_to_seq_team = "away" if requesting_team == "away" else "home"
+	_to_seq_away_msg = away_msg
 	_was_paused_before_modal = _is_paused
-	_set_match_speed(0.0)
-	input_handler.overlay_open = true
+	_to_seq_saved_speed = _last_speed if _last_speed > 0.0 else 1.0
+
+	_set_coach_panel_shown(false)
 	_sub_drawer.visible = false
+	_timeout_popup.visible = false
+	_inspector_panel.visible = false
+	if _detail_modal.visible:
+		_detail_modal.close()
+	# 연출 도중 다음 랠리가 시작되지 않도록 엔진 정지, 연출 배속은 2x/3x 중에도 무조건 1x
+	director.set_speed(0.0)
+	court_renderer.set_playback_speed(1.0)
+	if court_renderer.is_choreography_busy():
+		court_renderer.flush_choreography()
+	input_handler.overlay_open = true
+
+	var req_name: String = _home_club_name if _to_seq_team == "home" else _away_club_name
+	var req_col: Color = Color("#22B8CF") if _to_seq_team == "home" else Color("#E04848")
+	var banner_sb: StyleBoxFlat = ThemePreset.make_dark_hud_style(Color("#0D182BF5"), req_col, 2)
+	banner_sb.border_width_left = 6
+	banner_sb.border_width_top = 2
+	banner_sb.border_width_right = 2
+	banner_sb.border_width_bottom = 2
+	banner_sb.content_margin_left = 14.0
+	banner_sb.content_margin_right = 14.0
+	banner_sb.content_margin_top = 10.0
+	banner_sb.content_margin_bottom = 10.0
+	_to_seq_banner.add_theme_stylebox_override("panel", banner_sb)
+	_to_seq_banner_lbl.text = "⏱ 작전타임!"
+	_to_seq_banner_sub.text = "%s 요청" % req_name
+	_to_seq_banner_sub.add_theme_color_override("font_color", req_col.lightened(0.25))
+	_to_seq_banner.scale = Vector2(0.82, 0.82)
+	_to_seq_banner.visible = true
+	_to_seq_skip_btn.visible = true
+	if _to_seq_banner_tween != null and _to_seq_banner_tween.is_valid():
+		_to_seq_banner_tween.kill()
+	_to_seq_banner_tween = create_tween()
+	_to_seq_banner_tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_to_seq_banner_tween.tween_property(_to_seq_banner, "scale", Vector2.ONE, 0.16)
+
+	_play_sfx("play_timeout_buzzer")
+	_play_sfx("play_whistle")
+	court_renderer.set_timeout_mode(true, _to_seq_team, req_name, req_col)
+	_ticker_label.text = away_msg if (_to_seq_team == "away" and away_msg != "") else ("⏱ %s 작전타임 요청! 감독 앞 집합 중..." % req_name)
+	_refresh_scoreboard()
+
+
+func _skip_timeout_gather_to_modal() -> void:
+	if not _to_seq_active or _to_seq_stage != "gather":
+		return
+	_play_sfx("play_click")
+	_open_timeout_instruction_modal()
+
+
+func _open_timeout_instruction_modal() -> void:
+	if not _to_seq_active:
+		return
+	_to_seq_stage = "modal"
+	_to_seq_timer = 0.0
+	if _to_seq_banner_tween != null and _to_seq_banner_tween.is_valid():
+		_to_seq_banner_tween.kill()
+	_to_seq_banner.visible = false
+	_to_seq_skip_btn.visible = false
+	court_renderer.snap_timeout_huddle()
+
+	# 요청 팀 허들이 잘 보이도록 모달을 반대쪽에 배치
+	if _to_seq_team == "away":
+		_timeout_popup.anchor_left = 0.0
+		_timeout_popup.anchor_right = 0.0
+		_timeout_popup.offset_left = 10.0
+		_timeout_popup.offset_right = 296.0
+		_timeout_title_lbl.text = "상대팀 작전타임 요청 · 우리 팀 대응 지시"
+		_timeout_title_lbl.add_theme_color_override("font_color", Color("#F5B731"))
+		_timeout_cancel_btn.text = "기본 대응 유지" if _is_mobile_ui() else "기본 대응 유지 [Esc]"
+	else:
+		_timeout_popup.anchor_left = 1.0
+		_timeout_popup.anchor_right = 1.0
+		_timeout_popup.offset_left = -296.0
+		_timeout_popup.offset_right = -10.0
+		_timeout_title_lbl.text = "작전타임 · 6랠리 전술 지시"
+		_timeout_title_lbl.add_theme_color_override("font_color", Color("#22B8CF"))
+		_timeout_cancel_btn.text = "취소" if _is_mobile_ui() else "취소 [Esc]"
 	_timeout_popup.visible = true
-	court_renderer.set_timeout_mode(true)
 
 
 func _execute_timeout_instruction(instr_id: String) -> void:
-	_play_sfx("play_whistle")
 	_dismiss_coach_advice()
 	var shout_map: Dictionary = {
 		"receive_defense": "모두 자세 낮춰! 리시브부터 잡는다!",
@@ -1429,13 +1660,76 @@ func _execute_timeout_instruction(instr_id: String) -> void:
 		"block_wall": "손 모아! 중앙 블로킹 벽 세워!",
 		"mental_care": "숨 고르고 집중! 우리 페이스야!"
 	}
-	if director.engine.call_timeout("home", instr_id):
-		_ticker_label.text = "작전타임 발동! 아군 흔들림 0 초기화 & 긴급 전술 버프(5랠리) 적용"
-		_refresh_tactic_buttons()
-		_refresh_scoreboard()
-		court_renderer.trigger_cutin("TIME OUT!", "전원 흔들림 0 초기화 · 5랠리 전술 버프", Color("#06B6D4"), 1.05)
-		court_renderer.trigger_coach_callout(str(shout_map.get(instr_id, "작전 타임! 흔들림 회복!")), "shout", 1.8)
-	_close_overlays()
+	var label_map: Dictionary = {
+		"receive_defense": "리시브·수비 재정비",
+		"wing_ace": "윙 에이스 집중 돌파",
+		"block_wall": "블로킹 벽 재구축",
+		"mental_care": "체력 회복 & 멘탈 케어"
+	}
+	if _to_seq_team == "away":
+		director.engine.apply_timeout_response("home", instr_id)
+		_ticker_label.text = "대응 지시 완료 [%s] · 아군 흔들림 0 초기화 (작전타임 미차감)" % str(label_map.get(instr_id, instr_id))
+		court_renderer.trigger_coach_callout(str(shout_map.get(instr_id, "대응 지시! 집중!")), "shout", 1.8)
+	else:
+		if director.engine.call_timeout("home", instr_id):
+			_ticker_label.text = "작전타임 발동! [%s] 아군 흔들림 0 초기화 & 6랠리 전술 버프" % str(label_map.get(instr_id, instr_id))
+			court_renderer.trigger_coach_callout(str(shout_map.get(instr_id, "작전 타임! 흔들림 회복!")), "shout", 1.8)
+	_refresh_tactic_buttons()
+	_refresh_scoreboard()
+	_begin_timeout_reset_walk()
+
+
+func _on_timeout_cancel_pressed() -> void:
+	if _to_seq_team == "away":
+		_execute_timeout_instruction("mental_care")
+		return
+	_play_sfx("play_click")
+	_begin_timeout_reset_walk()
+
+
+func _begin_timeout_reset_walk() -> void:
+	_timeout_popup.visible = false
+	_to_seq_banner.visible = false
+	_to_seq_skip_btn.visible = false
+	_play_sfx("play_whistle")
+	court_renderer.set_timeout_mode(false)
+	court_renderer.start_reset_walk(CourtRenderer.RESET_WALK_DURATION_SEC)
+	_to_seq_stage = "reset"
+	_to_seq_timer = CourtRenderer.RESET_WALK_DURATION_SEC
+	director.set_speed(0.0)
+	court_renderer.set_playback_speed(1.0)
+
+
+func _finish_timeout_sequence() -> void:
+	_to_seq_active = false
+	_to_seq_stage = ""
+	_to_seq_timer = 0.0
+	_to_seq_away_msg = ""
+	_to_seq_banner.visible = false
+	_to_seq_skip_btn.visible = false
+	_timeout_popup.visible = false
+	input_handler.overlay_open = false
+	director._elapsed_timer = maxf(0.0, director.rally_interval_sec - 0.05)
+	if not _was_paused_before_modal:
+		_set_match_speed(_to_seq_saved_speed)
+	else:
+		_set_match_speed(0.0)
+	_refresh_scoreboard()
+	_refresh_tactic_buttons()
+
+
+func _abort_timeout_sequence() -> void:
+	if _to_seq_banner_tween != null and _to_seq_banner_tween.is_valid():
+		_to_seq_banner_tween.kill()
+	_pending_away_timeout.clear()
+	_to_seq_active = false
+	_to_seq_stage = ""
+	_to_seq_timer = 0.0
+	_to_seq_banner.visible = false
+	_to_seq_skip_btn.visible = false
+	_timeout_popup.visible = false
+	court_renderer.set_timeout_mode(false)
+	input_handler.overlay_open = false
 
 
 func _open_sub_drawer() -> void:
@@ -1776,6 +2070,12 @@ func _refresh_sub_drawer() -> void:
 
 
 func _close_overlays() -> void:
+	if _to_seq_active:
+		if _to_seq_stage == "gather":
+			_skip_timeout_gather_to_modal()
+		elif _to_seq_stage == "modal":
+			_on_timeout_cancel_pressed()
+		return
 	if _sub_drawer.visible and _return_to_intermission:
 		_sub_drawer.visible = false
 		_return_to_intermission = false
@@ -1861,6 +2161,14 @@ func _on_intermission_resume() -> void:
 
 
 func _set_match_speed(spd: float) -> void:
+	if _to_seq_active:
+		if spd <= 0.0:
+			_was_paused_before_modal = true
+		else:
+			_was_paused_before_modal = false
+			_to_seq_saved_speed = spd
+			_last_speed = spd
+		return
 	if spd <= 0.0:
 		_is_paused = true
 		director.set_speed(0.0)
@@ -2094,6 +2402,11 @@ func _start_career_match(gs: Object) -> void:
 		opp.get("starter_ids", []), str(opp.get("libero_id", "")), opp.get("bench_ids", []),
 		"random"
 	)
+	var opp_tier: String = str(opp.get("ai_tier", "mid"))
+	var opp_style: String = str(opp.get("coach_style", ""))
+	director.engine.set_team_profile("home", "mid", "balanced", _home_club_name)
+	director.engine.set_team_profile("away", opp_tier, opp_style, _away_club_name)
+	director.reset_advice_state()
 	var us_spd: float = clampf(float((gs.get("user_settings") as Dictionary).get("match_speed", 1.0)), 0.5, 4.0)
 	_last_speed = us_spd
 	director.set_speed(us_spd)
@@ -2104,6 +2417,9 @@ func _start_career_match(gs: Object) -> void:
 func _on_skip_match_pressed() -> void:
 	if director.engine.is_match_over:
 		return
+	if _to_seq_active:
+		_abort_timeout_sequence()
+	_pending_away_timeout.clear()
 	director.set_speed(0.0)
 	court_renderer.set_playback_speed(0.0)
 	court_renderer.flush_choreography()
@@ -2281,7 +2597,13 @@ func _refresh_tactic_buttons() -> void:
 	_btn_ds.text = "%s(%d/6)" % [ds_tag, rot.subs_used_this_set]
 	_btn_ds.disabled = not bool(ds_eval.get("enabled", false))
 	_btn_ds.tooltip_text = str(ds_eval.get("tooltip", ""))
-	var ds_highlight: bool = rot.is_double_switched or bool(ds_eval.get("recommend_now", false))
+	var ds_smart_highlight: bool = (
+		bool(ds_eval.get("recommend_now", false))
+		and maxi(director.engine.home_score, director.engine.away_score) >= 14
+		and absi(director.engine.home_score - director.engine.away_score) <= 3
+		and rot.get_remaining_subs() >= 4
+	)
+	var ds_highlight: bool = rot.is_double_switched or ds_smart_highlight
 	_btn_ds.theme_type_variation = &"PrimaryCTA" if ds_highlight else &"Button"
 	_btn_sub.theme_type_variation = &"Button"
 

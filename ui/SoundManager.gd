@@ -186,6 +186,10 @@ func _process_sfx() -> void:
 
 			var env: float = (1.0 - progress)
 			var env_pow: float = env * env
+			if bool(v.get("flat_env", false)):
+				var atk_e: float = minf(1.0, el / 0.015)
+				var rel_e: float = clampf((1.0 - progress) / 0.12, 0.0, 1.0)
+				env_pow = atk_e * rel_e
 			var wave: String = str(v["wave"])
 			var sample: float = 0.0
 			if wave == "square":
@@ -377,6 +381,15 @@ func play_whistle() -> void:
 	_push_voice("sine", 2650.0, 2600.0, 0.34, 0.28, 0.0, 28.0, 110.0)
 
 
+func play_timeout_buzzer() -> void:
+	if not _can_trigger("timeout_buzzer", 400):
+		return
+	# 경기장 전자 부저음(삐이이— 0.6초): 사인파 + 스퀘어파 혼합
+	_push_voice("square", 440.0, 434.0, 0.60, 0.22, 0.0, 0.0, 0.0, true)
+	_push_voice("sine", 880.0, 872.0, 0.60, 0.14, 0.0, 0.0, 0.0, true)
+	_push_voice("sine", 220.0, 217.0, 0.58, 0.10, 0.0, 0.0, 0.0, true)
+
+
 func play_score(is_home: bool) -> void:
 	if not _can_trigger("score", 140):
 		return
@@ -424,7 +437,8 @@ func _push_voice(
 	gain: float,
 	delay: float = 0.0,
 	trill_hz: float = 0.0,
-	trill_depth: float = 0.0
+	trill_depth: float = 0.0,
+	flat_env: bool = false
 ) -> void:
 	if _voices.size() >= MAX_VOICES:
 		_voices.remove_at(0)
@@ -438,5 +452,6 @@ func _push_voice(
 		"phase": 0.0,
 		"delay": delay,
 		"trill_hz": trill_hz,
-		"trill_depth": trill_depth
+		"trill_depth": trill_depth,
+		"flat_env": flat_env
 	})

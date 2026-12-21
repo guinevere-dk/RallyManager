@@ -231,7 +231,7 @@ func _run_test() -> void:
 
 	var pos_t0: Dictionary = cr.get("_player_norm_pos").duplicate(true) as Dictionary
 	var ball_t0: Vector2 = cr.get("_ball_start").lerp(cr.get("_ball_target"), float(cr.get("_ball_t")))
-	for _f in range(28):
+	for _f in range(34):
 		cr._process(0.04)
 	var pos_t1: Dictionary = cr.get("_player_norm_pos") as Dictionary
 	var ball_t1: Vector2 = cr.get("_ball_start").lerp(cr.get("_ball_target"), float(cr.get("_ball_t")))
